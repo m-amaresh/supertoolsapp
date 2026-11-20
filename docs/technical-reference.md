@@ -20,7 +20,10 @@ step and fails outright if there is no production build to serve. A green
 
 ## Runtime and Build Notes
 
-- Package manager: `pnpm`
+- Package manager: `pnpm`, pinned to an exact version in `package.json`'s
+  `packageManager` field and in `.github/workflows/ci.yml`. Bump both together;
+  the lockfile records the version too, so commit the lockfile change that
+  `pnpm install` produces.
 - Node target: `26.x`
 - Framework: Next.js 16 App Router
 - TypeScript: `7`

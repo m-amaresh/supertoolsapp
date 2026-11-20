@@ -59,7 +59,7 @@ The hook layer is intentionally small and focused:
 
 - [`useToolState`](../src/hooks/useToolState.ts) for common input/output/error state
 - [`useClipboard`](../src/hooks/useClipboard.ts) for clipboard actions and feedback
-- [`useAnnouncement`](../src/hooks/useAnnouncement.ts) for the result sentence a tool announces — `useAnnouncement` for live tools (debounced, with a change token) and `useAnnouncer` for manual ones
+- [`useAnnouncement`](../src/hooks/useAnnouncement.ts) for the result sentence a tool announces — `useAnnouncement` for live tools (debounced, with a change token) and `useAnnouncer` for manual ones (the form-based PDF tools derive theirs from run state instead; see the accessibility invariants)
 - [`useRunShortcut`](../src/hooks/useRunShortcut.ts) for the ⌘/Ctrl+Enter accelerator on manual tools, and `useFocusResult` for moving focus to the result
 - [`usePdfDocument`](../src/hooks/usePdfDocument.ts) for opening a PDF with pdf.js and releasing it, behind the page previews, viewer and merge thumbnails
 
@@ -129,7 +129,7 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 "as you type" is the only place a live tool tells the user it is live. Never instruct a click that is not required.
 
-_Conforming._ All 18 live tools with an empty state end with "as you type", mode-aware where a mode exists. Manual tools name their button.
+_Not yet conforming._ 20 of the 21 live tools end with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
 
 ### 6. What lives in the toolbar
 
@@ -143,7 +143,7 @@ _Conforming._ Every mode, direction and view toggle now sits in the options bar.
 
 These are settled and enforced; do not regress them.
 
-- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces.
+- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`, or the outcome is announced twice.
 - `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
 - Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
