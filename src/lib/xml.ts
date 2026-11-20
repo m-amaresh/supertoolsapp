@@ -73,7 +73,41 @@ const ILLEGAL_CHAR = new RegExp(
   "u",
 );
 const WHITESPACE = /[ \t\r\n]/;
-const PREDEFINED_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
+const PREDEFINED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+/** Characters a public identifier may contain (XML 1.0 §2.3, PubidChar). */
+const PUBID = /^[ \na-zA-Z0-9\-'()+,./:=?;!*#@$_%]*$/;
+
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
+
+/** Formatted output larger than this is refused rather than built. */
+export const MAX_XML_OUTPUT_CHARS = 10_000_000;
+
+/** Thrown when serializing would produce more than MAX_XML_OUTPUT_CHARS. */
+export class XmlOutputTooLargeError extends Error {}
+
+/**
+ * An attribute value as an application sees it (XML 1.0 §3.3.3): literal
+ * whitespace becomes spaces, and character and predefined entity references
+ * are resolved. Other entities are left as written; they need the DTD.
+ */
+export function attributeValue(raw: string): string {
+  return raw
+    .replace(/[\t\n]/g, " ")
+    .replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[^;&]+);/g, (whole, ref: string) => {
+      if (ref.startsWith("#x"))
+        return String.fromCodePoint(Number.parseInt(ref.slice(2), 16));
+      if (ref.startsWith("#"))
+        return String.fromCodePoint(Number.parseInt(ref.slice(1), 10));
+      return PREDEFINED_ENTITIES[ref] ?? whole;
+    });
+}
 
 function isLegalCodePoint(cp: number): boolean {
   return (
@@ -115,8 +149,8 @@ export function positionOf(
 
 interface OpenElement {
   node: Extract<XmlNode, { type: "element" }>;
-  /** Namespace prefixes in scope, including this element's declarations. */
-  prefixes: Set<string>;
+  /** Prefix → namespace URI in scope, including this element's own. */
+  namespaces: Map<string, string>;
 }
 
 class Parser {
@@ -129,6 +163,7 @@ class Parser {
   /** Entities a DTD may define. Unknown ones are errors only without a DTD. */
   private declaredEntities = new Set<string>();
   private dtdMayDefineEntities = false;
+  private sawParameterReference = false;
   private readonly stats: XmlStats = {
     elements: 0,
     attributes: 0,
@@ -221,9 +256,19 @@ class Parser {
     const start = this.pos;
     const end = this.indexOrThrow("?>", start, "The XML declaration");
     const body = this.src.slice(start + 5, end);
-    if (!/^\s+version\s*=\s*(["'])1\.\d+\1/.test(body)) {
+    if (!/^[ \t\n]+version[ \t\n]*=[ \t\n]*(["'])1\.[0-9]+\1/.test(body)) {
       throw new XmlSyntaxError(
         'The XML declaration must start with version="1.x"',
+        start,
+      );
+    }
+    // XMLDecl: version, then optionally encoding, then optionally standalone,
+    // in that order, each value quoted, and nothing else.
+    const grammar =
+      /^[ \t\n]+version[ \t\n]*=[ \t\n]*(["'])1\.[0-9]+\1(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(["'])[A-Za-z][A-Za-z0-9._-]*\2)?(?:[ \t\n]+standalone[ \t\n]*=[ \t\n]*(["'])(?:yes|no)\3)?[ \t\n]*$/;
+    if (!grammar.test(body)) {
+      throw new XmlSyntaxError(
+        'Malformed XML declaration: after version, only encoding="..." and then standalone="yes" or "no" are allowed, each in quotes',
         start,
       );
     }
@@ -231,7 +276,7 @@ class Parser {
     this.add({ type: "declaration", start, end: this.pos });
   }
 
-  private parseComment() {
+  private parseComment(record = true) {
     const start = this.pos;
     const end = this.indexOrThrow("-->", start + 4, "A comment");
     const body = this.src.slice(start + 4, end);
@@ -243,7 +288,7 @@ class Parser {
       );
     }
     this.pos = end + 3;
-    this.add({ type: "comment", start, end: this.pos });
+    if (record) this.add({ type: "comment", start, end: this.pos });
   }
 
   private parseCdata() {
@@ -259,7 +304,7 @@ class Parser {
     this.add({ type: "cdata", start, end: this.pos });
   }
 
-  private parsePi() {
+  private parsePi(record = true) {
     const start = this.pos;
     this.pos += 2;
     const target = this.readName("a processing instruction target");
@@ -277,7 +322,7 @@ class Parser {
       );
     }
     this.pos = end + 2;
-    this.add({ type: "pi", start, end: this.pos });
+    if (record) this.add({ type: "pi", start, end: this.pos });
   }
 
   private parseDoctype() {
@@ -289,46 +334,168 @@ class Parser {
       );
     }
     this.doctypeSeen = true;
+    this.pos = start + 9;
 
-    // Find the closing ">", skipping quoted literals and the internal subset.
-    let i = start + 9;
-    let subsetStart = -1;
-    let subsetEnd = -1;
+    NAME_AT.lastIndex = this.pos + 1;
+    if (!this.skipWhitespace() || !NAME_AT.test(this.src)) {
+      throw new XmlSyntaxError(
+        "The DOCTYPE needs the root element name, like <!DOCTYPE note>",
+        this.pos,
+      );
+    }
+    NAME_AT.lastIndex = this.pos;
+    this.readName("the root element name");
+
+    let external = false;
+    const spaced = this.skipWhitespace();
+    for (const keyword of ["SYSTEM", "PUBLIC"] as const) {
+      if (!spaced || !this.src.startsWith(keyword, this.pos)) continue;
+      this.pos += keyword.length;
+      external = true;
+      if (keyword === "PUBLIC") {
+        const literalAt = this.pos;
+        const pubid = this.readLiteral(
+          "PUBLIC needs a quoted public identifier",
+        );
+        if (!PUBID.test(pubid)) {
+          throw new XmlSyntaxError(
+            "The public identifier contains a character that is not allowed",
+            literalAt,
+          );
+        }
+        this.readLiteral(
+          "PUBLIC needs a quoted system identifier after the public identifier",
+        );
+      } else {
+        this.readLiteral("SYSTEM needs a quoted system identifier");
+      }
+      this.skipWhitespace();
+    }
+
+    if (this.src[this.pos] === "[") {
+      this.pos++;
+      this.parseInternalSubset(start);
+      this.skipWhitespace();
+    }
+    if (this.src[this.pos] !== ">") {
+      throw new XmlSyntaxError('Expected ">" to close the DOCTYPE', this.pos);
+    }
+    this.pos++;
+
+    // An external subset or parameter entity references can define entities
+    // this parser never sees, so unknown references stop being errors.
+    this.dtdMayDefineEntities = external || this.sawParameterReference;
+    this.add({ type: "doctype", start, end: this.pos });
+  }
+
+  /** Whitespace then a quoted literal; returns the text between the quotes. */
+  private readLiteral(message: string): string {
+    if (!this.skipWhitespace()) throw new XmlSyntaxError(message, this.pos);
+    const quote = this.src[this.pos];
+    if (quote !== '"' && quote !== "'") {
+      throw new XmlSyntaxError(message, this.pos);
+    }
+    const end = this.src.indexOf(quote, this.pos + 1);
+    if (end === -1) {
+      throw new XmlSyntaxError("A quoted literal is never closed", this.pos);
+    }
+    const value = this.src.slice(this.pos + 1, end);
+    this.pos = end + 1;
+    return value;
+  }
+
+  /**
+   * The internal subset as tokens: declarations, comments, processing
+   * instructions and parameter entity references. Declarations are checked
+   * for their keyword and name; content models are not validated.
+   */
+  private parseInternalSubset(doctypeStart: number) {
+    for (;;) {
+      this.skipWhitespace();
+      const at = this.pos;
+      if (at >= this.src.length) {
+        throw new XmlSyntaxError(
+          "The DOCTYPE internal subset is never closed",
+          doctypeStart,
+        );
+      }
+      if (this.src[at] === "]") {
+        this.pos++;
+        return;
+      }
+      if (this.src.startsWith("<!--", at)) {
+        this.parseComment(false);
+      } else if (this.src.startsWith("<?", at)) {
+        this.parsePi(false);
+      } else if (this.src[at] === "%") {
+        this.pos++;
+        this.readName("a parameter entity name");
+        if (this.src[this.pos] !== ";") {
+          throw new XmlSyntaxError(
+            'Expected ";" after the parameter entity reference',
+            this.pos,
+          );
+        }
+        this.pos++;
+        this.sawParameterReference = true;
+      } else {
+        const keyword = (
+          ["ELEMENT", "ATTLIST", "ENTITY", "NOTATION"] as const
+        ).find((k) => this.src.startsWith(`<!${k}`, at));
+        if (!keyword) {
+          throw new XmlSyntaxError(
+            "Unexpected content in the DOCTYPE internal subset: expected a declaration, comment, processing instruction or parameter entity reference",
+            at,
+          );
+        }
+        this.parseMarkupDeclaration(keyword);
+      }
+    }
+  }
+
+  private parseMarkupDeclaration(keyword: string) {
+    const start = this.pos;
+    this.pos += 2 + keyword.length;
+    if (!this.skipWhitespace()) {
+      throw new XmlSyntaxError(
+        `Expected whitespace after <!${keyword}`,
+        this.pos,
+      );
+    }
+    if (keyword === "ENTITY") {
+      const parameter = this.src[this.pos] === "%";
+      if (parameter) {
+        this.pos++;
+        if (!this.skipWhitespace()) {
+          throw new XmlSyntaxError(
+            'Expected whitespace after "%" in a parameter entity declaration',
+            this.pos,
+          );
+        }
+      }
+      const name = this.readName("an entity name");
+      if (!parameter) this.declaredEntities.add(name);
+    } else {
+      this.readName(`a name after <!${keyword}`);
+    }
+
+    // The rest runs to ">", which may appear inside quoted literals.
     let quote: string | null = null;
-    for (; i < this.src.length; i++) {
-      const ch = this.src[i];
+    for (; this.pos < this.src.length; this.pos++) {
+      const ch = this.src[this.pos];
       if (quote) {
         if (ch === quote) quote = null;
       } else if (ch === '"' || ch === "'") {
         quote = ch;
-      } else if (ch === "[" && subsetStart === -1) {
-        subsetStart = i;
-      } else if (ch === "]" && subsetStart !== -1 && subsetEnd === -1) {
-        subsetEnd = i;
-      } else if (ch === ">" && (subsetStart === -1 || subsetEnd !== -1)) {
-        break;
+      } else if (ch === ">") {
+        this.pos++;
+        return;
       }
     }
-    if (i >= this.src.length) {
-      throw new XmlSyntaxError("The DOCTYPE is never closed", start);
-    }
-
-    const head = this.src.slice(
-      start + 9,
-      subsetStart === -1 ? i : subsetStart,
+    throw new XmlSyntaxError(
+      `The <!${keyword} declaration is never closed`,
+      start,
     );
-    const subset =
-      subsetStart === -1 ? "" : this.src.slice(subsetStart + 1, subsetEnd);
-    for (const match of subset.matchAll(/<!ENTITY\s+([^\s%]\S*)/g)) {
-      this.declaredEntities.add(match[1]);
-    }
-    // An external subset or parameter entities can define entities this
-    // parser never sees, so unknown references stop being provable errors.
-    this.dtdMayDefineEntities =
-      /\b(SYSTEM|PUBLIC)\b/.test(head) || subset.includes("%");
-
-    this.pos = i + 1;
-    this.add({ type: "doctype", start, end: this.pos });
   }
 
   /** Check the entity and character references in text or a value. */
@@ -358,7 +525,7 @@ class Parser {
         }
       } else if (ref && NAME_FULL.test(ref)) {
         if (
-          !PREDEFINED_ENTITIES.has(ref) &&
+          !Object.hasOwn(PREDEFINED_ENTITIES, ref) &&
           !this.declaredEntities.has(ref) &&
           !this.dtdMayDefineEntities
         ) {
@@ -472,33 +639,96 @@ class Parser {
     const selfClosing = this.src[this.pos] === "/";
     this.pos += selfClosing ? 2 : 1;
 
-    const inherited = this.stack.at(-1)?.prefixes ?? new Set(["xml", "xmlns"]);
-    const prefixes = new Set(inherited);
-    for (const attr of attributes) {
-      if (attr.name.startsWith("xmlns:")) {
-        if (attr.raw === "") {
+    const namespaces = new Map(
+      this.stack.at(-1)?.namespaces ?? [["xml", XML_NAMESPACE]],
+    );
+    this.checkQName(name, start + 1);
+    if (name.startsWith("xmlns:")) {
+      throw new XmlSyntaxError(
+        "The xmlns prefix cannot be used on an element",
+        start + 1,
+      );
+    }
+
+    attributes.forEach((attr, i) => {
+      const offset = attributeOffsets[i];
+      this.checkQName(attr.name, offset);
+      const uri = attributeValue(attr.raw);
+      if (attr.name === "xmlns") {
+        if (uri === XML_NAMESPACE || uri === XMLNS_NAMESPACE) {
           throw new XmlSyntaxError(
-            `The namespace prefix ${attr.name.slice(6)} cannot be bound to an empty URI`,
-            attributeOffsets[attributes.indexOf(attr)],
+            `${uri} is reserved and cannot be the default namespace`,
+            offset,
           );
         }
-        prefixes.add(attr.name.slice(6));
+        namespaces.set("", uri);
+        return;
       }
-    }
-    const checkPrefix = (qname: string, offset: number) => {
+      if (!attr.name.startsWith("xmlns:")) return;
+      const prefix = attr.name.slice(6);
+      if (prefix === "xmlns") {
+        throw new XmlSyntaxError("The xmlns prefix cannot be declared", offset);
+      }
+      if (prefix === "xml" && uri !== XML_NAMESPACE) {
+        throw new XmlSyntaxError(
+          `The prefix xml can only be bound to ${XML_NAMESPACE}`,
+          offset,
+        );
+      }
+      if (prefix !== "xml" && uri === XML_NAMESPACE) {
+        throw new XmlSyntaxError(
+          `${XML_NAMESPACE} is reserved for the xml prefix`,
+          offset,
+        );
+      }
+      if (uri === XMLNS_NAMESPACE) {
+        throw new XmlSyntaxError(
+          `${XMLNS_NAMESPACE} is reserved and cannot be bound to a prefix`,
+          offset,
+        );
+      }
+      if (uri === "") {
+        throw new XmlSyntaxError(
+          `The namespace prefix ${prefix} cannot be bound to an empty URI`,
+          offset,
+        );
+      }
+      namespaces.set(prefix, uri);
+    });
+
+    const resolve = (qname: string, offset: number): string | null => {
       const colon = qname.indexOf(":");
-      if (colon === -1) return;
+      if (colon === -1) return null;
       const prefix = qname.slice(0, colon);
-      if (!prefixes.has(prefix)) {
+      const uri = namespaces.get(prefix);
+      if (uri === undefined) {
         throw new XmlSyntaxError(
           `The namespace prefix "${prefix}" is not declared`,
           offset,
         );
       }
+      return uri;
     };
-    checkPrefix(name, start + 1);
-    attributes.forEach((a, i) => {
-      checkPrefix(a.name, attributeOffsets[i]);
+    resolve(name, start + 1);
+
+    // §6.3: no two attributes may have the same expanded name, which two
+    // different prefixes bound to one URI would otherwise allow.
+    const expanded = new Map<string, string>();
+    attributes.forEach((attr, i) => {
+      if (attr.name === "xmlns" || attr.name.startsWith("xmlns:")) return;
+      const uri = resolve(attr.name, attributeOffsets[i]);
+      const key =
+        uri === null
+          ? attr.name
+          : `{${uri}}${attr.name.slice(attr.name.indexOf(":") + 1)}`;
+      const previous = expanded.get(key);
+      if (previous !== undefined) {
+        throw new XmlSyntaxError(
+          `Duplicate attribute ${key}: ${previous} and ${attr.name} resolve to the same name`,
+          attributeOffsets[i],
+        );
+      }
+      expanded.set(key, attr.name);
     });
 
     const node: Extract<XmlNode, { type: "element" }> = {
@@ -520,7 +750,23 @@ class Parser {
     if (selfClosing) {
       if (this.stack.length === 0) this.rootClosed = true;
     } else {
-      this.stack.push({ node, prefixes });
+      this.stack.push({ node, namespaces });
+    }
+  }
+
+  /** Namespaces in XML §3: a name has at most one colon, inside it. */
+  private checkQName(qname: string, offset: number) {
+    const colon = qname.indexOf(":");
+    if (colon === -1) return;
+    if (
+      colon === 0 ||
+      colon === qname.length - 1 ||
+      qname.includes(":", colon + 1)
+    ) {
+      throw new XmlSyntaxError(
+        `"${qname}" is not a valid qualified name: Namespaces in XML allows at most one colon, between a prefix and a local name`,
+        offset,
+      );
     }
   }
 
@@ -582,10 +828,15 @@ export type XmlIndent = "2" | "4" | "tab";
 
 type Element = Extract<XmlNode, { type: "element" }>;
 
-function isWhitespaceText(node: XmlNode, source: string): boolean {
-  return (
-    node.type === "text" && !/[^ \t\n]/.test(source.slice(node.start, node.end))
-  );
+/**
+ * Whitespace-only text containing a line break is treated as indentation
+ * that formatting may replace. Whitespace without one, like the space in
+ * <b>Hello</b> <b>world</b>, may be content, so it is kept.
+ */
+function isIndentation(node: XmlNode, source: string): boolean {
+  if (node.type !== "text") return false;
+  const text = source.slice(node.start, node.end);
+  return text.includes("\n") && !/[^ \t\n]/.test(text);
 }
 
 function startTag(node: Element): string {
@@ -597,28 +848,35 @@ function startTag(node: Element): string {
 
 function preservesSpace(node: Element, inherited: boolean): boolean {
   const attr = node.attributes.find((a) => a.name === "xml:space");
-  if (attr?.raw === "preserve") return true;
-  if (attr?.raw === "default") return false;
+  const value = attr ? attributeValue(attr.raw) : null;
+  if (value === "preserve") return true;
+  if (value === "default") return false;
   return inherited;
 }
 
+const isMarkup = (node: XmlNode) =>
+  node.type === "element" || node.type === "comment" || node.type === "pi";
+
 /**
- * Whether an element's content must be copied verbatim: whitespace is
- * significant under xml:space="preserve", and in mixed content (text beside
- * child elements) re-indenting would change the text.
+ * Whether an element's content must be copied as written: everything under
+ * xml:space="preserve", content with no child markup at all (text, CDATA or
+ * whitespace that may be meaningful), and mixed content, where re-indenting
+ * would change the text.
  */
 function isVerbatim(node: Element, source: string, preserve: boolean) {
-  if (preserve) return true;
-  const hasText = node.children.some(
+  if (preserve || !node.children.some(isMarkup)) return true;
+  return node.children.some(
     (c) =>
-      (c.type === "text" && !isWhitespaceText(c, source)) || c.type === "cdata",
+      (c.type === "text" && !isIndentation(c, source)) || c.type === "cdata",
   );
-  const hasMarkup = node.children.some(
-    (c) => c.type === "element" || c.type === "comment" || c.type === "pi",
-  );
-  return hasText && hasMarkup;
 }
 
+type Task =
+  | { node: XmlNode; depth: number; preserve: boolean }
+  | { close: string; depth: number };
+
+// Iterative, not recursive: a 70 KB document can nest 10,000 deep, which is
+// far past the browser's call stack.
 function serialize(
   nodes: XmlNode[],
   source: string,
@@ -626,45 +884,65 @@ function serialize(
 ): string {
   const out: string[] = [];
   const { indent, newline } = options;
+  let length = 0;
+  const emit = (depth: number, text: string) => {
+    const line = indent.repeat(depth) + text;
+    length += line.length + newline.length;
+    if (length > MAX_XML_OUTPUT_CHARS) {
+      throw new XmlOutputTooLargeError(
+        `The output would be over ${(MAX_XML_OUTPUT_CHARS / 1_000_000).toLocaleString()} million characters, usually because of very deep nesting. Try Minify, or a smaller indent.`,
+      );
+    }
+    out.push(line, newline);
+  };
 
-  const walk = (node: XmlNode, depth: number, preserve: boolean) => {
-    const pad = indent.repeat(depth);
+  const tasks: Task[] = nodes
+    .map((node) => ({ node, depth: 0, preserve: false }))
+    .reverse();
+  for (let task = tasks.pop(); task; task = tasks.pop()) {
+    if ("close" in task) {
+      emit(task.depth, task.close);
+      continue;
+    }
+    const { node, depth, preserve } = task;
     if (node.type !== "element") {
-      if (isWhitespaceText(node, source)) return;
-      out.push(pad + source.slice(node.start, node.end), newline);
-      return;
+      if (!isIndentation(node, source)) {
+        emit(depth, source.slice(node.start, node.end));
+      }
+      continue;
     }
 
     const open = startTag(node);
     if (node.selfClosing) {
-      out.push(pad + open, newline);
-      return;
+      emit(depth, open);
+      continue;
     }
     const close = `</${node.name}>`;
     const keep = preservesSpace(node, preserve);
-    const children = node.children.filter((c) => !isWhitespaceText(c, source));
-
     if (isVerbatim(node, source, keep)) {
-      const inner = source.slice(node.content.start, node.content.end);
-      out.push(pad + open + inner + close, newline);
-    } else if (children.length === 0) {
-      out.push(pad + open + close, newline);
-    } else if (children.every((c) => c.type === "text" || c.type === "cdata")) {
-      // Text-only content stays on the tag's line, exactly as written.
-      const inner = source.slice(node.content.start, node.content.end);
-      out.push(pad + open + inner + close, newline);
-    } else {
-      out.push(pad + open, newline);
-      for (const child of children) walk(child, depth + 1, keep);
-      out.push(pad + close, newline);
+      emit(
+        depth,
+        open + source.slice(node.content.start, node.content.end) + close,
+      );
+      continue;
     }
-  };
 
-  for (const node of nodes) walk(node, 0, false);
+    emit(depth, open);
+    tasks.push({ close, depth });
+    const children = node.children.filter((c) => !isIndentation(c, source));
+    for (let i = children.length - 1; i >= 0; i--) {
+      tasks.push({ node: children[i], depth: depth + 1, preserve: keep });
+    }
+  }
+
   if (newline) out.pop(); // No trailing newline after the last node.
   return out.join("");
 }
 
+/**
+ * Pretty-print a parsed document. Throws XmlOutputTooLargeError when the
+ * result would exceed MAX_XML_OUTPUT_CHARS.
+ */
 export function formatXml(
   parsed: Extract<XmlParseResult, { ok: true }>,
   indent: XmlIndent = "2",
@@ -676,7 +954,7 @@ export function formatXml(
   });
 }
 
-/** Drop whitespace between tags. Text, comments and preserved blocks stay. */
+/** Drop indentation between tags. Text, comments and preserved blocks stay. */
 export function minifyXml(parsed: Extract<XmlParseResult, { ok: true }>) {
   return serialize(parsed.nodes, parsed.source, { indent: "", newline: "" });
 }

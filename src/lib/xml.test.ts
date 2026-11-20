@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatXml, minifyXml, parseXml, type XmlParseResult } from "./xml";
+import {
+  formatXml,
+  minifyXml,
+  parseXml,
+  XmlOutputTooLargeError,
+  type XmlParseResult,
+} from "./xml";
 
 function ok(input: string): Extract<XmlParseResult, { ok: true }> {
   const result = parseXml(input);
@@ -166,5 +172,106 @@ describe("minifyXml", () => {
   it("round-trips with formatXml", () => {
     const input = "<r><a>1</a><b><c/></b></r>";
     expect(minifyXml(ok(formatXml(ok(input))))).toBe(input);
+  });
+});
+
+describe("review findings", () => {
+  // 1. Whitespace that is content must survive Format and Minify.
+  it("keeps whitespace-only leaf content", () => {
+    const parsed = ok("<r><a>   </a></r>");
+    expect(formatXml(parsed)).toBe("<r>\n  <a>   </a>\n</r>");
+    expect(minifyXml(parsed)).toBe("<r><a>   </a></r>");
+  });
+
+  it("keeps an inline space between sibling elements", () => {
+    const input = "<p><b>Hello</b> <b>world</b></p>";
+    expect(minifyXml(ok(input))).toBe(input);
+    expect(formatXml(ok(input))).toBe(input);
+  });
+
+  it("still re-indents whitespace that contains a line break", () => {
+    expect(minifyXml(ok("<r>\n  <a/>\n  <b/>\n</r>"))).toBe("<r><a/><b/></r>");
+  });
+
+  // 2. Namespace well-formedness (Namespaces in XML 1.0, §3 and §6.3).
+  it.each([
+    [
+      '<a xmlns:p="urn:x" xmlns:q="urn:x" p:id="1" q:id="2"/>',
+      /Duplicate attribute \{urn:x\}id/,
+    ],
+    ['<a xmlns:xml="wrong"/>', /xml can only be bound to/],
+    [
+      '<a xmlns:p="http://www.w3.org/XML/1998/namespace"/>',
+      /reserved for the xml prefix/,
+    ],
+    ['<a xmlns:xmlns="urn:x"/>', /xmlns prefix cannot be declared/],
+    ['<a xmlns="http://www.w3.org/2000/xmlns/"/>', /reserved/],
+    ['<a xmlns:p="urn:x"><p:b:c/></a>', /not a valid qualified name/],
+    ["<a :b='1'/>", /not a valid qualified name/],
+    ["<xmlns:a/>", /cannot be used on an element/],
+  ])("rejects namespace error %j", (input, message) => {
+    expect(error(input).message).toMatch(message);
+  });
+
+  it("accepts the predeclared xml binding and same-URI unprefixed attributes", () => {
+    ok('<a xmlns:xml="http://www.w3.org/XML/1998/namespace" xml:lang="en"/>');
+    ok('<a xmlns:p="urn:x" id="1" p:id="2"/>');
+  });
+
+  // 3. The whole XML declaration is checked.
+  it.each([
+    '<?xml version="1.0" garbage?><a/>',
+    '<?xml version="1.0" encoding=no?><a/>',
+    '<?xml version="1.0" standalone="maybe"?><a/>',
+    '<?xml version="1.0" standalone="yes" encoding="UTF-8"?><a/>',
+    '<?xml encoding="UTF-8"?><a/>',
+  ])("rejects malformed declaration %j", (input) => {
+    expect(error(input).message).toMatch(/XML declaration/);
+  });
+
+  it("accepts every declaration form the grammar allows", () => {
+    ok('<?xml version="1.0"?><a/>');
+    ok("<?xml version='1.1' encoding='iso-8859-1' standalone='no' ?><a/>");
+    ok('<?xml version="1.0" standalone="yes"?><a/>');
+  });
+
+  // 4. DOCTYPE grammar, with comments tokenised in the internal subset.
+  it.each([
+    ["<!DOCTYPE><a/>", /DOCTYPE needs the root element name/],
+    ["<!DOCTYPE a [garbage]><a/>", /internal subset/],
+    ["<!DOCTYPE a SYSTEM><a/>", /SYSTEM needs a quoted/],
+    ['<!DOCTYPE a PUBLIC "bad\\pubid" "x.dtd"><a/>', /public identifier/],
+    ["<!DOCTYPE a [<!ELEMENT a ANY>] junk><a/>", /Expected ">"/],
+  ])("rejects malformed DOCTYPE %j", (input, message) => {
+    expect(error(input).message).toMatch(message);
+  });
+
+  it("accepts a bracket inside a comment in the internal subset", () => {
+    ok('<!DOCTYPE a [<!-- ] --> <!ENTITY e "x">]><a>&e;</a>');
+    ok('<!DOCTYPE a [<!ENTITY e "a > ] b"><?pi ]?>]><a>&e;</a>');
+    ok('<!DOCTYPE a SYSTEM "a.dtd"><a/>');
+    ok(
+      '<!DOCTYPE a PUBLIC "-//X//Y//EN" "a.dtd" [<!ATTLIST a x CDATA #IMPLIED>]><a x="1"/>',
+    );
+  });
+
+  // 5. Deep nesting must not overflow the call stack.
+  it("handles 10,000 nested elements without recursion", () => {
+    const nest = (depth: number) =>
+      `${"<a>".repeat(depth)}${"</a>".repeat(depth)}`;
+    const deep = ok(nest(10_000));
+    expect(deep.stats.maxDepth).toBe(10_000);
+    expect(minifyXml(deep)).toBe(nest(10_000));
+    // Indented, this would be ~200 MB: refused with an explanation, not a
+    // stack overflow or a frozen tab.
+    expect(() => formatXml(deep)).toThrow(XmlOutputTooLargeError);
+
+    expect(formatXml(ok(nest(1_000))).split("\n")).toHaveLength(1_999);
+  });
+
+  // 6. xml:space is compared after resolving references.
+  it("resolves references in xml:space", () => {
+    const input = '<r><a xml:space="pre&#115;erve">  <b/>  </a></r>';
+    expect(minifyXml(ok(input))).toBe(input);
   });
 });

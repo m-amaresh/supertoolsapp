@@ -62,6 +62,8 @@ export default function XmlFormatter() {
   const [indent, setIndent] = useState<XmlIndent>("2");
   const [error, setError] = useState<XmlError | null>(null);
   const [stats, setStats] = useState<XmlStats | null>(null);
+  // The document parsed, but no output could be produced from it.
+  const [outputError, setOutputError] = useState<string | null>(null);
 
   const oversized = input.length > MAX_INPUT_SIZE;
 
@@ -70,21 +72,33 @@ export default function XmlFormatter() {
       setOutput("");
       setError(null);
       setStats(null);
+      setOutputError(null);
       return;
     }
     const timer = setTimeout(() => {
       const result = parseXml(input);
+      setError(null);
+      setOutputError(null);
       if (!result.ok) {
         setOutput("");
         setStats(null);
         setError(result.error);
         return;
       }
-      setError(null);
       setStats(result.stats);
-      setOutput(
-        outputMode === "minify" ? minifyXml(result) : formatXml(result, indent),
-      );
+      try {
+        setOutput(
+          outputMode === "minify"
+            ? minifyXml(result)
+            : formatXml(result, indent),
+        );
+      } catch (e) {
+        // Never report success without a result to show for it.
+        setOutput("");
+        setOutputError(
+          e instanceof Error ? e.message : "The output could not be produced",
+        );
+      }
     }, 300);
     return () => clearTimeout(timer);
   }, [indent, input, outputMode, oversized, setOutput]);
@@ -179,7 +193,17 @@ export default function XmlFormatter() {
               </span>
             </AlertBox>
           )}
-          {stats && !error && (
+          {stats && outputError && (
+            <AlertBox variant="error">
+              <span className="font-medium">
+                Well-formed XML, but no output was produced
+              </span>
+              <span className="mt-0.5 text-[12px] text-muted-foreground">
+                {outputError}
+              </span>
+            </AlertBox>
+          )}
+          {stats && !error && !outputError && (
             <AlertBox variant="success" role="presentation">
               <span>
                 Well-formed XML — {plural(stats.elements, "element")},{" "}
@@ -276,7 +300,8 @@ export default function XmlFormatter() {
 
       <ToolFootnote>
         Checks well-formedness (XML 1.0 and namespaces), not DTD or schema
-        validity. Text, entities, CDATA and comments are kept exactly; mixed
+        validity. Only indentation between tags is changed: text, entities,
+        CDATA, comments and inline whitespace are kept exactly, and mixed
         content and xml:space=&quot;preserve&quot; blocks are not reflowed.
         Everything runs locally in your browser.
       </ToolFootnote>
