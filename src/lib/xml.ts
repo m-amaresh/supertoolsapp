@@ -65,6 +65,10 @@ const NAME_START =
 const NAME_REST = `${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040`;
 const NAME_AT = new RegExp(`[${NAME_START}][${NAME_REST}]*`, "uy");
 const NAME_FULL = new RegExp(`^[${NAME_START}][${NAME_REST}]*$`, "u");
+const NAME_CHAR = new RegExp(`^[${NAME_REST}]$`, "u");
+const NMTOKEN_AT = new RegExp(`[${NAME_REST}]+`, "uy");
+/** Content models nest by recursion; this keeps it far from the stack limit. */
+const MAX_CONTENT_MODEL_DEPTH = 1_000;
 // Built from a string so the escapes stay visible: the range includes U+E000,
 // an invisible private-use character, and Biome's literal fix embeds it raw.
 // biome-ignore lint/complexity/useRegexLiterals: keeps \u escapes readable
@@ -336,41 +340,20 @@ class Parser {
     this.doctypeSeen = true;
     this.pos = start + 9;
 
-    NAME_AT.lastIndex = this.pos + 1;
-    if (!this.skipWhitespace() || !NAME_AT.test(this.src)) {
+    const spaced = this.skipWhitespace();
+    NAME_AT.lastIndex = this.pos;
+    if (!spaced || !NAME_AT.test(this.src)) {
       throw new XmlSyntaxError(
         "The DOCTYPE needs the root element name, like <!DOCTYPE note>",
         this.pos,
       );
     }
-    NAME_AT.lastIndex = this.pos;
     this.readName("the root element name");
 
-    let external = false;
-    const spaced = this.skipWhitespace();
-    for (const keyword of ["SYSTEM", "PUBLIC"] as const) {
-      if (!spaced || !this.src.startsWith(keyword, this.pos)) continue;
-      this.pos += keyword.length;
-      external = true;
-      if (keyword === "PUBLIC") {
-        const literalAt = this.pos;
-        const pubid = this.readLiteral(
-          "PUBLIC needs a quoted public identifier",
-        );
-        if (!PUBID.test(pubid)) {
-          throw new XmlSyntaxError(
-            "The public identifier contains a character that is not allowed",
-            literalAt,
-          );
-        }
-        this.readLiteral(
-          "PUBLIC needs a quoted system identifier after the public identifier",
-        );
-      } else {
-        this.readLiteral("SYSTEM needs a quoted system identifier");
-      }
-      this.skipWhitespace();
-    }
+    // doctypedecl allows one ExternalID at most: SYSTEM or PUBLIC, not both.
+    const external =
+      this.skipWhitespace() && this.parseExternalId(false) !== null;
+    this.skipWhitespace();
 
     if (this.src[this.pos] === "[") {
       this.pos++;
@@ -404,10 +387,74 @@ class Parser {
     return value;
   }
 
+  /** A keyword at the cursor, as a whole word rather than a name prefix. */
+  private keywordAt<T extends string>(keywords: readonly T[]): T | null {
+    for (const keyword of keywords) {
+      if (!this.src.startsWith(keyword, this.pos)) continue;
+      const next = this.src.codePointAt(this.pos + keyword.length);
+      if (next === undefined || !NAME_CHAR.test(String.fromCodePoint(next))) {
+        return keyword;
+      }
+    }
+    return null;
+  }
+
+  private expectWhitespace(message: string) {
+    if (!this.skipWhitespace()) throw new XmlSyntaxError(message, this.pos);
+  }
+
+  private closeDeclaration(keyword: string) {
+    this.skipWhitespace();
+    if (this.src[this.pos] !== ">") {
+      throw new XmlSyntaxError(
+        this.pos >= this.src.length
+          ? `The <!${keyword} declaration is never closed`
+          : `Expected ">" to close <!${keyword}`,
+        this.pos,
+      );
+    }
+    this.pos++;
+  }
+
   /**
-   * The internal subset as tokens: declarations, comments, processing
+   * ExternalID (§4.2.2) at the cursor, or for a NOTATION also PublicID
+   * (§4.7), whose system literal is optional. Null when neither keyword is
+   * present.
+   */
+  private parseExternalId(publicIdOnly: boolean): "SYSTEM" | "PUBLIC" | null {
+    const keyword = this.keywordAt(["SYSTEM", "PUBLIC"] as const);
+    if (!keyword) return null;
+    this.pos += keyword.length;
+    if (keyword === "SYSTEM") {
+      this.readLiteral("SYSTEM needs a quoted system identifier");
+      return keyword;
+    }
+
+    const literalAt = this.pos;
+    const pubid = this.readLiteral("PUBLIC needs a quoted public identifier");
+    if (!PUBID.test(pubid)) {
+      throw new XmlSyntaxError(
+        "The public identifier contains a character that is not allowed",
+        literalAt,
+      );
+    }
+    if (publicIdOnly) {
+      const save = this.pos;
+      const spaced = this.skipWhitespace();
+      const quote = this.src[this.pos];
+      this.pos = save;
+      if (!spaced || (quote !== '"' && quote !== "'")) return keyword;
+    }
+    this.readLiteral(
+      "PUBLIC needs a quoted system identifier after the public identifier",
+    );
+    return keyword;
+  }
+
+  /**
+   * The internal subset (§2.8): declarations, comments, processing
    * instructions and parameter entity references. Declarations are checked
-   * for their keyword and name; content models are not validated.
+   * against their grammar; the document is not validated against them.
    */
   private parseInternalSubset(doctypeStart: number) {
     for (;;) {
@@ -438,68 +485,327 @@ class Parser {
         }
         this.pos++;
         this.sawParameterReference = true;
+      } else if (this.src.startsWith("<!ELEMENT", at)) {
+        this.pos += 9;
+        this.parseElementDecl();
+      } else if (this.src.startsWith("<!ATTLIST", at)) {
+        this.pos += 9;
+        this.parseAttlistDecl();
+      } else if (this.src.startsWith("<!ENTITY", at)) {
+        this.pos += 8;
+        this.parseEntityDecl();
+      } else if (this.src.startsWith("<!NOTATION", at)) {
+        this.pos += 10;
+        this.parseNotationDecl();
       } else {
-        const keyword = (
-          ["ELEMENT", "ATTLIST", "ENTITY", "NOTATION"] as const
-        ).find((k) => this.src.startsWith(`<!${k}`, at));
-        if (!keyword) {
-          throw new XmlSyntaxError(
-            "Unexpected content in the DOCTYPE internal subset: expected a declaration, comment, processing instruction or parameter entity reference",
-            at,
-          );
-        }
-        this.parseMarkupDeclaration(keyword);
+        throw new XmlSyntaxError(
+          "Unexpected content in the DOCTYPE internal subset: expected a declaration, comment, processing instruction or parameter entity reference",
+          at,
+        );
       }
     }
   }
 
-  private parseMarkupDeclaration(keyword: string) {
-    const start = this.pos;
-    this.pos += 2 + keyword.length;
-    if (!this.skipWhitespace()) {
-      throw new XmlSyntaxError(
-        `Expected whitespace after <!${keyword}`,
-        this.pos,
+  /** EntityDecl (§4.2): a general or parameter entity. */
+  private parseEntityDecl() {
+    this.expectWhitespace("Expected whitespace after <!ENTITY");
+    const parameter = this.src[this.pos] === "%";
+    if (parameter) {
+      this.pos++;
+      this.expectWhitespace(
+        'Expected whitespace after "%" in a parameter entity declaration',
       );
     }
-    if (keyword === "ENTITY") {
-      const parameter = this.src[this.pos] === "%";
-      if (parameter) {
-        this.pos++;
-        if (!this.skipWhitespace()) {
+    const name = this.readName("an entity name");
+    const needsDefinition = `Entity ${name} needs an entity value or an external identifier (SYSTEM or PUBLIC)`;
+    this.expectWhitespace(needsDefinition);
+
+    const quote = this.src[this.pos];
+    if (quote === '"' || quote === "'") {
+      this.parseEntityValue(quote);
+    } else if (this.parseExternalId(false)) {
+      const save = this.pos;
+      if (this.skipWhitespace() && this.keywordAt(["NDATA"] as const)) {
+        if (parameter) {
           throw new XmlSyntaxError(
-            'Expected whitespace after "%" in a parameter entity declaration',
+            "Parameter entities cannot have an NDATA declaration",
             this.pos,
           );
         }
+        this.pos += 5;
+        this.expectWhitespace("NDATA needs a notation name");
+        this.readName("a notation name");
+      } else {
+        this.pos = save;
       }
-      const name = this.readName("an entity name");
-      if (!parameter) this.declaredEntities.add(name);
     } else {
-      this.readName(`a name after <!${keyword}`);
+      throw new XmlSyntaxError(needsDefinition, this.pos);
     }
+    this.closeDeclaration("ENTITY");
+    if (!parameter) this.declaredEntities.add(name);
+  }
 
-    // The rest runs to ">", which may appear inside quoted literals.
-    let quote: string | null = null;
-    for (; this.pos < this.src.length; this.pos++) {
+  /** EntityValue (§2.3), with the cursor on its opening quote. */
+  private parseEntityValue(quote: string) {
+    const start = this.pos + 1;
+    const end = this.src.indexOf(quote, start);
+    if (end === -1) {
+      throw new XmlSyntaxError("The entity value is never closed", this.pos);
+    }
+    const percent = this.src.indexOf("%", start);
+    if (percent !== -1 && percent < end) {
+      // WFC: PEs in Internal Subset (§2.8).
+      throw new XmlSyntaxError(
+        "Parameter entity references are not allowed inside declarations in the internal subset",
+        percent,
+      );
+    }
+    // Entities may refer to entities declared later, so only syntax counts.
+    this.checkReferences(start, end, false, false);
+    this.pos = end + 1;
+  }
+
+  /** elementdecl (§3.2): EMPTY, ANY, mixed content, or a content model. */
+  private parseElementDecl() {
+    this.expectWhitespace("Expected whitespace after <!ELEMENT");
+    this.readName("an element name");
+    const needsModel =
+      "Expected a content model: EMPTY, ANY, (#PCDATA ...) or a parenthesised list of elements";
+    this.expectWhitespace(needsModel);
+
+    const keyword = this.keywordAt(["EMPTY", "ANY"] as const);
+    if (keyword) {
+      this.pos += keyword.length;
+    } else if (this.src[this.pos] === "(") {
+      this.pos++;
+      this.skipWhitespace();
+      if (this.keywordAt(["#PCDATA"] as const)) this.parseMixed();
+      else this.parseGroup(1);
+    } else {
+      throw new XmlSyntaxError(needsModel, this.pos);
+    }
+    this.closeDeclaration("ELEMENT");
+  }
+
+  /** Mixed (§3.2.2), with the cursor on #PCDATA. */
+  private parseMixed() {
+    this.pos += 7;
+    let names = 0;
+    for (;;) {
+      this.skipWhitespace();
+      if (this.src[this.pos] !== "|") break;
+      this.pos++;
+      this.skipWhitespace();
+      this.readName("an element name");
+      names++;
+    }
+    if (this.src[this.pos] !== ")") {
+      throw new XmlSyntaxError(
+        'Expected "|" or ")" in the mixed content model',
+        this.pos,
+      );
+    }
+    this.pos++;
+    if (this.src[this.pos] === "*") {
+      this.pos++;
+    } else if (names > 0) {
+      throw new XmlSyntaxError(
+        'Mixed content that lists element names must end with ")*"',
+        this.pos,
+      );
+    }
+  }
+
+  /** choice or seq (§3.2.1), just after its "(" and any whitespace. */
+  private parseGroup(depth: number) {
+    if (depth > MAX_CONTENT_MODEL_DEPTH) {
+      throw new XmlSyntaxError(
+        "The content model is nested too deeply",
+        this.pos,
+      );
+    }
+    this.parseContentParticle(depth);
+    let separator: string | null = null;
+    for (;;) {
+      this.skipWhitespace();
       const ch = this.src[this.pos];
-      if (quote) {
-        if (ch === quote) quote = null;
-      } else if (ch === '"' || ch === "'") {
-        quote = ch;
-      } else if (ch === ">") {
+      if (ch === ")") {
+        this.pos++;
+        break;
+      }
+      if (ch !== "|" && ch !== ",") {
+        throw new XmlSyntaxError(
+          'Expected "|", "," or ")" in the content model',
+          this.pos,
+        );
+      }
+      if (separator !== null && ch !== separator) {
+        throw new XmlSyntaxError(
+          'A content model group cannot mix "|" and ","; group them with parentheses',
+          this.pos,
+        );
+      }
+      separator = ch;
+      this.pos++;
+      this.skipWhitespace();
+      this.parseContentParticle(depth);
+    }
+    this.skipOccurrence();
+  }
+
+  /** cp (§3.2.1): a name or a nested group, then an optional ?, * or +. */
+  private parseContentParticle(depth: number) {
+    if (this.src[this.pos] === "(") {
+      this.pos++;
+      this.skipWhitespace();
+      this.parseGroup(depth + 1);
+      return;
+    }
+    this.readName("an element name");
+    this.skipOccurrence();
+  }
+
+  private skipOccurrence() {
+    const ch = this.src[this.pos];
+    if (ch === "?" || ch === "*" || ch === "+") this.pos++;
+  }
+
+  /** AttlistDecl (§3.3): attribute definitions for one element. */
+  private parseAttlistDecl() {
+    this.expectWhitespace("Expected whitespace after <!ATTLIST");
+    this.readName("an element name");
+    for (;;) {
+      const spaced = this.skipWhitespace();
+      if (this.src[this.pos] === ">") {
         this.pos++;
         return;
       }
+      if (this.pos >= this.src.length) {
+        throw new XmlSyntaxError(
+          "The <!ATTLIST declaration is never closed",
+          this.pos,
+        );
+      }
+      if (!spaced) {
+        throw new XmlSyntaxError(
+          "Expected whitespace before the next attribute definition",
+          this.pos,
+        );
+      }
+
+      const attr = this.readName("an attribute name");
+      const needsType = `Attribute ${attr} needs an attribute type, like CDATA, ID or (a|b)`;
+      this.expectWhitespace(needsType);
+      const type = this.keywordAt([
+        "CDATA",
+        "ID",
+        "IDREF",
+        "IDREFS",
+        "ENTITY",
+        "ENTITIES",
+        "NMTOKEN",
+        "NMTOKENS",
+        "NOTATION",
+      ] as const);
+      if (type === "NOTATION") {
+        this.pos += 8;
+        const needsList =
+          "NOTATION needs a list of notation names, like (gif|png)";
+        this.expectWhitespace(needsList);
+        if (this.src[this.pos] !== "(") {
+          throw new XmlSyntaxError(needsList, this.pos);
+        }
+        this.parseEnumeration(false);
+      } else if (type) {
+        this.pos += type.length;
+      } else if (this.src[this.pos] === "(") {
+        this.parseEnumeration(true);
+      } else {
+        throw new XmlSyntaxError(needsType, this.pos);
+      }
+
+      const needsDefault = `Attribute ${attr} needs a default: #REQUIRED, #IMPLIED, #FIXED "value" or "value"`;
+      this.expectWhitespace(needsDefault);
+      const declared = this.keywordAt([
+        "#REQUIRED",
+        "#IMPLIED",
+        "#FIXED",
+      ] as const);
+      if (declared === "#REQUIRED" || declared === "#IMPLIED") {
+        this.pos += declared.length;
+        continue;
+      }
+      if (declared === "#FIXED") {
+        this.pos += 6;
+        this.expectWhitespace("#FIXED needs a quoted value");
+      }
+      const quote = this.src[this.pos];
+      if (quote !== '"' && quote !== "'") {
+        throw new XmlSyntaxError(needsDefault, this.pos);
+      }
+      const end = this.src.indexOf(quote, this.pos + 1);
+      if (end === -1) {
+        throw new XmlSyntaxError(
+          `The default value of ${attr} is never closed`,
+          this.pos,
+        );
+      }
+      // WFC: Entity Declared — entities here must be declared earlier.
+      this.checkReferences(this.pos + 1, end, true);
+      this.pos = end + 1;
     }
-    throw new XmlSyntaxError(
-      `The <!${keyword} declaration is never closed`,
-      start,
-    );
+  }
+
+  /** Enumeration of name tokens, or NotationType's list of names (§3.3.1). */
+  private parseEnumeration(nameTokens: boolean) {
+    this.pos++; // "("
+    for (;;) {
+      this.skipWhitespace();
+      if (nameTokens) {
+        NMTOKEN_AT.lastIndex = this.pos;
+        const match = NMTOKEN_AT.exec(this.src);
+        if (!match) {
+          throw new XmlSyntaxError(
+            "Expected a name token in the enumeration",
+            this.pos,
+          );
+        }
+        this.pos += match[0].length;
+      } else {
+        this.readName("a notation name");
+      }
+      this.skipWhitespace();
+      const ch = this.src[this.pos];
+      this.pos++;
+      if (ch === ")") return;
+      if (ch !== "|") {
+        throw new XmlSyntaxError(
+          'Expected "|" or ")" in the enumeration',
+          this.pos - 1,
+        );
+      }
+    }
+  }
+
+  /** NotationDecl (§4.7). */
+  private parseNotationDecl() {
+    this.expectWhitespace("Expected whitespace after <!NOTATION");
+    this.readName("a notation name");
+    const needsId = "<!NOTATION needs SYSTEM or PUBLIC and an identifier";
+    this.expectWhitespace(needsId);
+    if (!this.parseExternalId(true)) {
+      throw new XmlSyntaxError(needsId, this.pos);
+    }
+    this.closeDeclaration("NOTATION");
   }
 
   /** Check the entity and character references in text or a value. */
-  private checkReferences(from: number, to: number, inAttribute: boolean) {
+  private checkReferences(
+    from: number,
+    to: number,
+    inAttribute: boolean,
+    requireDeclared = true,
+  ) {
     for (let i = from; i < to; i++) {
       const ch = this.src[i];
       if (ch === "<" && inAttribute) {
@@ -525,6 +831,7 @@ class Parser {
         }
       } else if (ref && NAME_FULL.test(ref)) {
         if (
+          requireDeclared &&
           !Object.hasOwn(PREDEFINED_ENTITIES, ref) &&
           !this.declaredEntities.has(ref) &&
           !this.dtdMayDefineEntities
@@ -758,10 +1065,12 @@ class Parser {
   private checkQName(qname: string, offset: number) {
     const colon = qname.indexOf(":");
     if (colon === -1) return;
+    // Each side must be an NCName: a Name with no colon, so neither may
+    // start with a digit, "-" or ".".
     if (
-      colon === 0 ||
-      colon === qname.length - 1 ||
-      qname.includes(":", colon + 1)
+      qname.includes(":", colon + 1) ||
+      !NAME_FULL.test(qname.slice(0, colon)) ||
+      !NAME_FULL.test(qname.slice(colon + 1))
     ) {
       throw new XmlSyntaxError(
         `"${qname}" is not a valid qualified name: Namespaces in XML allows at most one colon, between a prefix and a local name`,

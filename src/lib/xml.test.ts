@@ -275,3 +275,77 @@ describe("review findings", () => {
     expect(minifyXml(ok(input))).toBe(input);
   });
 });
+
+describe("second review findings", () => {
+  // 1. Any amount of whitespace may follow DOCTYPE.
+  it("accepts DOCTYPE with several spaces or a newline and indent", () => {
+    ok("<!DOCTYPE  a><a/>");
+    ok("<!DOCTYPE\n    a\n    SYSTEM\n    'a.dtd'\n><a/>");
+  });
+
+  // 2. Prefix and local part are each an NCName.
+  it.each([
+    '<a xmlns:p="urn:p"><p:1bad/></a>',
+    '<a xmlns:p="urn:p" p:1bad="x"/>',
+    '<a xmlns:p="urn:p" p:-x="1"/>',
+  ])("rejects an invalid local name in %j", (input) => {
+    expect(error(input).message).toMatch(/not a valid qualified name/);
+  });
+
+  // 3. Declaration bodies follow their grammar.
+  it.each([
+    [
+      "<!DOCTYPE a [<!ENTITY e>]><a>&e;</a>",
+      /entity value or an external identifier/,
+    ],
+    ['<!DOCTYPE a [<!ENTITY e "x" junk>]><a/>', /Expected ">"/],
+    ['<!DOCTYPE a [<!ENTITY e "%x;">]><a/>', /Parameter entity references/],
+    ['<!DOCTYPE a [<!ENTITY % p SYSTEM "p" NDATA n>]><a/>', /NDATA/],
+    ["<!DOCTYPE a [<!ELEMENT a garbage>]><a/>", /content model/],
+    ["<!DOCTYPE a [<!ELEMENT a (b|c,d)>]><a/>", /mix "\|" and ","/],
+    ["<!DOCTYPE a [<!ELEMENT a (#PCDATA|b)>]><a/>", /must end with "\)\*"/],
+    ["<!DOCTYPE a [<!ELEMENT a ()>]><a/>", /Expected an element name/],
+    ["<!DOCTYPE a [<!ATTLIST a x>]><a/>", /attribute type/],
+    ["<!DOCTYPE a [<!ATTLIST a x CDATA>]><a/>", /default/],
+    ['<!DOCTYPE a [<!ATTLIST a x CDATA "<">]><a/>', /cannot contain "<"/],
+    ["<!DOCTYPE a [<!ATTLIST a x (a|) #IMPLIED>]><a/>", /name token/],
+    ["<!DOCTYPE a [<!NOTATION n>]><a/>", /SYSTEM or PUBLIC/],
+    [
+      `<!DOCTYPE a [<!ELEMENT a ${"(".repeat(5000)}b${")".repeat(5000)}>]><a/>`,
+      /nested too deeply/,
+    ],
+  ])("rejects malformed declaration %#", (input, message) => {
+    expect(error(input).message).toMatch(message);
+  });
+
+  it("accepts every declaration form", () => {
+    ok(`<!DOCTYPE doc [
+  <!ELEMENT doc (head?, (p | list)*, foot+)>
+  <!ELEMENT head EMPTY>
+  <!ELEMENT p (#PCDATA | em | strong)*>
+  <!ELEMENT em (#PCDATA)>
+  <!ELEMENT list ANY>
+  <!ELEMENT foot ( #PCDATA )>
+  <!ENTITY e "Acme <b>&amp;</b>">
+  <!ATTLIST doc
+      id ID #REQUIRED
+      refs IDREFS #IMPLIED
+      kind (a | b-1 | 2c) "a"
+      fmt NOTATION (gif | png) #IMPLIED
+      lang CDATA #FIXED 'en'
+      note CDATA "x &amp; &#60; &e;">
+  <!ENTITY ext SYSTEM "ext.xml">
+  <!ENTITY pic SYSTEM "pic.gif" NDATA gif>
+  <!ENTITY % pe PUBLIC "-//X//EN" "pe.dtd">
+  <!NOTATION gif PUBLIC "-//GIF//EN">
+  <!NOTATION png SYSTEM "png">
+]><doc id="x"/>`);
+  });
+
+  // 4. Exactly one external identifier.
+  it("rejects a DOCTYPE with both SYSTEM and PUBLIC", () => {
+    expect(
+      error('<!DOCTYPE a SYSTEM "one.dtd" PUBLIC "id" "two.dtd"><a/>').message,
+    ).toMatch(/Expected ">"/);
+  });
+});
