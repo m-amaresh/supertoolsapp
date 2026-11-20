@@ -452,3 +452,37 @@ describe("jwt-sign token handling", () => {
     expect(await at(2000)).toMatchObject({ isExpired: true });
   });
 });
+
+describe("review findings", () => {
+  // 7. RFC 7797: JWTs cannot use the unencoded payload option.
+  it("refuses to sign with crit or b64 headers", async () => {
+    const base = { alg: "HS256" as const, payload: PAYLOAD, key: SECRET };
+    await expect(
+      signJwt({ ...base, header: '{"b64":false,"crit":["b64"]}' }),
+    ).rejects.toThrow(/crit/);
+    await expect(signJwt({ ...base, header: '{"b64":false}' })).rejects.toThrow(
+      /b64/,
+    );
+  });
+
+  it("refuses to verify a token whose header says b64:false", async () => {
+    const b64 = (v: unknown) =>
+      Buffer.from(JSON.stringify(v)).toString("base64url");
+    const input = `${b64({ alg: "HS256", b64: false })}.${b64({ sub: "1" })}`;
+    const sig = createHmac("sha256", SECRET).update(input).digest("base64url");
+    await expect(
+      verifyJwt({ token: `${input}.${sig}`, key: SECRET }),
+    ).rejects.toThrow(/b64/);
+  });
+
+  // 8. HMAC JWKs get the same key-length warning as raw secrets.
+  it("warns about a short HMAC JWK", async () => {
+    const { warnings } = await signJwt({
+      alg: "HS256",
+      header: "",
+      payload: PAYLOAD,
+      key: '{"kty":"oct","k":"YQ"}',
+    });
+    expect(warnings.join(" ")).toMatch(/at least 32 bytes; this one is 1/);
+  });
+});

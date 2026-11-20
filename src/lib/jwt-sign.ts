@@ -332,19 +332,23 @@ function keyWarnings(key: CryptoKey, alg: JwsAlgorithm): string[] {
     : [];
 }
 
+/** RFC 7518 §3.2: an HMAC key must be at least as long as the hash output. */
+function hmacLengthWarnings(length: number, alg: JwsAlgorithm): string[] {
+  const min = SPECS[alg].hashBytes;
+  return length < min
+    ? [
+        `RFC 7518 requires an ${alg} secret of at least ${min} bytes; this one is ${length}. Short secrets can be brute-forced.`,
+      ]
+    : [];
+}
+
 function secretWarnings(
   secret: string,
   bytes: Uint8Array,
   alg: JwsAlgorithm,
   encoding: HmacSecretEncoding,
 ): string[] {
-  const warnings: string[] = [];
-  const min = SPECS[alg].hashBytes;
-  if (bytes.length < min) {
-    warnings.push(
-      `RFC 7518 requires an ${alg} secret of at least ${min} bytes; this one is ${bytes.length}. Short secrets can be brute-forced.`,
-    );
-  }
+  const warnings = hmacLengthWarnings(bytes.length, alg);
   if (secret.trimStart().startsWith("-----BEGIN")) {
     warnings.push(
       "This secret is a PEM key. Using a public key as an HMAC secret is the algorithm-confusion attack; a correctly configured verifier rejects HS* tokens for an RSA or EC key.",
@@ -449,7 +453,19 @@ async function importSigningKey(
           parsed.kind === "jwks"
             ? selectFromJwks(parsed.keys, alg, options.kid)
             : parsed.jwk;
-        return { key: await importJwk(jwk, alg, usage), warnings: [] };
+        if (typeof jwk.k !== "string") {
+          throw new Error('An HMAC JWK needs its key material in "k"');
+        }
+        let length: number;
+        try {
+          length = base64ToBytes(base64UrlToBase64(jwk.k)).length;
+        } catch {
+          throw new Error('The JWK\'s "k" is not valid Base64URL');
+        }
+        return {
+          key: await importJwk(jwk, alg, usage),
+          warnings: hmacLengthWarnings(length, alg),
+        };
       }
     }
     const bytes = decodeHmacSecret(keyText, options.secretEncoding);
@@ -514,6 +530,20 @@ export async function signJwt(options: SignJwtOptions): Promise<SignJwtResult> {
     : {};
   if (!options.payload.trim()) throw new Error("Payload is required");
   const payload = parseJsonObject(options.payload, "Payload");
+
+  // A token this tool signs must be one it can verify, so no extensions:
+  // crit names extensions a verifier must understand (RFC 7515 §4.1.11), and
+  // b64:false (RFC 7797) changes what is signed and is not usable in a JWT.
+  if (extraHeader.crit !== undefined) {
+    throw new Error(
+      "The header lists critical extensions (crit). This tool supports none, and a verifier that does not understand them must reject the token.",
+    );
+  }
+  if (extraHeader.b64 === false) {
+    throw new Error(
+      'b64:false (RFC 7797 unencoded payload) cannot be used in a JWT; remove "b64" from the header.',
+    );
+  }
 
   // alg leads, and overrides any alg the header text carried.
   const { alg: _ignored, ...rest } = extraHeader;
@@ -607,6 +637,14 @@ export async function verifyJwt(
   if (header.crit !== undefined) {
     throw new Error(
       `The token marks header parameters as critical (crit: ${JSON.stringify(header.crit)}). This verifier does not support them, so RFC 7515 requires rejecting the token.`,
+    );
+  }
+
+  // RFC 7797 §7: b64:false means the payload is signed unencoded, which a
+  // JWT never is. Verifying it as a normal JWS would report a misleading valid.
+  if (header.b64 === false) {
+    throw new Error(
+      "The token header sets b64:false (RFC 7797 unencoded payload), which JWTs cannot use.",
     );
   }
 
