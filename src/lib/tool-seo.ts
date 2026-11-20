@@ -83,6 +83,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "rsa signature",
     "pem key verify",
   ],
+  "/tools/encode/jwt-verify": [
+    "jwt verify",
+    "verify jwt signature",
+    "jwt signer",
+    "jwt generator",
+  ],
   "/tools/encode/url": [
     "url encoder",
     "url decoder",
@@ -656,6 +662,48 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       },
     ],
   },
+  "/tools/encode/jwt-verify": {
+    about:
+      "Verify the signature on a JSON Web Token, or sign a new one, using the same algorithms your API uses: HS256/384/512 with a shared secret, RS256/384/512 and PS256/384/512 with RSA keys, ES256/384/512 with EC keys, and EdDSA with Ed25519. Keys can be PEM (SPKI public or PKCS#8 private), a JWK, or a JWK Set, where the token's kid picks the key. The algorithm is read from the token header and the key must fit it, so an RSA public key is never silently used as an HMAC secret. Unsecured tokens (alg: none) and unknown critical headers are rejected. Everything runs in your browser through the Web Crypto API.",
+    howToUse: [
+      "Choose Verify to check an existing token, or Sign to create one.",
+      "To verify, paste the token and the secret or public key, then click Verify.",
+      "To sign, pick an algorithm, enter the payload and any extra header fields, add the secret or private key, then click Sign.",
+      "Read the result and any warnings about expiry, short secrets or small RSA keys.",
+    ],
+    items: [
+      {
+        question: "Is it safe to paste a secret or private key here?",
+        answer:
+          "Verification and signing run locally through the Web Crypto API, and nothing you enter is sent to a server. Even so, prefer test keys, and verify with a public key where you can. A production HMAC secret is better checked inside your own infrastructure.",
+      },
+      {
+        question: "Which key formats are supported?",
+        answer:
+          "Shared secrets as UTF-8, Base64, Base64URL or hex for HS* algorithms; PEM SPKI public keys and PKCS#8 private keys; and JWKs or JWK Sets. A private key can verify as well as sign. PKCS#1, SEC1 and certificate PEMs are recognised, and the tool tells you the openssl command that converts them.",
+      },
+      {
+        question: "Why is my ES256 signature reported as the wrong length?",
+        answer:
+          "JWS ECDSA signatures are the raw r and s values joined together: 64 bytes for ES256. Many crypto libraries emit DER-encoded signatures instead, which are a different length and must be converted before they form a valid JWT.",
+      },
+      {
+        question: "Does a valid signature mean the token should be accepted?",
+        answer:
+          "Not on its own. The signature proves the token was issued by the key holder and not modified. Your application must still check expiry (exp), not-before (nbf), issuer (iss) and audience (aud). This tool flags expired and not-yet-valid tokens but does not enforce a policy.",
+      },
+      {
+        question: "Why are alg: none tokens rejected?",
+        answer:
+          "An unsecured token has no signature, so there is nothing to verify, and accepting one lets anyone forge claims. Real verifiers must refuse them, and so does this tool.",
+      },
+      {
+        question: "What is the algorithm-confusion warning?",
+        answer:
+          "If a server accepts HS256 tokens and uses its RSA public key as the HMAC secret, anyone with the public key can forge tokens. The tool warns when a PEM key is used as an HMAC secret so you can spot a token built that way.",
+      },
+    ],
+  },
   "/tools/encode/rsa": {
     about:
       "Sign messages with an RSA private key and verify signatures with the corresponding public key, all in your browser. RSA digital signatures provide authentication and non-repudiation — proving that a message was created by the holder of a specific private key and was not altered in transit. This tool accepts PEM-encoded keys (PKCS#8 for private, SPKI for public) and uses the Web Crypto API for all operations. Your private keys and messages never leave your device.",
@@ -891,7 +939,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this tool verify JWT signatures?",
         answer:
-          "No. This tool decodes the header and payload and displays metadata. Signature verification requires the signing key, which should not be entered into a browser tool.",
+          "No. This tool decodes the header and payload without checking the signature. To verify a signature with a secret, PEM or JWK, use the JWT Verifier & Signer, which also runs entirely in your browser.",
       },
       {
         question: "Can I paste tokens with Bearer prefix?",

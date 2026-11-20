@@ -104,6 +104,20 @@ export const TOOL_FIXTURES: ToolFixture[] = [
       "signing needs a real PKCS#8 private key; driven with a generated key in rsa-focus.test.ts",
   },
   {
+    // Verify mode with a token and the HS256 secret it was signed with, so the
+    // result is a real "Signature verified", not a missing-input error.
+    route: "/tools/encode/jwt-verify",
+    prefill: [
+      {
+        selector: "#jwt-verify-key",
+        value: "e2e-fixture-secret-of-at-least-32-bytes",
+      },
+    ],
+    selector: "#jwt-verify-token",
+    fill: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlMmUifQ.PeS17l2Mo3DS-UZHYWaBv1lDaPJ9XXxF7eNSa40Wsq8",
+    action: "Verify",
+  },
+  {
     route: "/tools/encode/tls-cert",
     selector: "#tls-cert-input",
     // A throwaway self-signed certificate. A malformed blob only reaches the

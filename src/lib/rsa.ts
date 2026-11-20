@@ -28,7 +28,7 @@ function requireSubtle() {
 }
 
 // Extract the label and DER-encoded bytes from a PEM block.
-function parsePem(pem: string): { label: string; der: Uint8Array } {
+export function parsePem(pem: string): { label: string; der: Uint8Array } {
   const trimmed = pem.trim();
   const match = trimmed.match(
     /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]+?)-----END \1-----/,

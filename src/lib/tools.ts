@@ -34,7 +34,8 @@ export type ToolIconKey =
   | "qrcode"
   | "filePdf"
   | "layerGroup"
-  | "scissors";
+  | "scissors"
+  | "signature";
 
 export interface ToolDefinition {
   name: string;
@@ -264,6 +265,18 @@ export const toolDefinitions: ToolDefinition[] = [
     icon: "penLine",
   },
   {
+    name: "JWT Verifier & Signer",
+    description: "Check JWT signatures or sign new tokens",
+    href: "/tools/encode/jwt-verify",
+    available: true,
+    featured: false,
+    homeOrder: 33,
+    sidebarCategory: "Crypto",
+    sidebarLabel: "JWT Verify & Sign",
+    sidebarOrder: 5,
+    icon: "signature",
+  },
+  {
     name: "TLS Certificate Decoder",
     description: "Inspect PEM certificate fields and fingerprints",
     href: "/tools/encode/tls-cert",
@@ -272,7 +285,7 @@ export const toolDefinitions: ToolDefinition[] = [
     homeOrder: 23,
     sidebarCategory: "Crypto",
     sidebarLabel: "TLS Cert Decoder",
-    sidebarOrder: 5,
+    sidebarOrder: 6,
     icon: "shield",
   },
 
@@ -512,7 +525,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "crypto",
     heading: "Crypto Tools",
     description:
-      "Generate hashes and checksums, encrypt and decrypt with AES-GCM, sign and verify with RSA, and inspect TLS certificates — all locally in your browser.",
+      "Generate hashes and checksums, encrypt and decrypt with AES-GCM, sign and verify with RSA, verify and sign JWTs, and inspect TLS certificates — all locally in your browser.",
   },
   {
     name: "PDF",

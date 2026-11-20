@@ -6,6 +6,7 @@ import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -270,8 +271,16 @@ export default function JwtDecoder() {
       </ToolCard>
 
       <ToolFootnote>
-        Decodes JWT tokens locally. Signature verification requires the secret
-        key and is not performed. All processing happens in your browser.
+        Decodes JWT tokens locally without checking the signature. To verify
+        one, use the{" "}
+        <Link
+          prefetch={false}
+          href="/tools/encode/jwt-verify"
+          className="inline-flex min-h-6 items-center text-foreground underline underline-offset-2 hover:text-primary"
+        >
+          JWT Verifier &amp; Signer
+        </Link>
+        . All processing happens in your browser.
       </ToolFootnote>
     </ToolPage>
   );

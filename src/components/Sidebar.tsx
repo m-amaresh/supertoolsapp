@@ -26,6 +26,7 @@ import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
 import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
 import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
+import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
 import { faTicket } from "@fortawesome/free-solid-svg-icons/faTicket";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
@@ -64,6 +65,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   filePdf: faFilePdf,
   layerGroup: faLayerGroup,
   scissors: faScissors,
+  signature: faSignature,
 };
 
 interface SidebarProps {
