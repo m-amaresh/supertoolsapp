@@ -143,6 +143,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "json to yaml",
     "yaml validator",
   ],
+  "/tools/data/xml": [
+    "xml formatter",
+    "xml beautifier",
+    "xml validator",
+    "xml minify",
+  ],
   "/tools/time/cron": [
     "cron parser",
     "cron expression parser",
@@ -1044,6 +1050,43 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is my data sent to a server?",
         answer:
           "No. All colour conversion and palette generation happens locally in your browser.",
+      },
+    ],
+  },
+  "/tools/data/xml": {
+    about:
+      'Check that an XML document is well-formed, then pretty-print it with consistent indentation or minify it to a single line. Errors are reported with the exact line and column and a plain explanation: a mismatched closing tag names the tag that is still open and where it started. The checker covers XML 1.0 and namespaces: tag nesting, attribute syntax and duplicates, entity and character references, illegal characters, comment and CDATA rules, a single root element, and undeclared namespace prefixes. Formatting keeps your text, entity references, CDATA sections and comments exactly as written, and never reflows mixed content or elements marked xml:space="preserve". Everything runs locally in your browser.',
+    howToUse: [
+      "Paste or type XML into the input.",
+      "Read the status line: it either confirms the document is well-formed or points to the first error by line and column.",
+      "Choose Format and an indent, or Minify to strip the whitespace between tags.",
+      "Copy the result, or use it as the new input.",
+    ],
+    items: [
+      {
+        question: "Does this validate against a DTD or XML Schema?",
+        answer:
+          "No. It checks well-formedness: whether the document is correct XML that any parser will accept. Validity against a DTD or XSD is a separate, stricter check that needs the schema.",
+      },
+      {
+        question: "Will formatting change my data?",
+        answer:
+          'Formatting only changes whitespace between tags in element-only content. Text, attribute values, entity references, CDATA and comments are copied exactly. Elements that mix text and child elements, and anything under xml:space="preserve", are left untouched because their whitespace can be meaningful.',
+      },
+      {
+        question: "Why is &nbsp; reported as an undefined entity?",
+        answer:
+          "XML predefines only five entities: &amp;, &lt;, &gt;, &quot; and &apos;. Others, such as HTML's &nbsp;, must be declared in a DTD. Use a character reference like &#160; instead, or declare the entity. Documents with an external DTD are not flagged, because the entity may be defined there.",
+      },
+      {
+        question: "Why does an undeclared prefix count as an error?",
+        answer:
+          "A name like soap:Envelope only makes sense when xmlns:soap is declared on that element or an ancestor. Namespace-aware parsers, which is nearly all of them, reject the document otherwise.",
+      },
+      {
+        question: "Is my XML uploaded anywhere?",
+        answer:
+          "No. Parsing and formatting run entirely in your browser, and nothing you paste is sent to a server.",
       },
     ],
   },

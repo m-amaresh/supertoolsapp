@@ -98,7 +98,7 @@ _Conforming._ No live tool carries a filled button that recomputes what is alrea
 
 **Split when input and output are compared line by line; stacked when the output is a single value.**
 
-Split (`md:grid-cols-2` on `ToolBody`) suits structured multi-line documents — `json`, `yaml`, `csv`, `diff`. Stacked suits a value the user copies whole — encoders, hashes, checksums, case conversion. Split layouts must collapse to stacked below `lg`.
+Split (`md:grid-cols-2` on `ToolBody`) suits structured multi-line documents — `json`, `yaml`, `xml`, `csv`, `diff`. Stacked suits a value the user copies whole — encoders, hashes, checksums, case conversion. Split layouts must collapse to stacked below `lg`.
 
 _Conforming._ `escape` was moved to split; `rsa` was already stacked.
 
@@ -129,7 +129,7 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 "as you type" is the only place a live tool tells the user it is live. Never instruct a click that is not required.
 
-_Not yet conforming._ 20 of the 21 live tools end with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
+_Not yet conforming._ 21 of the 22 live tools end with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
 
 ### 6. What lives in the toolbar
 

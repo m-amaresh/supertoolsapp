@@ -365,6 +365,18 @@ export const toolDefinitions: ToolDefinition[] = [
     icon: "workflow",
   },
   {
+    name: "XML Formatter & Validator",
+    description: "Format, minify, and check XML",
+    href: "/tools/data/xml",
+    available: true,
+    featured: false,
+    homeOrder: 34,
+    sidebarCategory: "Data",
+    sidebarLabel: "XML",
+    sidebarOrder: 3,
+    icon: "code2",
+  },
+  {
     name: "CSV to JSON Converter",
     description: "Convert delimited text and JSON arrays",
     href: "/tools/data/csv",
@@ -373,7 +385,7 @@ export const toolDefinitions: ToolDefinition[] = [
     homeOrder: 20,
     sidebarCategory: "Data",
     sidebarLabel: "CSV/TSV ↔ JSON",
-    sidebarOrder: 3,
+    sidebarOrder: 4,
     icon: "workflow",
   },
   {
@@ -385,7 +397,7 @@ export const toolDefinitions: ToolDefinition[] = [
     homeOrder: 24,
     sidebarCategory: "Data",
     sidebarLabel: "Number Base",
-    sidebarOrder: 4,
+    sidebarOrder: 5,
     icon: "arrowLeftRight",
   },
   {
@@ -397,7 +409,7 @@ export const toolDefinitions: ToolDefinition[] = [
     homeOrder: 25,
     sidebarCategory: "Data",
     sidebarLabel: "Color Converter",
-    sidebarOrder: 5,
+    sidebarOrder: 6,
     icon: "palette",
   },
 
@@ -539,7 +551,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "data",
     heading: "Data Tools",
     description:
-      "Format, validate, and convert structured data: JSON, YAML, CSV/TSV, number bases, and color formats.",
+      "Format, validate, and convert structured data: JSON, YAML, XML, CSV/TSV, number bases, and color formats.",
   },
   {
     name: "Text",

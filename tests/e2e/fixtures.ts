@@ -53,6 +53,11 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/data/csv", fill: "a,b\n1,2", refill: "a,b\n1,3" },
   { route: "/tools/data/json", fill: '{"a":1}', refill: '{"a":2}' },
   { route: "/tools/data/yaml", fill: '{"a":1}', refill: '{"a":2}' },
+  {
+    route: "/tools/data/xml",
+    fill: "<a><b>1</b></a>",
+    refill: "<a><b>2</b></a>",
+  },
   { route: "/tools/encode/base32", fill: "abc", refill: "abd" },
   { route: "/tools/encode/base58", fill: "abc", refill: "abd" },
   { route: "/tools/encode/base64", fill: "abc", refill: "abd" },

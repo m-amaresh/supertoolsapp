@@ -29,13 +29,14 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/encode-decode": "2026-11-07",
   "/tools/category/crypto": "2026-11-20",
   "/tools/category/pdf": "2026-11-07",
-  "/tools/category/data": "2026-09-05",
+  "/tools/category/data": "2026-11-20",
   "/tools/category/text": "2026-09-05",
   "/tools/category/network": "2026-09-05",
   "/tools/category/time": "2026-11-07",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED.
   "/tools/encode/jwt": "2026-11-20",
   "/tools/encode/jwt-verify": "2026-11-20",
+  "/tools/data/xml": "2026-11-20",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));
