@@ -312,7 +312,7 @@ describe("cookie consent", () => {
       });
       expect(response?.status()).toBe(200);
       if (!enabled) {
-        expect(await page.locator("main").innerText()).toContain(
+        expect(await page.locator("main").textContent()).toContain(
           "Google Analytics is not enabled",
         );
         return;

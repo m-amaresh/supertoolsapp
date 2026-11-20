@@ -800,7 +800,7 @@ describe("pdf split", () => {
     await expect
       .poll(() => errorAlert(page).count(), { timeout: SPLIT_TIMEOUT })
       .toBe(1);
-    expect(await errorAlert(page).innerText()).toMatch(/password-protected/i);
+    expect(await errorAlert(page).textContent()).toMatch(/password-protected/i);
     expect(await downloadLinks(page).count()).toBe(0);
 
     // The refusal has to *hold*. Asserting straight away passed over a race:
