@@ -413,6 +413,14 @@ html #stcm-banner a.stcm-logo:hover {
   opacity: 0.9;
 }
 
+/* A dismissal control should not be the heaviest thing in the dialog. Kept
+   above the focus rules, which are more specific and set none of these. */
+html #stcm-modal .stcm-modal-close {
+  background: transparent;
+  border-radius: var(--radius-md);
+  padding: 8px;
+}
+
 /* Focus rings follow the site's, rather than the banner's two-tone shadow.
    The vendored rule is on `:focus`, not `:focus-visible`, and the modal moves
    focus to its close button on open — so targeting only `:focus-visible` left
@@ -434,13 +442,6 @@ html #stcm-modal .stcm-modal-close:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   box-shadow: none;
-}
-
-/* A dismissal control should not be the heaviest thing in the dialog. */
-html #stcm-modal .stcm-modal-close {
-  background: transparent;
-  border-radius: var(--radius-md);
-  padding: 8px;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: the other `svg` rule in
