@@ -20,11 +20,12 @@ step and fails outright if there is no production build to serve. A green
 
 ## Runtime and Build Notes
 
-- Package manager: `pnpm`, pinned to an exact version in `package.json`'s
-  `packageManager` field and in `.github/workflows/ci.yml`. Bump both together;
-  the lockfile records the version too, so commit the lockfile change that
-  `pnpm install` produces.
-- Node target: `26.x`
+- Package manager: `pnpm` `12.26.0`, pinned only in `package.json`'s
+  `packageManager` field; CI reads it from there. The lockfile records the
+  version too, so commit the lockfile change that `pnpm install` produces.
+- Node: `26.14.0`, pinned in `.github/workflows/ci.yml`. `package.json`'s
+  `engines` stays at `26.x`, the form Vercel uses to pick the runtime's major
+  version.
 - Framework: Next.js 16 App Router
 - TypeScript: `7`
 - Linting/formatting: Biome

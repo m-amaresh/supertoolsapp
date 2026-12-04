@@ -4,8 +4,8 @@ This guide covers the practical setup for running SuperTools locally and the few
 
 ## Requirements
 
-- Node.js `26.x`
-- pnpm `12.x`
+- Node.js `26.14.0`
+- pnpm `12.26.0`
 
 ## Install and Run
 
