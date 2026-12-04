@@ -149,6 +149,87 @@ describe("mobile sidebar scrolling", () => {
     expect((await state()).pageY).toBe(400);
   });
 
+  const unlocked = () =>
+    page.evaluate(() => ({
+      open: document
+        .querySelector('[aria-label="Toggle menu"]')
+        ?.getAttribute("aria-expanded"),
+      position: document.body.style.position,
+      top: document.body.style.top,
+      overflow: document.documentElement.style.overflow,
+    }));
+
+  it.each(["?from=drawer", "#main-content"])(
+    "does not restore the old scroll offset after a query or hash change: %s",
+    async (suffix) => {
+      await page.goto(`${server.baseUrl}/tools/data/json`, {
+        waitUntil: "networkidle",
+      });
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await page.getByRole("button", { name: "Toggle menu" }).click();
+      await expect
+        .poll(() => page.evaluate(() => document.body.style.top))
+        .toBe("-400px");
+      // Preserve Next's history state and change only the URL. This isolates
+      // the unlock guard from the router's own scroll-restoration behavior.
+      await page.evaluate((value) => {
+        history.replaceState(history.state, "", `${location.pathname}${value}`);
+      }, suffix);
+      await page.keyboard.press("Escape");
+      await expect
+        .poll(unlocked)
+        .toEqual({ open: "false", position: "", top: "", overflow: "" });
+      expect((await state()).pageY).toBe(0);
+    },
+  );
+
+  it("closes the drawer on header navigation without restoring the previous route's offset", async () => {
+    await page.goto(`${server.baseUrl}/tools/data/json`, {
+      waitUntil: "networkidle",
+    });
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await page.getByRole("button", { name: "Toggle menu" }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.body.style.top))
+      .toBe("-400px");
+    await page.locator('header a[href="/"]').click();
+    await page.waitForURL(`${server.baseUrl}/`);
+    await expect
+      .poll(unlocked)
+      .toEqual({ open: "false", position: "", top: "", overflow: "" });
+    await expect.poll(async () => (await state()).pageY).toBe(0);
+    await page.keyboard.press("Escape");
+    expect((await state()).pageY).toBe(0);
+    // Returning to the route where it was opened must not reopen the drawer.
+    await page.goBack();
+    await page.waitForURL(`${server.baseUrl}/tools/data/json`);
+    await expect
+      .poll(unlocked)
+      .toEqual({ open: "false", position: "", top: "", overflow: "" });
+  });
+
+  it("releases the drawer on browser Back and preserves the destination's scroll", async () => {
+    await page.goto(`${server.baseUrl}/`, { waitUntil: "networkidle" });
+    await page.evaluate(() => window.scrollTo(0, 240));
+    await page.getByRole("button", { name: "Toggle menu" }).click();
+    await page.locator('#sidebar-nav a[href="/tools/data/json"]').click();
+    await page.waitForURL(`${server.baseUrl}/tools/data/json`);
+    await expect
+      .poll(unlocked)
+      .toEqual({ open: "false", position: "", top: "", overflow: "" });
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.getByRole("button", { name: "Toggle menu" }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.body.style.top))
+      .toBe("-600px");
+    await page.goBack();
+    await page.waitForURL(`${server.baseUrl}/`);
+    await expect
+      .poll(unlocked)
+      .toEqual({ open: "false", position: "", top: "", overflow: "" });
+    await expect.poll(async () => (await state()).pageY).toBe(240);
+  });
+
   it("releases the lock when the window widens to the desktop layout", async () => {
     await openDrawer();
     expect(

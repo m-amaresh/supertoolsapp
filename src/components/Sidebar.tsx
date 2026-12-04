@@ -31,7 +31,7 @@ import { faTicket } from "@fortawesome/free-solid-svg-icons/faTicket";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   sidebarToolGroups,
   slugForCategory,
@@ -81,6 +81,7 @@ const DRAWER_QUERY = "(max-width: 1023.98px)";
 function lockPageScroll(): () => void {
   const { body, documentElement: html } = document;
   const scrollY = window.scrollY;
+  const href = window.location.href;
   const saved = {
     position: body.style.position,
     top: body.style.top,
@@ -102,7 +103,12 @@ function lockPageScroll(): () => void {
     body.style.right = saved.right;
     body.style.width = saved.width;
     html.style.overflow = saved.overflow;
-    window.scrollTo({ top: scrollY, behavior: "instant" });
+    // Navigation owns the destination's scroll position. The saved offset
+    // belongs only to the exact URL on which this drawer was opened,
+    // including its query and hash.
+    if (window.location.href === href) {
+      window.scrollTo({ top: scrollY, behavior: "instant" });
+    }
   };
 }
 
@@ -124,8 +130,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   }, [isOpen, onClose]);
 
   // Lock the page only while the drawer overlays it; at lg and up the
-  // sidebar is a permanent column and the page must keep scrolling.
-  useEffect(() => {
+  // sidebar is a permanent column and the page must keep scrolling. Release
+  // during layout cleanup, before the router restores the destination scroll.
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const query = window.matchMedia(DRAWER_QUERY);
     let unlock: (() => void) | null = null;

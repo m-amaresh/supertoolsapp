@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { Header } from "./Header";
@@ -16,7 +17,15 @@ interface AppShellProps {
 }
 
 export function AppShell({ children, footer }: AppShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+  const [sidebar, setSidebar] = useState({ pathname, open: false });
+  // Reset during render so the old drawer never commits on a new route.
+  // Keeping the reset in state also prevents Back from reopening it later.
+  if (sidebar.pathname !== pathname) {
+    setSidebar({ pathname, open: false });
+  }
+  const sidebarOpen = sidebar.pathname === pathname && sidebar.open;
+  const setSidebarOpen = (open: boolean) => setSidebar({ pathname, open });
   // Wait until mount before reading the resolved theme.
   const [mounted, setMounted] = useState(false);
   const { setTheme, resolvedTheme } = useTheme();
@@ -51,7 +60,7 @@ export function AppShell({ children, footer }: AppShellProps) {
       </div>
 
       <Header
-        onMenuClick={() => setSidebarOpen((prev) => !prev)}
+        onMenuClick={() => setSidebarOpen(!sidebarOpen)}
         isSidebarOpen={sidebarOpen}
         mounted={mounted}
         themeMode={themeMode}
