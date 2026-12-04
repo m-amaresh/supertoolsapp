@@ -68,6 +68,44 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   signature: faSignature,
 };
 
+/** Below Tailwind's `lg`, the sidebar is an overlay drawer, not a column. */
+const DRAWER_QUERY = "(max-width: 1023.98px)";
+
+/**
+ * Freeze the page behind the open drawer. `overflow: hidden` alone does not
+ * stop touch scrolling in iOS Safari, so the body is pinned with
+ * `position: fixed` at its current offset, and the offset is restored when
+ * the drawer closes. Without this, a swipe that started on the backdrop
+ * scrolled the page underneath, and the drawer's own scroll ran on into it.
+ */
+function lockPageScroll(): () => void {
+  const { body, documentElement: html } = document;
+  const scrollY = window.scrollY;
+  const saved = {
+    position: body.style.position,
+    top: body.style.top,
+    left: body.style.left,
+    right: body.style.right,
+    width: body.style.width,
+    overflow: html.style.overflow,
+  };
+  body.style.position = "fixed";
+  body.style.top = `-${scrollY}px`;
+  body.style.left = "0";
+  body.style.right = "0";
+  body.style.width = "100%";
+  html.style.overflow = "hidden";
+  return () => {
+    body.style.position = saved.position;
+    body.style.top = saved.top;
+    body.style.left = saved.left;
+    body.style.right = saved.right;
+    body.style.width = saved.width;
+    html.style.overflow = saved.overflow;
+    window.scrollTo({ top: scrollY, behavior: "instant" });
+  };
+}
+
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -85,12 +123,33 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
+  // Lock the page only while the drawer overlays it; at lg and up the
+  // sidebar is a permanent column and the page must keep scrolling.
+  useEffect(() => {
+    if (!isOpen) return;
+    const query = window.matchMedia(DRAWER_QUERY);
+    let unlock: (() => void) | null = null;
+    const sync = () => {
+      if (query.matches && !unlock) unlock = lockPageScroll();
+      else if (!query.matches && unlock) {
+        unlock();
+        unlock = null;
+      }
+    };
+    sync();
+    query.addEventListener("change", sync);
+    return () => {
+      query.removeEventListener("change", sync);
+      unlock?.();
+    };
+  }, [isOpen]);
+
   return (
     <>
       {isOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 w-full border-none bg-foreground/44 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 w-full touch-none border-none bg-foreground/44 backdrop-blur-sm lg:hidden"
           onClick={onClose}
           aria-label="Close sidebar"
         />
@@ -99,11 +158,14 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <aside
         id="sidebar-nav"
         aria-label="Tool navigation"
-        className={`fixed left-0 top-14 z-40 h-[calc(100vh-3.5rem)] w-64 border-r border-border bg-background/94 backdrop-blur-sm transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-background/94 backdrop-blur-sm transition-transform duration-200 ease-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <nav aria-label="Tools" className="h-full overflow-y-auto px-4 py-4">
+        <nav
+          aria-label="Tools"
+          className="h-full overflow-y-auto overscroll-contain px-4 py-4"
+        >
           <div className="space-y-5">
             {sidebarToolGroups.map((category) => (
               <div key={category.name}>
