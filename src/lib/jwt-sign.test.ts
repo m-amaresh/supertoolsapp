@@ -189,6 +189,88 @@ describe("jwt-sign interoperability", () => {
 });
 
 describe("jwt-sign keys", () => {
+  it.each([undefined, "shared"])(
+    "selects compatible mixed JWKS keys with kid %s",
+    async (kid) => {
+      const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+      const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+      const wrongCurve = generateKeyPairSync("ec", { namedCurve: "secp384r1" });
+      const privateKey = ec.privateKey.export({ format: "jwk" });
+      const publicKey = ec.publicKey.export({ format: "jwk" });
+      const keys = [
+        { ...rsa.publicKey.export({ format: "jwk" }), kid: "shared" },
+        { ...wrongCurve.publicKey.export({ format: "jwk" }), kid: "shared" },
+        { ...publicKey, kid: "shared", use: "enc" },
+        { ...publicKey, kid: "shared", alg: "ES384" },
+        { ...publicKey, kid: "other" },
+        { ...publicKey, kid: "shared" },
+      ];
+      // Without a kid there are two compatible keys until the unrelated ID is removed.
+      if (kid === undefined) keys.splice(4, 1);
+      const { token } = await signJwt({
+        alg: "ES256",
+        header: JSON.stringify({ kid }),
+        payload: PAYLOAD,
+        key: JSON.stringify(privateKey),
+      });
+      expect(
+        (await verifyJwt({ token, key: JSON.stringify({ keys }) })).valid,
+      ).toBe(true);
+      expect(
+        (
+          await verifyJwt({
+            token,
+            key: JSON.stringify({ keys: [...keys].reverse() }),
+          })
+        ).valid,
+      ).toBe(true);
+      const signed = await signJwt({
+        alg: "ES256",
+        header: JSON.stringify({ kid }),
+        payload: PAYLOAD,
+        key: JSON.stringify({
+          keys: [...keys, { ...privateKey, kid: "shared" }],
+        }),
+      });
+      expect(
+        (
+          await verifyJwt({
+            token: signed.token,
+            key: JSON.stringify(publicKey),
+          })
+        ).valid,
+      ).toBe(true);
+    },
+  );
+
+  it("rejects genuinely ambiguous or incompatible JWKS candidates", async () => {
+    const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const key = pair.publicKey.export({ format: "jwk" });
+    const { token } = await signJwt({
+      alg: "ES256",
+      header: '{"kid":"same"}',
+      payload: PAYLOAD,
+      key: JSON.stringify(pair.privateKey.export({ format: "jwk" })),
+    });
+    await expect(
+      verifyJwt({
+        token,
+        key: JSON.stringify({
+          keys: [
+            { ...key, kid: "same" },
+            { ...key, kid: "same" },
+          ],
+        }),
+      }),
+    ).rejects.toThrow(/2 keys/);
+    await expect(
+      verifyJwt({
+        token,
+        key: JSON.stringify({ keys: [{ ...key, kid: "other" }] }),
+      }),
+    ).rejects.toThrow(/0 keys/);
+  });
+
   it("verifies with a private key by deriving its public half", async () => {
     for (const alg of ["RS256", "PS256", "ES256", "EdDSA"] as const) {
       const token = nodeSignToken(alg, PAYLOAD);

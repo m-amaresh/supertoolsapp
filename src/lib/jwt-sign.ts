@@ -269,17 +269,25 @@ function selectFromJwks(
   keys: JsonWebKey[],
   alg: JwsAlgorithm,
   kid: string | null,
+  usage: KeyUsage,
 ): JsonWebKey {
-  if (kid !== null) {
-    const match = keys.find((k) => (k as { kid?: unknown }).kid === kid);
-    if (!match) throw new Error(`No key in the JWK Set has kid "${kid}"`);
-    return match;
-  }
+  const spec = SPECS[alg];
   const candidates = keys.filter(
     (k) =>
-      (k.use === undefined || k.use === "sig") && (!k.alg || k.alg === alg),
+      (kid === null || (k as { kid?: unknown }).kid === kid) &&
+      (k.use === undefined || k.use === "sig") &&
+      (!k.alg || k.alg === alg) &&
+      k.kty === EXPECTED_KTY[spec.family] &&
+      (spec.family !== "ecdsa" || k.crv === spec.namedCurve) &&
+      (spec.family !== "eddsa" || k.crv === "Ed25519") &&
+      (usage !== "sign" || spec.family === "hmac" || typeof k.d === "string"),
   );
   if (candidates.length === 1) return candidates[0];
+  if (kid !== null) {
+    throw new Error(
+      `The JWK Set has ${candidates.length} keys with kid "${kid}" that could match ${alg}; paste the single key to use`,
+    );
+  }
   throw new Error(
     `The token has no kid and the JWK Set has ${candidates.length} keys that could match ${alg}; paste the single key to use`,
   );
@@ -451,7 +459,7 @@ async function importSigningKey(
       if (parsed && parsed.kind !== "pem") {
         const jwk =
           parsed.kind === "jwks"
-            ? selectFromJwks(parsed.keys, alg, options.kid)
+            ? selectFromJwks(parsed.keys, alg, options.kid, usage)
             : parsed.jwk;
         if (typeof jwk.k !== "string") {
           throw new Error('An HMAC JWK needs its key material in "k"');
@@ -490,7 +498,7 @@ async function importSigningKey(
     } else {
       const jwk =
         input.kind === "jwks"
-          ? selectFromJwks(input.keys, alg, options.kid)
+          ? selectFromJwks(input.keys, alg, options.kid, usage)
           : input.jwk;
       key = await importJwk(jwk, alg, usage);
     }
