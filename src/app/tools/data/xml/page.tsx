@@ -76,17 +76,19 @@ export default function XmlFormatter() {
       return;
     }
     const timer = setTimeout(() => {
-      const result = parseXml(input);
+      // Start from nothing, so a failure below can never leave the previous
+      // input's result on screen.
+      setOutput("");
+      setStats(null);
       setError(null);
       setOutputError(null);
-      if (!result.ok) {
-        setOutput("");
-        setStats(null);
-        setError(result.error);
-        return;
-      }
-      setStats(result.stats);
       try {
+        const result = parseXml(input);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setStats(result.stats);
         setOutput(
           outputMode === "minify"
             ? minifyXml(result)
@@ -193,10 +195,12 @@ export default function XmlFormatter() {
               </span>
             </AlertBox>
           )}
-          {stats && outputError && (
+          {outputError && (
             <AlertBox variant="error">
               <span className="font-medium">
-                Well-formed XML, but no output was produced
+                {stats
+                  ? "Well-formed XML, but no output was produced"
+                  : "The document could not be checked"}
               </span>
               <span className="mt-0.5 text-[12px] text-muted-foreground">
                 {outputError}

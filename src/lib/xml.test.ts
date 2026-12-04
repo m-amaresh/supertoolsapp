@@ -326,7 +326,7 @@ describe("second review findings", () => {
   <!ELEMENT em (#PCDATA)>
   <!ELEMENT list ANY>
   <!ELEMENT foot ( #PCDATA )>
-  <!ENTITY e "Acme <b>&amp;</b>">
+  <!ENTITY e "Acme &amp; Co">
   <!ATTLIST doc
       id ID #REQUIRED
       refs IDREFS #IMPLIED
@@ -347,5 +347,175 @@ describe("second review findings", () => {
     expect(
       error('<!DOCTYPE a SYSTEM "one.dtd" PUBLIC "id" "two.dtd"><a/>').message,
     ).toMatch(/Expected ">"/);
+  });
+});
+
+describe("third review findings: entity handling", () => {
+  // 1. Entity availability changes at the parameter reference, not after.
+  it("allows entities a referenced parameter entity may declare", () => {
+    ok(`<!DOCTYPE a [
+  <!ENTITY % p "<!ENTITY e 'x'>">
+  %p;
+  <!ATTLIST a x CDATA "&e;">
+]>
+<a/>`);
+  });
+
+  it("still requires declarations before a parameter reference", () => {
+    expect(
+      error(`<!DOCTYPE a [
+  <!ATTLIST a x CDATA "&e;">
+  <!ENTITY % p "<!ENTITY e 'x'>">
+  %p;
+]><a/>`).message,
+    ).toMatch(/Undefined entity &e;/);
+  });
+
+  it("does not relax declarations when standalone is yes", () => {
+    expect(
+      error(
+        '<?xml version="1.0" standalone="yes"?><!DOCTYPE a SYSTEM "a.dtd"><a>&e;</a>',
+      ).message,
+    ).toMatch(/Undefined entity &e;/);
+  });
+
+  // 2. Entity types are kept and their restrictions enforced.
+  it.each([
+    [
+      '<!DOCTYPE a [<!ENTITY e SYSTEM "x">]><a x="&e;"/>',
+      /External entity &e; cannot be used in an attribute value/,
+    ],
+    ['<!DOCTYPE a [<!ENTITY e SYSTEM "x">]><a/>', null],
+    [
+      '<!DOCTYPE a [<!ENTITY e SYSTEM "x" NDATA n><!NOTATION n SYSTEM "x">]><a>&e;</a>',
+      /Unparsed entity &e;/,
+    ],
+    [
+      '<!DOCTYPE a [<!ENTITY e SYSTEM "x" NDATA n><!NOTATION n SYSTEM "x">]><a x="&e;"/>',
+      /Unparsed entity &e;/,
+    ],
+    [
+      '<!DOCTYPE a [<!ENTITY e SYSTEM "x"><!ENTITY f "&e;">]><a x="&f;"/>',
+      /External entity &e;/,
+    ],
+    [
+      '<!DOCTYPE a [<!ENTITY e SYSTEM "x"><!ATTLIST a x CDATA "&e;">]><a/>',
+      /External entity &e;/,
+    ],
+    ['<!DOCTYPE a [<!ENTITY e "<b/>">]><a x="&e;"/>', /contains "<"/],
+    ['<!DOCTYPE a [<!ENTITY e "&#60;">]><a x="&e;"/>', /contains "<"/],
+    ['<!DOCTYPE a [<!ENTITY e "&e;">]><a>&e;</a>', /refers to itself/],
+    [
+      '<!DOCTYPE a [<!ENTITY e "&f;"><!ENTITY f "&e;">]><a x="&e;"/>',
+      /refers to itself/,
+    ],
+    [
+      '<!DOCTYPE a [<!ENTITY e "<b>">]><a>&e;</a>',
+      /In entity &e;: <b> is never closed/,
+    ],
+    ['<!DOCTYPE a [<!ENTITY e "a & b">]><a/>', /A bare "&"/],
+    [
+      '<!DOCTYPE a [<!ENTITY e "&#38;nope;">]><a>&e;</a>',
+      /In entity &e;: Undefined entity &nope;/,
+    ],
+  ])("enforces entity rules in %j", (input, message) => {
+    if (message === null) ok(input);
+    else expect(error(input).message).toMatch(message);
+  });
+
+  it("accepts well-formed internal entities in content and attributes", () => {
+    ok(`<!DOCTYPE a [
+  <!ENTITY name "Ada">
+  <!ENTITY greet "Hello, &name; <b>&#38;amp;</b>">
+  <!ENTITY lt2 "&#38;#60;">
+  <!ENTITY ext SYSTEM "x.xml">
+]>
+<a title="&name; &lt2;">&greet; &ext;</a>`);
+  });
+
+  it("checks each entity once, so nested expansion stays linear", () => {
+    const levels = 30;
+    const decls = Array.from({ length: levels }, (_, i) =>
+      i === 0
+        ? '<!ENTITY e0 "lol">'
+        : `<!ENTITY e${i} "${`&e${i - 1};`.repeat(10)}">`,
+    ).join("");
+    const started = performance.now();
+    ok(`<!DOCTYPE a [${decls}]><a x="&e${levels - 1};">&e${levels - 1};</a>`);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe("fourth review findings", () => {
+  // 1. Deep entity chains end in a handled error, not a stack overflow.
+  it("reports a 4,000-deep entity chain as an error", () => {
+    const depth = 4_000;
+    const decls = Array.from({ length: depth }, (_, i) =>
+      i === 0 ? '<!ENTITY e0 "x">' : `<!ENTITY e${i} "&e${i - 1};">`,
+    ).join("");
+    const content = error(`<!DOCTYPE a [${decls}]><a>&e${depth - 1};</a>`);
+    expect(content.message).toMatch(/nested more than 256 levels/);
+    expect(content.message.length).toBeLessThan(200);
+    const attribute = error(`<!DOCTYPE a [${decls}]><a x="&e${depth - 1};"/>`);
+    expect(attribute.message).toMatch(/nested more than 256 levels/);
+  });
+
+  it("accepts a chain within the limit", () => {
+    const decls = Array.from({ length: 200 }, (_, i) =>
+      i === 0 ? '<!ENTITY e0 "x">' : `<!ENTITY e${i} "&e${i - 1};">`,
+    ).join("");
+    ok(`<!DOCTYPE a [${decls}]><a x="&e199;">&e199;</a>`);
+  });
+
+  // 2. Namespace-dependent checks run for each distinct scope.
+  it("checks an entity's prefixes in every scope it is used in", () => {
+    expect(
+      error(`<!DOCTYPE r [<!ENTITY e "<p:x/>">]>
+<r>
+  <a xmlns:p="urn:p">&e;</a>
+  <b>&e;</b>
+</r>`),
+    ).toMatchObject({ message: /prefix "p" is not declared/, line: 4 });
+  });
+
+  it("re-checks expanded attribute names under new bindings", () => {
+    expect(
+      error(`<!DOCTYPE r [<!ENTITY e "<x p:a='1' q:a='2'/>">]>
+<r>
+  <a xmlns:p="urn:1" xmlns:q="urn:2">&e;</a>
+  <b xmlns:p="urn:same" xmlns:q="urn:same">&e;</b>
+</r>`).message,
+    ).toMatch(/Duplicate attribute \{urn:same\}a/);
+  });
+
+  it("tracks prefixes through nested entities and local declarations", () => {
+    ok(`<!DOCTYPE r [
+  <!ENTITY self "<p:x xmlns:p='urn:p'/>">
+  <!ENTITY inner "<p:y/>">
+  <!ENTITY wrap "<w xmlns:p='urn:p'>&inner;</w>">
+]>
+<r>&self;&wrap;</r>`);
+    expect(
+      error(`<!DOCTYPE r [
+  <!ENTITY inner "<p:y/>">
+  <!ENTITY outer "<w>&inner;</w>">
+]>
+<r><a xmlns:p="urn:p">&outer;</a><b>&outer;</b></r>`).message,
+    ).toMatch(/prefix "p" is not declared/);
+  });
+
+  it("bounds re-checking across many scopes", () => {
+    const entity = "<p:x/>".repeat(60_000);
+    const scopes = Array.from(
+      { length: 20_000 },
+      (_, i) => `<a xmlns:p="urn:${i}">&e;</a>`,
+    ).join("");
+    const started = performance.now();
+    const result = parseXml(
+      `<!DOCTYPE r [<!ENTITY e "${entity}">]><r>${scopes}</r>`,
+    );
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toMatch(/entity-expansion/);
   });
 });

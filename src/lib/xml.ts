@@ -67,6 +67,18 @@ const NAME_AT = new RegExp(`[${NAME_START}][${NAME_REST}]*`, "uy");
 const NAME_FULL = new RegExp(`^[${NAME_START}][${NAME_REST}]*$`, "u");
 const NAME_CHAR = new RegExp(`^[${NAME_REST}]$`, "u");
 const NMTOKEN_AT = new RegExp(`[${NAME_REST}]+`, "uy");
+/**
+ * Entity checks recurse, a few stack frames per level. libxml2 stops at 40
+ * levels by default; this is generous for real documents and far from the
+ * browser's stack limit.
+ */
+export const MAX_ENTITY_DEPTH = 256;
+/**
+ * Re-checking entities under new namespace bindings re-reads their text.
+ * Past this many characters, the document is reported rather than checked:
+ * the shape is that of an entity-expansion attack.
+ */
+const MAX_ENTITY_CHECK_CHARS = 20_000_000;
 /** Content models nest by recursion; this keeps it far from the stack limit. */
 const MAX_CONTENT_MODEL_DEPTH = 1_000;
 // Built from a string so the escapes stay visible: the range includes U+E000,
@@ -155,6 +167,44 @@ interface OpenElement {
   node: Extract<XmlNode, { type: "element" }>;
   /** Prefix → namespace URI in scope, including this element's own. */
   namespaces: Map<string, string>;
+  /** Prefixes declared within this parser's own text, in scope here. */
+  localPrefixes: Set<string>;
+}
+
+/** A general entity as its declaration defines it (XML 1.0 §4.2). */
+type EntityDefinition =
+  /** `text` is the replacement text: the literal with character references expanded. */
+  | { kind: "internal"; text: string }
+  | { kind: "external" }
+  /** Declared with NDATA; only an ENTITY-type attribute may name it. */
+  | { kind: "unparsed" };
+
+type ReferenceContext = "content" | "attribute" | "entityValue";
+
+/** Entity state shared by a document and the entities it expands. */
+interface EntityState {
+  entities: Map<string, EntityDefinition>;
+  /**
+   * Whether declarations this parser cannot see may exist: an external
+   * subset or a parameter entity reference (§4.1, WFC: Entity Declared).
+   * Then an undeclared entity is not provably an error.
+   */
+  mayBeDeclaredElsewhere: boolean;
+  /**
+   * Checks already passed. Attribute-context keys are the name alone; content
+   * keys add the bindings of the entity's free prefixes, because whether its
+   * elements are well-formed depends on what those prefixes mean.
+   */
+  checked: Set<string>;
+  /**
+   * Prefixes an entity's content uses without declaring, including through
+   * the entities it references. A property of its text, not of any scope.
+   */
+  freePrefixes: Map<string, Set<string>>;
+  /** Replacement text read by entity checks so far (MAX_ENTITY_CHECK_CHARS). */
+  charsChecked: number;
+  /** Entities being expanded, innermost last (WFC: No Recursion). */
+  expanding: string[];
 }
 
 class Parser {
@@ -164,17 +214,58 @@ class Parser {
   private rootSeen = false;
   private rootClosed = false;
   private doctypeSeen = false;
-  /** Entities a DTD may define. Unknown ones are errors only without a DTD. */
-  private declaredEntities = new Set<string>();
-  private dtdMayDefineEntities = false;
-  private sawParameterReference = false;
+  private standalone = false;
+  /** Parsing an entity's replacement text: content rules, no document rules. */
+  private fragment = false;
+  /** Prefixes this text resolves from outside itself (see freePrefixes). */
+  readonly usedFreePrefixes = new Set<string>();
   private readonly stats: XmlStats = {
     elements: 0,
     attributes: 0,
     maxDepth: 0,
   };
 
-  constructor(private readonly src: string) {}
+  private readonly entityState: EntityState;
+  private readonly baseNamespaces: Map<string, string>;
+
+  constructor(
+    private readonly src: string,
+    options: {
+      entityState?: EntityState;
+      baseNamespaces?: Map<string, string>;
+    } = {},
+  ) {
+    this.entityState = options.entityState ?? {
+      entities: new Map(),
+      mayBeDeclaredElsewhere: false,
+      checked: new Set(),
+      freePrefixes: new Map(),
+      charsChecked: 0,
+      expanding: [],
+    };
+    this.baseNamespaces =
+      options.baseNamespaces ?? new Map([["xml", XML_NAMESPACE]]);
+  }
+
+  /** Check the replacement text of an entity used in content (§4.3.2). */
+  parseContentFragment() {
+    this.fragment = true;
+    while (this.pos < this.src.length) {
+      if (this.src.startsWith("<!--", this.pos)) this.parseComment();
+      else if (this.src.startsWith("<![CDATA[", this.pos)) this.parseCdata();
+      else if (this.src.startsWith("<?", this.pos)) this.parsePi();
+      else if (this.src.startsWith("</", this.pos)) this.parseEndTag();
+      else if (this.src[this.pos] === "<") this.parseStartTag();
+      else this.parseText();
+    }
+    const unclosed = this.stack.at(-1);
+    if (unclosed) {
+      throw new XmlSyntaxError(
+        `<${unclosed.node.name}> is never closed`,
+        unclosed.node.start,
+      );
+    }
+  }
 
   parse(): { nodes: XmlNode[]; stats: XmlStats } {
     const illegal = ILLEGAL_CHAR.exec(this.src);
@@ -276,6 +367,7 @@ class Parser {
         start,
       );
     }
+    this.standalone = /standalone[ \t\n]*=[ \t\n]*(["'])yes\1/.test(body);
     this.pos = end + 2;
     this.add({ type: "declaration", start, end: this.pos });
   }
@@ -297,7 +389,7 @@ class Parser {
 
   private parseCdata() {
     const start = this.pos;
-    if (this.stack.length === 0) {
+    if (this.stack.length === 0 && !this.fragment) {
       throw new XmlSyntaxError(
         "CDATA sections are only allowed inside the root element",
         start,
@@ -354,6 +446,11 @@ class Parser {
     const external =
       this.skipWhitespace() && this.parseExternalId(false) !== null;
     this.skipWhitespace();
+    // With standalone="yes", every entity must be declared in the internal
+    // subset outside parameter entities, so nothing else can supply one.
+    if (external && !this.standalone) {
+      this.entityState.mayBeDeclaredElsewhere = true;
+    }
 
     if (this.src[this.pos] === "[") {
       this.pos++;
@@ -364,10 +461,6 @@ class Parser {
       throw new XmlSyntaxError('Expected ">" to close the DOCTYPE', this.pos);
     }
     this.pos++;
-
-    // An external subset or parameter entity references can define entities
-    // this parser never sees, so unknown references stop being errors.
-    this.dtdMayDefineEntities = external || this.sawParameterReference;
     this.add({ type: "doctype", start, end: this.pos });
   }
 
@@ -484,7 +577,8 @@ class Parser {
           );
         }
         this.pos++;
-        this.sawParameterReference = true;
+        // From here on, the parameter entity may have declared anything.
+        if (!this.standalone) this.entityState.mayBeDeclaredElsewhere = true;
       } else if (this.src.startsWith("<!ELEMENT", at)) {
         this.pos += 9;
         this.parseElementDecl();
@@ -520,10 +614,12 @@ class Parser {
     const needsDefinition = `Entity ${name} needs an entity value or an external identifier (SYSTEM or PUBLIC)`;
     this.expectWhitespace(needsDefinition);
 
+    let definition: EntityDefinition;
     const quote = this.src[this.pos];
     if (quote === '"' || quote === "'") {
-      this.parseEntityValue(quote);
+      definition = { kind: "internal", text: this.parseEntityValue(quote) };
     } else if (this.parseExternalId(false)) {
+      definition = { kind: "external" };
       const save = this.pos;
       if (this.skipWhitespace() && this.keywordAt(["NDATA"] as const)) {
         if (parameter) {
@@ -535,6 +631,7 @@ class Parser {
         this.pos += 5;
         this.expectWhitespace("NDATA needs a notation name");
         this.readName("a notation name");
+        definition = { kind: "unparsed" };
       } else {
         this.pos = save;
       }
@@ -542,11 +639,23 @@ class Parser {
       throw new XmlSyntaxError(needsDefinition, this.pos);
     }
     this.closeDeclaration("ENTITY");
-    if (!parameter) this.declaredEntities.add(name);
+    // The first declaration of a name is binding (§4.2), and the five
+    // predefined entities keep their meaning.
+    if (
+      !parameter &&
+      !this.entityState.entities.has(name) &&
+      !Object.hasOwn(PREDEFINED_ENTITIES, name)
+    ) {
+      this.entityState.entities.set(name, definition);
+    }
   }
 
-  /** EntityValue (§2.3), with the cursor on its opening quote. */
-  private parseEntityValue(quote: string) {
+  /**
+   * EntityValue (§2.3), with the cursor on its opening quote. Returns the
+   * replacement text: character references are expanded at declaration
+   * time, general entity references are left for when the entity is used.
+   */
+  private parseEntityValue(quote: string): string {
     const start = this.pos + 1;
     const end = this.src.indexOf(quote, start);
     if (end === -1) {
@@ -561,8 +670,17 @@ class Parser {
       );
     }
     // Entities may refer to entities declared later, so only syntax counts.
-    this.checkReferences(start, end, false, false);
+    this.checkReferences(start, end, "entityValue");
     this.pos = end + 1;
+    return this.src
+      .slice(start, end)
+      .replace(/&#(x[0-9a-fA-F]+|[0-9]+);/g, (_, ref: string) =>
+        String.fromCodePoint(
+          ref.startsWith("x")
+            ? Number.parseInt(ref.slice(1), 16)
+            : Number.parseInt(ref, 10),
+        ),
+      );
   }
 
   /** elementdecl (§3.2): EMPTY, ANY, mixed content, or a content model. */
@@ -751,7 +869,7 @@ class Parser {
         );
       }
       // WFC: Entity Declared — entities here must be declared earlier.
-      this.checkReferences(this.pos + 1, end, true);
+      this.checkReferences(this.pos + 1, end, "attribute");
       this.pos = end + 1;
     }
   }
@@ -800,15 +918,10 @@ class Parser {
   }
 
   /** Check the entity and character references in text or a value. */
-  private checkReferences(
-    from: number,
-    to: number,
-    inAttribute: boolean,
-    requireDeclared = true,
-  ) {
+  private checkReferences(from: number, to: number, context: ReferenceContext) {
     for (let i = from; i < to; i++) {
       const ch = this.src[i];
-      if (ch === "<" && inAttribute) {
+      if (ch === "<" && context === "attribute") {
         throw new XmlSyntaxError(
           'Attribute values cannot contain "<"; write &lt;',
           i,
@@ -831,12 +944,15 @@ class Parser {
         }
       } else if (ref && NAME_FULL.test(ref)) {
         if (
-          requireDeclared &&
-          !Object.hasOwn(PREDEFINED_ENTITIES, ref) &&
-          !this.declaredEntities.has(ref) &&
-          !this.dtdMayDefineEntities
+          context !== "entityValue" &&
+          !Object.hasOwn(PREDEFINED_ENTITIES, ref)
         ) {
-          throw new XmlSyntaxError(`Undefined entity &${ref};`, i);
+          const definition = this.entityState.entities.get(ref);
+          if (definition) {
+            this.checkEntityUse(ref, definition, context, i);
+          } else if (!this.entityState.mayBeDeclaredElsewhere) {
+            throw new XmlSyntaxError(`Undefined entity &${ref};`, i);
+          }
         }
       } else {
         throw new XmlSyntaxError('A bare "&" must be written as &amp;', i);
@@ -845,13 +961,126 @@ class Parser {
     }
   }
 
+  /**
+   * The restrictions on where an entity may be used (§4.4, §3.1, §4.1):
+   * unparsed entities never by reference, external entities not in attribute
+   * values, internal ones without "<" in attribute values and as well-formed
+   * content elsewhere, and none of them recursively. Each entity is checked
+   * once per context, so nested expansion ("billion laughs") stays linear.
+   */
+  private checkEntityUse(
+    name: string,
+    definition: EntityDefinition,
+    context: "content" | "attribute",
+    offset: number,
+  ) {
+    if (definition.kind === "unparsed") {
+      throw new XmlSyntaxError(
+        `Unparsed entity &${name}; cannot be referenced; only an ENTITY-type attribute can name it`,
+        offset,
+      );
+    }
+    if (definition.kind === "external") {
+      if (context === "attribute") {
+        throw new XmlSyntaxError(
+          `External entity &${name}; cannot be used in an attribute value`,
+          offset,
+        );
+      }
+      return; // Its content is not fetched, so there is nothing to check.
+    }
+
+    const state = this.entityState;
+    const scope = this.stack.at(-1)?.namespaces ?? this.baseNamespaces;
+    const local = this.stack.at(-1)?.localPrefixes;
+    const cacheKey = (free: Set<string> | undefined) =>
+      context === "attribute"
+        ? `attribute:${name}`
+        : free === undefined
+          ? null
+          : `content:${name}:${[...free]
+              .sort()
+              .map((p) => `${p}=${scope.get(p) ?? ""}`)
+              .join(" ")}`;
+    // The outer text uses whatever this entity uses that it does not declare.
+    const propagate = (free: Set<string>) => {
+      for (const prefix of free) {
+        if (!local?.has(prefix)) this.usedFreePrefixes.add(prefix);
+      }
+    };
+
+    const known = state.freePrefixes.get(name);
+    const key = cacheKey(known);
+    if (key !== null && state.checked.has(key)) {
+      if (known) propagate(known);
+      return;
+    }
+    if (state.expanding.includes(name)) {
+      throw new XmlSyntaxError(`Entity &${name}; refers to itself`, offset);
+    }
+    if (state.expanding.length >= MAX_ENTITY_DEPTH) {
+      throw new XmlSyntaxError(
+        `Entities are nested more than ${MAX_ENTITY_DEPTH} levels deep`,
+        offset,
+      );
+    }
+    if (context === "attribute" && definition.text.includes("<")) {
+      throw new XmlSyntaxError(
+        `Entity &${name}; contains "<", so it cannot be used in an attribute value`,
+        offset,
+      );
+    }
+    state.charsChecked += definition.text.length;
+    if (state.charsChecked > MAX_ENTITY_CHECK_CHARS) {
+      throw new XmlSyntaxError(
+        `Checking this document's entities would mean re-reading over ${MAX_ENTITY_CHECK_CHARS / 1_000_000} million characters of replacement text, the pattern of an entity-expansion attack, so it was stopped`,
+        offset,
+      );
+    }
+
+    state.expanding.push(name);
+    try {
+      if (context === "attribute") {
+        new Parser(definition.text, { entityState: state }).checkReferences(
+          0,
+          definition.text.length,
+          "attribute",
+        );
+      } else {
+        const fragment = new Parser(definition.text, {
+          entityState: state,
+          baseNamespaces: scope,
+        });
+        fragment.parseContentFragment();
+        state.freePrefixes.set(name, fragment.usedFreePrefixes);
+        propagate(fragment.usedFreePrefixes);
+      }
+    } catch (e) {
+      if (!(e instanceof XmlSyntaxError)) throw e;
+      // Offsets inside the replacement text mean nothing to the reader, so
+      // the error is reported at the reference. An error already placed in
+      // an entity keeps that innermost name rather than growing a prefix
+      // for every level of nesting.
+      throw new XmlSyntaxError(
+        e.message.startsWith("In entity &")
+          ? e.message
+          : `In entity &${name};: ${e.message}`,
+        offset,
+      );
+    } finally {
+      state.expanding.pop();
+    }
+    const checkedKey = cacheKey(state.freePrefixes.get(name));
+    if (checkedKey !== null) state.checked.add(checkedKey);
+  }
+
   private parseText() {
     const start = this.pos;
     const next = this.src.indexOf("<", start);
     const end = next === -1 ? this.src.length : next;
     this.pos = end;
 
-    if (this.stack.length === 0) {
+    if (this.stack.length === 0 && !this.fragment) {
       const stray = this.src.slice(start, end).search(/[^ \t\r\n]/);
       if (stray !== -1) {
         throw new XmlSyntaxError(
@@ -871,13 +1100,13 @@ class Parser {
         start + cdataEnd,
       );
     }
-    this.checkReferences(start, end, false);
+    this.checkReferences(start, end, "content");
     this.add({ type: "text", start, end });
   }
 
   private parseStartTag() {
     const start = this.pos;
-    if (this.rootClosed) {
+    if (this.rootClosed && !this.fragment) {
       this.pos++;
       const name = this.readName("an element name");
       throw new XmlSyntaxError(
@@ -930,7 +1159,7 @@ class Parser {
           this.pos,
         );
       }
-      this.checkReferences(valueStart, valueEnd, true);
+      this.checkReferences(valueStart, valueEnd, "attribute");
       if (attributes.some((a) => a.name === attrName)) {
         throw new XmlSyntaxError(`Duplicate attribute ${attrName}`, attrStart);
       }
@@ -947,8 +1176,9 @@ class Parser {
     this.pos += selfClosing ? 2 : 1;
 
     const namespaces = new Map(
-      this.stack.at(-1)?.namespaces ?? [["xml", XML_NAMESPACE]],
+      this.stack.at(-1)?.namespaces ?? this.baseNamespaces,
     );
+    const localPrefixes = new Set(this.stack.at(-1)?.localPrefixes);
     this.checkQName(name, start + 1);
     if (name.startsWith("xmlns:")) {
       throw new XmlSyntaxError(
@@ -1001,12 +1231,16 @@ class Parser {
         );
       }
       namespaces.set(prefix, uri);
+      localPrefixes.add(prefix);
     });
 
     const resolve = (qname: string, offset: number): string | null => {
       const colon = qname.indexOf(":");
       if (colon === -1) return null;
       const prefix = qname.slice(0, colon);
+      if (prefix !== "xml" && !localPrefixes.has(prefix)) {
+        this.usedFreePrefixes.add(prefix);
+      }
       const uri = namespaces.get(prefix);
       if (uri === undefined) {
         throw new XmlSyntaxError(
@@ -1057,7 +1291,7 @@ class Parser {
     if (selfClosing) {
       if (this.stack.length === 0) this.rootClosed = true;
     } else {
-      this.stack.push({ node, namespaces });
+      this.stack.push({ node, namespaces, localPrefixes });
     }
   }
 
@@ -1125,6 +1359,18 @@ export function parseXml(input: string): XmlParseResult {
       return {
         ok: false,
         error: { message: e.message, ...positionOf(source, e.offset) },
+      };
+    }
+    // The limits above should make this unreachable; if an engine limit is
+    // hit anyway, report it as a result rather than crash the caller.
+    if (e instanceof RangeError) {
+      return {
+        ok: false,
+        error: {
+          message: `The document could not be checked: ${e.message}`,
+          line: 1,
+          column: 1,
+        },
       };
     }
     throw e;
