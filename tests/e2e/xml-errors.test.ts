@@ -12,7 +12,7 @@ import { type RunningServer, startProductionServer } from "./server";
  * previous output and its "Well-formed" status. Unit tests covered the
  * parser; only a browser shows what the page does with a failure.
  */
-describe("xml tool failures", () => {
+describe("xml tool validation", () => {
   let server: RunningServer;
   let browser: Browser;
   let page: Page;
@@ -44,6 +44,42 @@ describe("xml tool failures", () => {
 
   const status = async () =>
     (await page.locator('[data-slot="card"]').first().textContent()) ?? "";
+
+  it.each([
+    '<!DOCTYPE a [<!ENTITY s "preserve">]><a xml:space="&s;">\n  <b/>\n</a>',
+    '<!DOCTYPE a [<!ATTLIST a xml:space (default|preserve) "preserve">]><a>\n  <b/>\n</a>',
+    '<!DOCTYPE a [<!ATTLIST a xmlns:p CDATA "urn:p">]><a><p:b/></a>',
+  ])("preserves effective attributes without rewriting %s", async (input) => {
+    await showValidResult();
+    await page.locator("#xml-input").fill(input);
+    await expect.poll(status).toMatch(/Well-formed XML/);
+    await page
+      .locator("button")
+      .filter({ hasText: /^Minify$/ })
+      .click();
+    await expect
+      .poll(() => page.locator("#xml-output").inputValue())
+      .toBe(input);
+    expect(pageErrors).toEqual([]);
+  });
+
+  it.each([
+    [
+      '<!DOCTYPE a [<!ENTITY u "urn:x">]><a xmlns:p="&u;" xmlns:q="urn:x" p:id="1" q:id="2"/>',
+      /Duplicate attribute/,
+    ],
+    [
+      '<!DOCTYPE a SYSTEM "x" [<!ENTITY e "&f;"><!ATTLIST a v CDATA "&e;"><!ENTITY f SYSTEM "y">]><a v="&e;"/>',
+      /External entity &f;/,
+    ],
+  ])("clears a previous result for %s", async (input, message) => {
+    await showValidResult();
+    await page.locator("#xml-input").fill(input);
+    await expect.poll(status).toMatch(message);
+    expect(await page.locator("#xml-output").inputValue()).toBe("");
+    expect(await status()).not.toMatch(/Well-formed XML/);
+    expect(pageErrors).toEqual([]);
+  });
 
   it("replaces a result with an error for a too-deep entity chain", async () => {
     await showValidResult();

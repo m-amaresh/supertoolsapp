@@ -10,7 +10,7 @@
  * Every node keeps its source span, so anything the formatter must not
  * reflow — mixed content, xml:space="preserve" — is copied byte for byte.
  *
- * Out of scope: DTD validation, and expanding entities declared in a DTD.
+ * Out of scope: DTD validation and fetching external subsets or entities.
  */
 
 export interface XmlError {
@@ -29,6 +29,8 @@ export interface XmlAttribute {
   /** The value as written, without quotes and without entity expansion. */
   raw: string;
   quote: '"' | "'";
+  /** Defaults affect parsing but stay in the DTD rather than being printed. */
+  defaulted?: boolean;
 }
 
 export type XmlNode =
@@ -36,6 +38,8 @@ export type XmlNode =
       type: "element";
       name: string;
       attributes: XmlAttribute[];
+      /** Effective xml:space after entity resolution and DTD defaulting. */
+      space: "preserve" | "default" | null;
       children: XmlNode[];
       selfClosing: boolean;
       /** Between the end of the start tag and the start of the end tag. */
@@ -79,6 +83,8 @@ export const MAX_ENTITY_DEPTH = 256;
  * the shape is that of an entity-expansion attack.
  */
 const MAX_ENTITY_CHECK_CHARS = 20_000_000;
+/** Limit text inserted by general entities, rather than literal input. */
+const MAX_ATTRIBUTE_EXPANSION_CHARS = 1_000_000;
 /** Content models nest by recursion; this keeps it far from the stack limit. */
 const MAX_CONTENT_MODEL_DEPTH = 1_000;
 // Built from a string so the escapes stay visible: the range includes U+E000,
@@ -110,19 +116,49 @@ export class XmlOutputTooLargeError extends Error {}
 
 /**
  * An attribute value as an application sees it (XML 1.0 §3.3.3): literal
- * whitespace becomes spaces, and character and predefined entity references
- * are resolved. Other entities are left as written; they need the DTD.
+ * whitespace becomes spaces; references are resolved without rewriting the
+ * input. Null means an entity may be declared in an unread external subset.
  */
-export function attributeValue(raw: string): string {
-  return raw
-    .replace(/[\t\n]/g, " ")
-    .replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[^;&]+);/g, (whole, ref: string) => {
-      if (ref.startsWith("#x"))
-        return String.fromCodePoint(Number.parseInt(ref.slice(2), 16));
-      if (ref.startsWith("#"))
-        return String.fromCodePoint(Number.parseInt(ref.slice(1), 10));
-      return PREDEFINED_ENTITIES[ref] ?? whole;
-    });
+export function attributeValue(
+  raw: string,
+  resolveEntity: (name: string) => string | null = () => null,
+): string | null {
+  const parts: string[] = [];
+  let expandedLength = 0;
+  const append = (text: string, fromEntity = false) => {
+    if (fromEntity) expandedLength += text.length;
+    if (expandedLength > MAX_ATTRIBUTE_EXPANSION_CHARS) {
+      throw new RangeError(
+        "Expanding this attribute's entities would exceed the 1-million-character size limit",
+      );
+    }
+    parts.push(text);
+  };
+  let end = 0;
+  for (const match of raw.matchAll(/&(#x[0-9a-fA-F]+|#[0-9]+|[^;&]+);/g)) {
+    append(raw.slice(end, match.index).replace(/[\t\r\n]/g, " "));
+    const ref = match[1];
+    let value: string | null;
+    if (ref.startsWith("#")) {
+      value = String.fromCodePoint(
+        ref.startsWith("#x")
+          ? Number.parseInt(ref.slice(2), 16)
+          : Number.parseInt(ref.slice(1), 10),
+      );
+    } else {
+      value = Object.hasOwn(PREDEFINED_ENTITIES, ref)
+        ? PREDEFINED_ENTITIES[ref]
+        : resolveEntity(ref);
+    }
+    if (value === null) return null;
+    append(
+      value,
+      !ref.startsWith("#") && !Object.hasOwn(PREDEFINED_ENTITIES, ref),
+    );
+    end = match.index + match[0].length;
+  }
+  append(raw.slice(end).replace(/[\t\r\n]/g, " "));
+  return parts.join("");
 }
 
 function isLegalCodePoint(cp: number): boolean {
@@ -166,7 +202,7 @@ export function positionOf(
 interface OpenElement {
   node: Extract<XmlNode, { type: "element" }>;
   /** Prefix → namespace URI in scope, including this element's own. */
-  namespaces: Map<string, string>;
+  namespaces: Map<string, string | null>;
   /** Prefixes declared within this parser's own text, in scope here. */
   localPrefixes: Set<string>;
 }
@@ -181,9 +217,17 @@ type EntityDefinition =
 
 type ReferenceContext = "content" | "attribute" | "entityValue";
 
+interface AttributeDeclaration {
+  tokenized: boolean;
+  defaultValue: Pick<XmlAttribute, "raw" | "quote"> | null;
+}
+
 /** Entity state shared by a document and the entities it expands. */
 interface EntityState {
   entities: Map<string, EntityDefinition>;
+  attributes: Map<string, Map<string, AttributeDeclaration>>;
+  /** Bounded, fully resolved entity values for semantic attribute checks. */
+  normalizedEntities: Map<string, string>;
   /**
    * Whether declarations this parser cannot see may exist: an external
    * subset or a parameter entity reference (§4.1, WFC: Entity Declared).
@@ -226,17 +270,19 @@ class Parser {
   };
 
   private readonly entityState: EntityState;
-  private readonly baseNamespaces: Map<string, string>;
+  private readonly baseNamespaces: Map<string, string | null>;
 
   constructor(
     private readonly src: string,
     options: {
       entityState?: EntityState;
-      baseNamespaces?: Map<string, string>;
+      baseNamespaces?: Map<string, string | null>;
     } = {},
   ) {
     this.entityState = options.entityState ?? {
       entities: new Map(),
+      attributes: new Map(),
+      normalizedEntities: new Map(),
       mayBeDeclaredElsewhere: false,
       checked: new Set(),
       freePrefixes: new Map(),
@@ -647,7 +693,15 @@ class Parser {
       !Object.hasOwn(PREDEFINED_ENTITIES, name)
     ) {
       this.entityState.entities.set(name, definition);
+      this.invalidateEntityChecks();
     }
+  }
+
+  /** A default may have been checked while one of its dependencies was unknown. */
+  private invalidateEntityChecks() {
+    this.entityState.checked.clear();
+    this.entityState.freePrefixes.clear();
+    this.entityState.normalizedEntities.clear();
   }
 
   /**
@@ -791,7 +845,19 @@ class Parser {
   /** AttlistDecl (§3.3): attribute definitions for one element. */
   private parseAttlistDecl() {
     this.expectWhitespace("Expected whitespace after <!ATTLIST");
-    this.readName("an element name");
+    const element = this.readName("an element name");
+    let declarations = this.entityState.attributes.get(element);
+    if (!declarations) {
+      declarations = new Map();
+      this.entityState.attributes.set(element, declarations);
+    }
+    const remember = (name: string, declaration: AttributeDeclaration) => {
+      // Like entity declarations, the first declaration of an attribute wins.
+      if (!declarations.has(name)) {
+        declarations.set(name, declaration);
+        this.invalidateEntityChecks();
+      }
+    };
     for (;;) {
       const spaced = this.skipWhitespace();
       if (this.src[this.pos] === ">") {
@@ -851,6 +917,7 @@ class Parser {
       ] as const);
       if (declared === "#REQUIRED" || declared === "#IMPLIED") {
         this.pos += declared.length;
+        remember(attr, { tokenized: type !== "CDATA", defaultValue: null });
         continue;
       }
       if (declared === "#FIXED") {
@@ -870,6 +937,10 @@ class Parser {
       }
       // WFC: Entity Declared — entities here must be declared earlier.
       this.checkReferences(this.pos + 1, end, "attribute");
+      remember(attr, {
+        tokenized: type !== "CDATA",
+        defaultValue: { raw: this.src.slice(this.pos + 1, end), quote },
+      });
       this.pos = end + 1;
     }
   }
@@ -998,10 +1069,9 @@ class Parser {
         ? `attribute:${name}`
         : free === undefined
           ? null
-          : `content:${name}:${[...free]
-              .sort()
-              .map((p) => `${p}=${scope.get(p) ?? ""}`)
-              .join(" ")}`;
+          : `content:${name}:${JSON.stringify(
+              [...free].sort().map((p) => [p, scope.has(p), scope.get(p)]),
+            )}`;
     // The outer text uses whatever this entity uses that it does not declare.
     const propagate = (free: Set<string>) => {
       for (const prefix of free) {
@@ -1072,6 +1142,59 @@ class Parser {
     }
     const checkedKey = cacheKey(state.freePrefixes.get(name));
     if (checkedKey !== null) state.checked.add(checkedKey);
+  }
+
+  /** Resolve only attributes that affect parsing or formatting, under the same budget. */
+  private semanticAttributeValue(
+    raw: string,
+    offset: number,
+    tokenized = false,
+  ): string | null {
+    try {
+      const value = attributeValue(raw, (name) => {
+        const state = this.entityState;
+        const cached = state.normalizedEntities.get(name);
+        if (cached !== undefined) return cached;
+        const definition = state.entities.get(name);
+        if (!definition) return null;
+        this.checkEntityUse(name, definition, "attribute", offset);
+        if (definition.kind !== "internal") return null;
+        if (state.expanding.includes(name)) {
+          throw new XmlSyntaxError(`Entity &${name}; refers to itself`, offset);
+        }
+        if (state.expanding.length >= MAX_ENTITY_DEPTH) {
+          throw new XmlSyntaxError(
+            `Entities are nested more than ${MAX_ENTITY_DEPTH} levels deep`,
+            offset,
+          );
+        }
+        state.expanding.push(name);
+        let resolved: string | null;
+        try {
+          resolved = this.semanticAttributeValue(definition.text, offset);
+        } finally {
+          state.expanding.pop();
+        }
+        if (resolved !== null) {
+          state.charsChecked += resolved.length;
+          if (state.charsChecked > MAX_ENTITY_CHECK_CHARS) {
+            throw new XmlSyntaxError(
+              "Resolving this document's attributes exceeds the entity-expansion limit",
+              offset,
+            );
+          }
+          state.normalizedEntities.set(name, resolved);
+        }
+        return resolved;
+      });
+      // Tokenized attribute types collapse literal spaces, not character-reference tabs.
+      return value !== null && tokenized
+        ? value.replace(/^ +| +$/g, "").replace(/ +/g, " ")
+        : value;
+    } catch (e) {
+      if (e instanceof RangeError) throw new XmlSyntaxError(e.message, offset);
+      throw e;
+    }
   }
 
   private parseText() {
@@ -1175,6 +1298,25 @@ class Parser {
     const selfClosing = this.src[this.pos] === "/";
     this.pos += selfClosing ? 2 : 1;
 
+    const declarations = this.entityState.attributes.get(name);
+    const explicitAttributes = attributes.length;
+    const present = new Set(attributes.map((attr) => attr.name));
+    for (const [attrName, declaration] of declarations ?? []) {
+      if (present.has(attrName) || declaration.defaultValue === null) continue;
+      const value = declaration.defaultValue;
+      try {
+        new Parser(value.raw, {
+          entityState: this.entityState,
+        }).checkReferences(0, value.raw.length, "attribute");
+      } catch (e) {
+        if (e instanceof XmlSyntaxError)
+          throw new XmlSyntaxError(e.message, start);
+        throw e;
+      }
+      attributes.push({ name: attrName, ...value, defaulted: true });
+      attributeOffsets.push(start + 1);
+    }
+
     const namespaces = new Map(
       this.stack.at(-1)?.namespaces ?? this.baseNamespaces,
     );
@@ -1187,10 +1329,27 @@ class Parser {
       );
     }
 
+    let space: "preserve" | "default" | null = null;
     attributes.forEach((attr, i) => {
       const offset = attributeOffsets[i];
       this.checkQName(attr.name, offset);
-      const uri = attributeValue(attr.raw);
+      if (
+        attr.name !== "xml:space" &&
+        attr.name !== "xmlns" &&
+        !attr.name.startsWith("xmlns:")
+      )
+        return;
+      const uri = this.semanticAttributeValue(
+        attr.raw,
+        offset,
+        declarations?.get(attr.name)?.tokenized,
+      );
+      if (attr.name === "xml:space") {
+        // An unread entity could resolve to preserve: do not risk deleting data.
+        if (uri === null || uri === "preserve") space = "preserve";
+        else if (uri === "default") space = "default";
+        return;
+      }
       if (attr.name === "xmlns") {
         if (uri === XML_NAMESPACE || uri === XMLNS_NAMESPACE) {
           throw new XmlSyntaxError(
@@ -1206,7 +1365,7 @@ class Parser {
       if (prefix === "xmlns") {
         throw new XmlSyntaxError("The xmlns prefix cannot be declared", offset);
       }
-      if (prefix === "xml" && uri !== XML_NAMESPACE) {
+      if (prefix === "xml" && uri !== null && uri !== XML_NAMESPACE) {
         throw new XmlSyntaxError(
           `The prefix xml can only be bound to ${XML_NAMESPACE}`,
           offset,
@@ -1230,11 +1389,15 @@ class Parser {
           offset,
         );
       }
-      namespaces.set(prefix, uri);
+      // xml has a fixed binding even if its explicit spelling is unresolved.
+      namespaces.set(prefix, prefix === "xml" ? XML_NAMESPACE : uri);
       localPrefixes.add(prefix);
     });
 
-    const resolve = (qname: string, offset: number): string | null => {
+    const resolve = (
+      qname: string,
+      offset: number,
+    ): string | null | undefined => {
       const colon = qname.indexOf(":");
       if (colon === -1) return null;
       const prefix = qname.slice(0, colon);
@@ -1242,13 +1405,13 @@ class Parser {
         this.usedFreePrefixes.add(prefix);
       }
       const uri = namespaces.get(prefix);
-      if (uri === undefined) {
+      if (!namespaces.has(prefix)) {
         throw new XmlSyntaxError(
           `The namespace prefix "${prefix}" is not declared`,
           offset,
         );
       }
-      return uri;
+      return uri ?? undefined;
     };
     resolve(name, start + 1);
 
@@ -1258,6 +1421,8 @@ class Parser {
     attributes.forEach((attr, i) => {
       if (attr.name === "xmlns" || attr.name.startsWith("xmlns:")) return;
       const uri = resolve(attr.name, attributeOffsets[i]);
+      // Unknown external declarations cannot prove two expanded names equal.
+      if (uri === undefined) return;
       const key =
         uri === null
           ? attr.name
@@ -1276,6 +1441,7 @@ class Parser {
       type: "element",
       name,
       attributes,
+      space,
       children: [],
       selfClosing,
       start,
@@ -1285,7 +1451,7 @@ class Parser {
     this.add(node);
     this.rootSeen = true;
     this.stats.elements++;
-    this.stats.attributes += attributes.length;
+    this.stats.attributes += explicitAttributes;
     this.stats.maxDepth = Math.max(this.stats.maxDepth, this.stack.length + 1);
 
     if (selfClosing) {
@@ -1396,16 +1562,15 @@ function isIndentation(node: XmlNode, source: string): boolean {
 
 function startTag(node: Element): string {
   const attrs = node.attributes
+    .filter((a) => !a.defaulted)
     .map((a) => ` ${a.name}=${a.quote}${a.raw}${a.quote}`)
     .join("");
   return `<${node.name}${attrs}${node.selfClosing ? "/>" : ">"}`;
 }
 
 function preservesSpace(node: Element, inherited: boolean): boolean {
-  const attr = node.attributes.find((a) => a.name === "xml:space");
-  const value = attr ? attributeValue(attr.raw) : null;
-  if (value === "preserve") return true;
-  if (value === "default") return false;
+  if (node.space === "preserve") return true;
+  if (node.space === "default") return false;
   return inherited;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  attributeValue,
   formatXml,
   minifyXml,
   parseXml,
@@ -22,6 +23,125 @@ function error(input: string) {
   if (result.ok) throw new Error("Expected a parse error");
   return result.error;
 }
+
+describe("effective XML attributes", () => {
+  it("accepts long literal namespace URIs without charging them as entity expansion", () => {
+    const literal = `urn:${"x".repeat(1_100_000)}`;
+    const input = `<a xmlns:p="${literal}"/>`;
+    expect(minifyXml(ok(input))).toBe(input);
+    const mixed = `<!DOCTYPE a [<!ENTITY suffix "tail">]><a xmlns:p="${literal}&suffix;"/>`;
+    expect(minifyXml(ok(mixed))).toBe(mixed);
+  });
+
+  it("still bounds the same long text when inserted by an entity", () => {
+    const input = `<!DOCTYPE a [<!ENTITY uri "urn:${"x".repeat(1_100_000)}">]><a xmlns:p="&uri;"/>`;
+    expect(error(input).message).toMatch(
+      /1 million|size limit|entity-expansion/,
+    );
+  });
+
+  it("resolves nested entities for xml:space while preserving their spelling", () => {
+    const input =
+      '<!DOCTYPE a [<!ENTITY part "pre&#115;"><!ENTITY s "&part;erve">]><a xml:space="&s;">\n  <b/>\n</a>';
+    const parsed = ok(input);
+    expect(minifyXml(parsed)).toBe(input);
+    expect(formatXml(parsed)).toBe(input.replace("]><a", "]>\n<a"));
+  });
+
+  it("normalizes literal whitespace before references and never expands the result twice", () => {
+    expect(attributeValue("a\t&#9;&#13;&amp;lt;")).toBe("a \t\r&lt;");
+    expect(attributeValue("&constructor;")).toBeNull();
+    const input =
+      '<!DOCTYPE a [<!ENTITY s "preserve">]><a xml:space="&amp;s;">\n<b/>\n</a>';
+    expect(minifyXml(ok(input))).toContain('<a xml:space="&amp;s;"><b/></a>');
+  });
+
+  it("compares fully resolved namespace URIs", () => {
+    expect(
+      error(
+        '<!DOCTYPE a [<!ENTITY u "urn:x">]><a xmlns:p="&u;" xmlns:q="urn:x" p:id="1" q:id="2"/>',
+      ).message,
+    ).toMatch(/Duplicate attribute/);
+    ok(
+      '<!DOCTYPE a [<!ENTITY u "http://www.w3.org/XML/1998/namespace">]><a xmlns:xml="&u;"/>',
+    );
+    expect(
+      error(
+        '<!DOCTYPE a [<!ENTITY u "http://www.w3.org/XML/1998/namespace">]><a xmlns:p="&u;"/>',
+      ).message,
+    ).toMatch(/reserved for the xml prefix/);
+  });
+
+  it("applies defaults to namespaces, but prints only explicit attributes", () => {
+    const input =
+      '<!DOCTYPE a [<!ATTLIST a xmlns:p CDATA "urn:p">]><a><p:b/></a>';
+    const parsed = ok(input);
+    expect(minifyXml(parsed)).toBe(input);
+    expect(parsed.stats.attributes).toBe(0);
+    expect(
+      error(
+        '<!DOCTYPE a [<!ATTLIST a p:id CDATA "1">]><a xmlns:p="urn:x" xmlns:q="urn:x" q:id="2"/>',
+      ).message,
+    ).toMatch(/Duplicate attribute/);
+  });
+
+  it("honors defaulted and tokenized xml:space and explicit overrides", () => {
+    const dtd =
+      '<!DOCTYPE a [<!ENTITY s "preserve"><!ATTLIST a xml:space (default|preserve) "  &s;  ">]>';
+    const input = `${dtd}<a>\n  <b/>\n</a>`;
+    expect(minifyXml(ok(input))).toBe(input);
+    expect(minifyXml(ok(`${dtd}<a xml:space="default">\n  <b/>\n</a>`))).toBe(
+      `${dtd}<a xml:space="default"><b/></a>`,
+    );
+    const declared =
+      '<!DOCTYPE a [<!ATTLIST a xml:space (default|preserve) #IMPLIED>]><a xml:space="  preserve  ">\n<b/>\n</a>';
+    expect(minifyXml(ok(declared))).toBe(declared);
+  });
+
+  it("uses the first attribute declaration, including declarations with no default", () => {
+    const dtd =
+      '<!DOCTYPE a [<!ATTLIST a xml:space CDATA #IMPLIED><!ATTLIST a xml:space CDATA "preserve">]>';
+    expect(minifyXml(ok(`${dtd}<a>\n<b/>\n</a>`))).toBe(`${dtd}<a><b/></a>`);
+  });
+
+  it("applies defaults within entity replacement content", () => {
+    ok(
+      '<!DOCTYPE a [<!ENTITY e "<b><p:c/></b>"><!ATTLIST b xmlns:p CDATA "urn:p">]><a>&e;</a>',
+    );
+  });
+
+  it("does not reuse checks after an unresolved entity is declared", () => {
+    expect(
+      error(
+        '<!DOCTYPE a SYSTEM "x" [<!ENTITY e "&f;"><!ATTLIST a v CDATA "&e;"><!ENTITY f SYSTEM "y">]><a v="&e;"/>',
+      ).message,
+    ).toMatch(/External entity &f;/);
+    const valid =
+      '<!DOCTYPE a SYSTEM "x" [<!ENTITY e "&f;"><!ATTLIST a xml:space CDATA "&e;"><!ENTITY f "preserve">]><a>\n<b/>\n</a>';
+    expect(minifyXml(ok(valid))).toBe(valid);
+  });
+
+  it("keeps unknown xml:space content and distinguishes unknown bindings from missing ones", () => {
+    const input =
+      '<!DOCTYPE a SYSTEM "x"><a xml:space="&unknown;">\n<b/>\n</a>';
+    expect(minifyXml(ok(input))).toBe(input);
+    expect(
+      error(
+        '<!DOCTYPE r SYSTEM "x" [<!ENTITY e "<p:x/>">]><r><a xmlns:p="&unknown;">&e;</a><b>&e;</b></r>',
+      ).message,
+    ).toMatch(/prefix "p" is not declared/);
+  });
+
+  it("bounds semantic expansion without expanding ordinary attribute values", () => {
+    const decls = Array.from({ length: 25 }, (_, i) =>
+      i === 0 ? '<!ENTITY e0 "x">' : `<!ENTITY e${i} "&e${i - 1};&e${i - 1};">`,
+    ).join("");
+    expect(
+      error(`<!DOCTYPE a [${decls}]><a xml:space="&e24;"/>`).message,
+    ).toMatch(/size limit|entity-expansion/);
+    ok(`<!DOCTYPE a [${decls}]><a x="&e24;"/>`);
+  });
+});
 
 describe("parseXml well-formedness", () => {
   it("accepts a typical document with prolog, namespaces and entities", () => {
