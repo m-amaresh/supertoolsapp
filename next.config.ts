@@ -92,6 +92,26 @@ const wasmWorkerSecurityHeaders = [
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
+  async redirects() {
+    return [
+      // Icons were static files until they were generated in code.
+      { source: "/icon.svg", destination: "/icon", permanent: true },
+      {
+        source: "/apple-icon.png",
+        destination: "/apple-icon",
+        permanent: true,
+      },
+      // No favicon.ico: Next can't generate one, and `/icon` is the same mark.
+      { source: "/favicon.ico", destination: "/icon", permanent: false },
+      // The Twitter card was a copy of the Open Graph card; old shares may
+      // still point at it.
+      {
+        source: "/twitter-image",
+        destination: "/opengraph-image",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       // Avoid overlapping CSP headers: browsers enforce their intersection,
@@ -103,6 +123,21 @@ const nextConfig: NextConfig = {
       {
         source: "/:path((?!pdf/).*)",
         headers: securityHeaders,
+      },
+      {
+        /*
+         * Generated images answer 200 for any query string, so every content
+         * hash Next has ever emitted is a separate crawlable URL serving the
+         * same bytes. Social scrapers ignore X-Robots-Tag, so sharing is
+         * unaffected — this only keeps them out of Google Images and out of
+         * the Search Console report.
+         */
+        source: "/opengraph-image",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
+        source: "/:path(icon|apple-icon)",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
     ];
   },

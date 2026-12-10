@@ -5,12 +5,16 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { homeSocialMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = {
   title: "Page Not Found - SuperTools",
   robots: { index: false, follow: false },
   // Don't inherit the root layout's canonical ("/") on missing routes.
   alternates: { canonical: null },
+  // Name the card itself, or the root `opengraph-image` file's hashed URL
+  // outranks the layout's versioned one here.
+  ...homeSocialMetadata,
 };
 
 export default function NotFound() {

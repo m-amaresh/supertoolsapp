@@ -9,6 +9,11 @@ import { Footer } from "@/components/Footer";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { GA_MEASUREMENT_ID, isAnalyticsConfigured } from "@/lib/analytics";
+import {
+  homeSocialMetadata,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+} from "@/lib/metadata";
 import { GLOBAL_KEYWORDS } from "@/lib/seo";
 import {
   AUTHOR_NAME,
@@ -32,10 +37,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
-  title: "SuperTools",
-  description:
-    "Fast, privacy-first developer utilities that run 100% in your browser",
-  applicationName: "SuperTools",
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   category: "Developer Tools",
   authors: [{ name: AUTHOR_NAME, url: AUTHOR_URL }],
   creator: AUTHOR_NAME,
@@ -43,29 +47,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  openGraph: {
-    type: "website",
-    url: "/",
-    siteName: "SuperTools",
-    title: "SuperTools",
-    description:
-      "Fast, privacy-first developer utilities that run 100% in your browser",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "SuperTools - Privacy-first browser developer tools",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "SuperTools",
-    description:
-      "Fast, privacy-first developer utilities that run 100% in your browser",
-    images: ["/twitter-image"],
-  },
+  ...homeSocialMetadata,
   robots: shouldIndexSite()
     ? { index: true, follow: true }
     : { index: false, follow: false },

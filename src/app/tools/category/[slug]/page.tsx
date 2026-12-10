@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { categoryBySlug, toolCategories, toolsInCategory } from "@/lib/tools";
 
@@ -21,34 +22,11 @@ export async function generateMetadata({
   const category = categoryBySlug(slug);
   if (!category) return {};
 
-  const path = `/tools/category/${category.slug}`;
-  const title = `${category.heading} | SuperTools`;
-
-  return {
-    title,
+  return createPageMetadata({
+    title: `${category.heading} | SuperTools`,
     description: category.description,
-    alternates: { canonical: path },
-    openGraph: {
-      type: "website",
-      url: path,
-      title,
-      description: category.description,
-      images: [
-        {
-          url: "/opengraph-image",
-          width: 1200,
-          height: 630,
-          alt: "SuperTools - Privacy-first browser developer tools",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description: category.description,
-      images: ["/twitter-image"],
-    },
-  };
+    path: `/tools/category/${category.slug}`,
+  });
 }
 
 export default async function CategoryPage({ params }: CategoryPageProps) {

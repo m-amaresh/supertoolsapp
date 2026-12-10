@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { createPageMetadata } from "./metadata";
 import { TOOL_INTENT_KEYWORDS } from "./tool-seo";
 
 export const GLOBAL_KEYWORDS = [
@@ -50,7 +51,7 @@ export function buildToolMetadata({
 }: {
   title: string;
   description: string;
-  path: string;
+  path: `/${string}`;
   keywords?: string[];
 }): Metadata {
   const cleanTitle = stripBrand(title);
@@ -63,31 +64,12 @@ export function buildToolMetadata({
   );
 
   return {
-    title,
-    description,
+    ...createPageMetadata({
+      title,
+      description,
+      path,
+      socialTitle: `${cleanTitle} | SuperTools`,
+    }),
     keywords: mergedKeywords,
-    alternates: {
-      canonical: path,
-    },
-    openGraph: {
-      type: "website",
-      url: path,
-      title: `${cleanTitle} | SuperTools`,
-      description,
-      images: [
-        {
-          url: "/opengraph-image",
-          width: 1200,
-          height: 630,
-          alt: "SuperTools - Privacy-first browser developer tools",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${cleanTitle} | SuperTools`,
-      description,
-      images: ["/twitter-image"],
-    },
   };
 }

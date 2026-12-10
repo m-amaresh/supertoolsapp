@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
 import { isAnalyticsConfigured } from "@/lib/analytics";
+import { createPageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Cookie preferences | SuperTools",
   description:
     "Manage Google Analytics cookies and learn what measurement continues when you decline.",
-  alternates: { canonical: "/cookies" },
-  robots: { index: false, follow: true },
-};
+  path: "/cookies",
+  noindex: true,
+});
 
 export default function CookiesPage() {
   return (

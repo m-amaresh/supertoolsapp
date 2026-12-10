@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import { OG_IMAGE_VERSION } from "@/lib/site";
+
+export const SITE_NAME = "SuperTools";
+export const SITE_DESCRIPTION =
+  "Fast, privacy-first developer utilities that run 100% in your browser";
+export const OG_IMAGE_ALT = `${SITE_NAME} - Privacy-first browser developer tools`;
+
+/**
+ * The site's one Open Graph card, drawn by `app/opengraph-image.tsx` (see
+ * `src/lib/brand-image.tsx`) and named on every route.
+ *
+ * Named explicitly rather than left to Next: a child's `openGraph` replaces
+ * the parent's wholesale, so pages would otherwise ship no image, and the
+ * content hash Next appends tracks the route file, not the renderer it calls.
+ * `OG_IMAGE_VERSION` is the cache-buster instead: LinkedIn, Slack and X cache
+ * by URL indefinitely.
+ */
+const socialImages = [
+  {
+    url: `/opengraph-image?v=${OG_IMAGE_VERSION}`,
+    width: 1200,
+    height: 630,
+    type: "image/png",
+    alt: OG_IMAGE_ALT,
+  },
+];
+
+type PageMetadataOptions = {
+  /** The document title. Pages here carry the brand in it themselves. */
+  title: string;
+  description: string;
+  path: `/${string}`;
+  /** The cards' title and description, where they differ from the page's. */
+  socialTitle?: string;
+  socialDescription?: string;
+  /** Keep the page out of the index while still following its links. */
+  noindex?: boolean;
+};
+
+/**
+ * The Open Graph and Twitter cards for one URL. Shared by the root layout and
+ * `createPageMetadata`, so every card carries the same site name and image.
+ */
+export function socialMetadata({
+  title,
+  description,
+  path,
+}: {
+  title: string;
+  description: string;
+  path: `/${string}`;
+}): Pick<Metadata, "openGraph" | "twitter"> {
+  return {
+    openGraph: {
+      title,
+      description,
+      url: path,
+      siteName: SITE_NAME,
+      locale: "en_US",
+      type: "website",
+      images: socialImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: socialImages,
+    },
+  };
+}
+
+/** Route metadata that stays aligned across search, Open Graph, and Twitter. */
+export function createPageMetadata({
+  title,
+  description,
+  path,
+  socialTitle = title,
+  socialDescription = description,
+  noindex = false,
+}: PageMetadataOptions): Metadata {
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    ...(noindex && { robots: { index: false, follow: true } }),
+    ...socialMetadata({
+      title: socialTitle,
+      description: socialDescription,
+      path,
+    }),
+  };
+}
+
+/**
+ * The home page's cards. Set by the root layout as every route's default, and
+ * again by the home page itself: there, a page-level value is what outranks
+ * the hash-versioned URL Next would otherwise give the root card.
+ */
+export const homeSocialMetadata = socialMetadata({
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  path: "/",
+});

@@ -2,21 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
 import { isAnalyticsConfigured } from "@/lib/analytics";
+import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Privacy — What SuperTools Does With Your Data | SuperTools",
   description:
     "SuperTools processes your text, files, keys, and passwords entirely in your browser. Here is exactly what that means, what is collected, and what is not.",
-  alternates: { canonical: "/privacy" },
-  openGraph: {
-    type: "website",
-    url: "/privacy",
-    title: "Privacy — What SuperTools Does With Your Data",
-    description:
-      "SuperTools processes your text, files, keys, and passwords entirely in your browser. Here is exactly what that means.",
-  },
-};
+  path: "/privacy",
+  socialTitle: "Privacy — What SuperTools Does With Your Data",
+  socialDescription:
+    "SuperTools processes your text, files, keys, and passwords entirely in your browser. Here is exactly what that means.",
+});
 
 export default function PrivacyPage() {
   const siteUrl = getSiteUrl();

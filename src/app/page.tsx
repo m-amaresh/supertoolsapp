@@ -5,6 +5,7 @@ import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { homeSocialMetadata } from "@/lib/metadata";
 import { GLOBAL_KEYWORDS } from "@/lib/seo";
 import { authorSchema, GITHUB_REPO_URL, getSiteUrl } from "@/lib/site";
 import {
@@ -24,6 +25,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  ...homeSocialMetadata,
 };
 
 export default function Home() {

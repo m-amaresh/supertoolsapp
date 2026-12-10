@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/metadata";
 import {
   AUTHOR_NAME,
   AUTHOR_URL,
@@ -9,19 +10,15 @@ import {
 } from "@/lib/site";
 import { toolCategories, toolDefinitions } from "@/lib/tools";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "About | SuperTools",
   description:
     "What SuperTools is, who builds it, and why every tool runs in your browser instead of on a server. No accounts, no uploads, no tracking of your input.",
-  alternates: { canonical: "/about" },
-  openGraph: {
-    type: "website",
-    url: "/about",
-    title: "About SuperTools",
-    description:
-      "What SuperTools is, who builds it, and why every tool runs in your browser instead of on a server.",
-  },
-};
+  path: "/about",
+  socialTitle: "About SuperTools",
+  socialDescription:
+    "What SuperTools is, who builds it, and why every tool runs in your browser instead of on a server.",
+});
 
 const availableCount = toolDefinitions.filter((tool) => tool.available).length;
 
