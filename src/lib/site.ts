@@ -55,7 +55,11 @@ export function getSiteUrl(): string {
   return process.env.VERCEL ? PRODUCTION_SITE_URL : LOCALHOST_URL;
 }
 
+/**
+ * Preview and development deployments answer on `*.vercel.app` hosts that must
+ * never enter the index — they are byte-identical duplicates of production.
+ */
 export function shouldIndexSite(): boolean {
   const env = process.env.VERCEL_ENV?.trim();
-  return env ? env === "production" : true;
+  return env ? env === "production" : process.env.NODE_ENV === "production";
 }

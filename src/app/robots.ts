@@ -8,9 +8,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
-      disallow: allowIndexing ? [] : ["/"],
+      ...(allowIndexing ? { allow: "/" } : { disallow: "/" }),
     },
-    sitemap: `${siteUrl}/sitemap.xml`,
+    ...(allowIndexing && { sitemap: `${siteUrl}/sitemap.xml` }),
   };
 }

@@ -11,16 +11,12 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { GA_MEASUREMENT_ID, isAnalyticsConfigured } from "@/lib/analytics";
 import {
   homeSocialMetadata,
+  pageRobots,
   SITE_DESCRIPTION,
   SITE_NAME,
 } from "@/lib/metadata";
 import { GLOBAL_KEYWORDS } from "@/lib/seo";
-import {
-  AUTHOR_NAME,
-  AUTHOR_URL,
-  getSiteUrl,
-  shouldIndexSite,
-} from "@/lib/site";
+import { AUTHOR_NAME, AUTHOR_URL, getSiteUrl } from "@/lib/site";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -48,9 +44,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   ...homeSocialMetadata,
-  robots: shouldIndexSite()
-    ? { index: true, follow: true }
-    : { index: false, follow: false },
+  robots: pageRobots(),
 };
 
 // suppressHydrationWarning on <html> is required by next-themes —

@@ -1,10 +1,28 @@
 import type { Metadata } from "next";
-import { OG_IMAGE_VERSION } from "@/lib/site";
+import { OG_IMAGE_VERSION, shouldIndexSite } from "@/lib/site";
 
 export const SITE_NAME = "SuperTools";
 export const SITE_DESCRIPTION =
   "Fast, privacy-first developer utilities that run 100% in your browser";
 export const OG_IMAGE_ALT = `${SITE_NAME} - Privacy-first browser developer tools`;
+
+/** Keep general and Google-specific directives aligned on every route. */
+export function pageRobots(noindex = false): Metadata["robots"] {
+  const index = shouldIndexSite() && !noindex;
+  return {
+    index,
+    follow: shouldIndexSite(),
+    googleBot: {
+      index,
+      follow: shouldIndexSite(),
+      ...(index && {
+        "max-image-preview": "large" as const,
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      }),
+    },
+  };
+}
 
 /**
  * The site's one Open Graph card, drawn by `app/opengraph-image.tsx` (see
@@ -34,7 +52,11 @@ type PageMetadataOptions = {
   /** The cards' title and description, where they differ from the page's. */
   socialTitle?: string;
   socialDescription?: string;
-  /** Keep the page out of the index while still following its links. */
+  /**
+   * Keep the page out of the index while still following its links, so it
+   * passes equity onward. Anything marked here must also stay out of
+   * `sitemapPaths()` — a noindex URL in the sitemap is a contradiction.
+   */
   noindex?: boolean;
 };
 
@@ -83,7 +105,7 @@ export function createPageMetadata({
     title,
     description,
     alternates: { canonical: path },
-    ...(noindex && { robots: { index: false, follow: true } }),
+    robots: pageRobots(noindex),
     ...socialMetadata({
       title: socialTitle,
       description: socialDescription,
