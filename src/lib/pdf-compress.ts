@@ -16,11 +16,25 @@ import {
   isQpdfSuccess,
   looksLikePdf,
   MAX_PDF_BYTES,
-  NOT_A_PDF_MESSAGE,
-  pdfSizeProblem,
   redactQpdfSecrets,
   stripProgramPrefix,
 } from "./qpdf";
+import {
+  classifyTransformError,
+  interpretTransformResponse,
+  pdfStem,
+  runTransform,
+  TRANSFORM_INPUT_PATH,
+  TRANSFORM_OUTPUT_PATH,
+  type TransformErrorCode,
+  type TransformFailure,
+  type TransformResult,
+  type TransformSuccess,
+  type TransformWording,
+  type TransformWorkerResponse,
+  validateTransformInput,
+  validateTransformMetadata,
+} from "./qpdf-transform";
 
 // Keep shared qpdf helpers available through the tool module.
 export {
@@ -98,165 +112,43 @@ export function buildCompressArgs(
   return args;
 }
 
-export type PdfCompressErrorCode =
-  | "not-a-pdf"
-  | "encrypted"
-  | "damaged"
-  | "too-large"
-  | "empty-file"
-  | "worker-failed"
-  | "unknown";
+export type PdfCompressErrorCode = TransformErrorCode;
+export type PdfCompressSuccess = TransformSuccess;
+export type PdfCompressFailure = TransformFailure;
+export type PdfCompressResult = TransformResult;
+export type PdfCompressWorkerResponse = TransformWorkerResponse;
 
-export interface PdfCompressSuccess {
-  ok: true;
-  bytes: Uint8Array;
-  /** Non-fatal qpdf warnings, if any (e.g. a repaired cross-reference table). */
-  warnings: string[];
-}
+const WORDING: TransformWording = { verb: "compress", noun: "Compression" };
 
-export interface PdfCompressFailure {
-  ok: false;
-  code: PdfCompressErrorCode;
-  message: string;
-  /** Sanitized qpdf output for the details panel. */
-  detail: string;
-}
-
-export type PdfCompressResult = PdfCompressSuccess | PdfCompressFailure;
-
-/** Message posted to the worker. `bytes` is transferred, not copied. */
-export interface PdfCompressWorkerRequest {
-  bytes: ArrayBuffer;
-  /** Pre-built qpdf argv, including the input and output paths. */
-  args: string[];
-}
-
-/** Raw worker report; `interpretWorkerResponse` classifies it on the main thread. */
-export interface PdfCompressWorkerResponse {
-  stage: "startup" | "inspect" | "compress";
-  exitCode: number;
-  /** Combined stdout/stderr captured from qpdf. */
-  output: string;
-  /** Compressed bytes — present only when `stage` is "compress" and it succeeded. */
-  bytes: ArrayBuffer | null;
-}
-
-const ENCRYPTED_MESSAGE =
-  "This PDF is password-protected. Remove the password first with the PDF Password Remover, then compress the result here.";
-
-/**
- * Classify qpdf's combined stdout/stderr into an actionable error.
- *
- * Password cases are checked first: an encrypted input tends to produce a
- * password complaint followed by a structural one.
- */
+/** Classify qpdf's combined stdout/stderr into an actionable error. */
 export function classifyQpdfError(
   output: string,
   exitCode: number,
 ): PdfCompressFailure {
-  const detail = output.trim();
-  const lower = detail.toLowerCase();
-
-  const fail = (
-    code: PdfCompressErrorCode,
-    message: string,
-  ): PdfCompressFailure => ({ ok: false, code, message, detail });
-
-  if (lower.includes("invalid password")) {
-    return fail("encrypted", ENCRYPTED_MESSAGE);
-  }
-
-  if (
-    lower.includes("can't find pdf header") ||
-    lower.includes("not a pdf file")
-  ) {
-    return fail("not-a-pdf", NOT_A_PDF_MESSAGE);
-  }
-
-  if (
-    lower.includes("can't find startxref") ||
-    lower.includes("unable to find") ||
-    lower.includes("damaged")
-  ) {
-    return fail(
-      "damaged",
-      "This PDF appears to be damaged and could not be read.",
-    );
-  }
-
-  const firstLine = detail.split("\n").find((line) => line.trim().length > 0);
-  return fail(
-    "unknown",
-    firstLine
-      ? stripProgramPrefix(firstLine)
-      : `qpdf exited with code ${exitCode}.`,
-  );
+  return classifyTransformError(output, exitCode, WORDING);
 }
 
 /**
  * Turn a raw worker report into the final result shown to the user.
- *
- * The worker runs `--show-encryption` first. Encrypted files are refused
- * rather than compressed: one that opens without a password (owner password
- * only) would otherwise come back with its restrictions quietly intact or
- * quietly gone depending on qpdf's defaults, and either is a surprise. The
- * unlock tool makes removing them an explicit step.
+ * Encrypted input is refused; see `interpretTransformResponse`.
  */
 export function interpretWorkerResponse(
   response: PdfCompressWorkerResponse,
 ): PdfCompressResult {
-  const { stage, exitCode, bytes } = response;
-  // Scrub once, here, so no raw qpdf text can reach the UI unredacted.
-  const output = redactQpdfSecrets(response.output);
+  return interpretTransformResponse(response, WORDING);
+}
 
-  if (stage === "startup") {
-    return {
-      ok: false,
-      code: "worker-failed",
-      message: "The PDF engine failed to start. Reload the page and try again.",
-      detail: output,
-    };
-  }
-
-  if (stage === "inspect") {
-    if (!isQpdfSuccess(exitCode)) return classifyQpdfError(output, exitCode);
-
-    if (!isNotEncrypted(output)) {
-      return {
-        ok: false,
-        code: "encrypted",
-        message: ENCRYPTED_MESSAGE,
-        detail: output,
-      };
-    }
-
-    // The worker should have continued to the compress pass.
-    return {
-      ok: false,
-      code: "worker-failed",
-      message: "The PDF engine stopped unexpectedly.",
-      detail: output,
-    };
-  }
-
-  if (!isQpdfSuccess(exitCode)) {
-    return classifyQpdfError(output, exitCode);
-  }
-
-  if (!bytes || bytes.byteLength === 0) {
-    return {
-      ok: false,
-      code: "unknown",
-      message: "Compression finished but produced no output.",
-      detail: output,
-    };
-  }
-
-  return {
-    ok: true,
-    bytes: new Uint8Array(bytes),
-    warnings: extractWarnings(output),
-  };
+/** Run a compression in a fresh worker. */
+export function runCompress(
+  level: PdfCompressionLevel,
+  bytes: Uint8Array,
+): { promise: Promise<PdfCompressResult>; cancel: () => void } {
+  return runTransform(
+    "compress",
+    bytes,
+    buildCompressArgs(level, TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH),
+    WORDING,
+  );
 }
 
 /** How the output compares with the input, for the result panel. */
@@ -302,53 +194,10 @@ export function describeOutcome(outcome: CompressionOutcome): string {
 
 /** Build the download filename: `report.pdf` -> `report-compressed.pdf`. */
 export function compressedFileName(originalName: string): string {
-  const trimmed = originalName.trim();
-  if (!trimmed) return "compressed.pdf";
-
-  const withoutExtension = trimmed.replace(/\.pdf$/i, "");
-  const base = withoutExtension.length > 0 ? withoutExtension : "compressed";
-  return `${base}-compressed.pdf`;
+  return `${pdfStem(originalName)}-compressed.pdf`;
 }
 
-/**
- * Checks everything knowable *without* reading the file.
- *
- * Must be called before `file.arrayBuffer()`, so an oversized file is refused
- * before it is allocated in page memory.
- */
-export function validateRequestMetadata(
-  fileSize: number,
-): PdfCompressFailure | null {
-  const sizeProblem = pdfSizeProblem(fileSize);
-  if (!sizeProblem) return null;
-  return {
-    ok: false,
-    code: sizeProblem.code,
-    message: sizeProblem.message,
-    detail: "",
-  };
-}
-
-/** Full validation, once the bytes are in hand. */
-export function validateRequest(bytes: Uint8Array): PdfCompressFailure | null {
-  const sizeProblem = pdfSizeProblem(bytes.length);
-  if (sizeProblem) {
-    return {
-      ok: false,
-      code: sizeProblem.code,
-      message: sizeProblem.message,
-      detail: "",
-    };
-  }
-
-  if (!looksLikePdf(bytes)) {
-    return {
-      ok: false,
-      code: "not-a-pdf",
-      message: NOT_A_PDF_MESSAGE,
-      detail: "",
-    };
-  }
-
-  return null;
-}
+export {
+  validateTransformInput as validateRequest,
+  validateTransformMetadata as validateRequestMetadata,
+};

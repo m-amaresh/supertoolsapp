@@ -38,6 +38,10 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/jwt-verify": "2026-11-20",
   "/tools/data/xml": "2026-11-20",
   "/tools/pdf/compress": "2026-12-10",
+  "/tools/pdf/rotate": "2026-12-10",
+  "/tools/pdf/to-image": "2026-12-10",
+  "/tools/pdf/from-images": "2026-12-10",
+  "/tools/pdf/metadata": "2026-12-10",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));

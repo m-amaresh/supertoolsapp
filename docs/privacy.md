@@ -102,18 +102,21 @@ be logged as analytics data.
 
 ## The PDF Tools
 
-The five PDF tools — password remover, password protector, merger, splitter
-and compressor — are worth calling out, because this is the category where
-hosted tools most often claim privacy they do not deliver. Most online PDF
-unlockers and protectors upload the document _and its password_ to a server,
-and most online mergers, splitters and compressors upload every file —
-contracts, statements, scans — purely to staple pages together, pull them
-apart or make them smaller.
+The PDF tools are worth calling out, because this is the category where hosted
+tools most often claim privacy they do not deliver. Most online PDF unlockers
+and protectors upload the document _and its password_ to a server, and most
+online mergers, splitters, compressors and converters upload every file —
+contracts, statements, scans, photos — purely to staple pages together, pull
+them apart, shrink them or change their format.
 
-These do not. Each file is read with `File.arrayBuffer()`, transferred into a
-Web Worker, and processed there by a WebAssembly build of qpdf. Specifically:
+These do not. The tools that rewrite a PDF — remove or add a password, merge,
+split, compress, rotate and strip metadata — read each file with
+`File.arrayBuffer()`, transfer it into a Web Worker, and process it there with
+a WebAssembly build of qpdf. PDF to Image draws pages with pdf.js on the page,
+and Image to PDF assembles the document in the page's own JavaScript.
+Specifically:
 
-- neither the PDFs nor any password is ever sent over the network
+- neither the PDFs, the images nor any password is ever sent over the network
 - the worker is created per attempt and terminated as soon as it answers, which
   releases the WASM memory holding the files
 - the result is handed back as a blob URL that is revoked when you clear the

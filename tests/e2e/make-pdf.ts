@@ -58,3 +58,35 @@ export function makePdf(label: string, pageCount: number): Buffer {
 
   return Buffer.from(body, "latin1");
 }
+
+/** A PDF with an Info dictionary, an XMP packet, and a page already at 90. */
+export function makeTaggedPdf(): Uint8Array {
+  // A real (if small) XMP packet, so pdf.js parses it as a reader would.
+  const xmp =
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+    '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/">' +
+    "<dc:creator><rdf:Seq><rdf:li>Jane Doe</rdf:li></rdf:Seq></dc:creator>" +
+    "<xmp:CreatorTool>Word</xmp:CreatorTool>" +
+    "</rdf:Description></rdf:RDF></x:xmpmeta>";
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R/Metadata 6 0 R>>",
+    "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]/Rotate 90>>",
+    "<</Author(Jane Doe)/Creator(Word)/Producer(Acrobat)/Title(Secret plan)>>",
+    `<</Type/Metadata/Subtype/XML/Length ${xmp.length}>>\nstream\n${xmp}\nendstream`,
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  body += `trailer<</Size ${objects.length + 1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(body, "latin1"));
+}

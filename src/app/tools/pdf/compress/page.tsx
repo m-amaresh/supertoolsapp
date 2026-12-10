@@ -25,26 +25,18 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import {
-  buildCompressArgs,
   type CompressionOutcome,
   compressedFileName,
   compressionOutcome,
   describeOutcome,
   formatBytes,
-  interpretWorkerResponse,
   MAX_PDF_BYTES,
   type PdfCompressionLevel,
-  type PdfCompressWorkerResponse,
+  runCompress,
   validateRequest,
   validateRequestMetadata,
 } from "@/lib/pdf-compress";
 import { toolName } from "@/lib/tools";
-
-const WORKER_URL = "/pdf/qpdf-compress-worker.js";
-
-/** Scratch paths inside the worker's Emscripten filesystem. */
-const INPUT_PATH = "in.pdf";
-const OUTPUT_PATH = "out.pdf";
 
 const levelOptions: { value: PdfCompressionLevel; label: string }[] = [
   { value: "lossless", label: "Lossless" },
@@ -80,7 +72,8 @@ export default function PdfCompressTool() {
   const [result, setResult] = useState<CompressedResult | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const workerRef = useRef<Worker | null>(null);
+  /** Terminates the run in flight, if any. */
+  const cancelRef = useRef<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultUrlRef = useRef<string | null>(null);
   /** Invalidates asynchronous results after any input change or unmount. */
@@ -89,8 +82,8 @@ export default function PdfCompressTool() {
   useEffect(() => {
     return () => {
       attemptRef.current += 1;
-      workerRef.current?.terminate();
-      workerRef.current = null;
+      cancelRef.current?.();
+      cancelRef.current = null;
       if (resultUrlRef.current) {
         URL.revokeObjectURL(resultUrlRef.current);
         resultUrlRef.current = null;
@@ -101,8 +94,8 @@ export default function PdfCompressTool() {
   /** Clear working state here; ignored callbacks cannot reset it later. */
   const abandonAttempt = useCallback(() => {
     attemptRef.current += 1;
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    cancelRef.current?.();
+    cancelRef.current = null;
     setIsWorking(false);
   }, []);
 
@@ -183,67 +176,43 @@ export default function PdfCompressTool() {
         return;
       }
 
-      // The transfer below detaches `bytes`, so take the size first.
+      // Running transfers and detaches `bytes`, so take the size first.
       const inputSize = bytes.byteLength;
 
-      // A fresh worker drops the file's bytes after each run. qpdf's UMD
-      // bundle requires a classic worker.
-      workerRef.current?.terminate();
-      const worker = new Worker(WORKER_URL);
-      workerRef.current = worker;
+      const run = runCompress(runLevel, bytes);
+      cancelRef.current = run.cancel;
+      const response = await run.promise;
+      if (attempt !== attemptRef.current) return;
+      cancelRef.current = null;
+      setIsWorking(false);
 
-      worker.onmessage = (event: MessageEvent<PdfCompressWorkerResponse>) => {
-        worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
+      if (!response.ok) {
+        setError(response.message);
+        setErrorDetail(response.detail);
+        return;
+      }
 
-        const response = interpretWorkerResponse(event.data);
-        if (!response.ok) {
-          setError(response.message);
-          setErrorDetail(response.detail);
-          return;
-        }
+      const outcome = compressionOutcome(inputSize, response.bytes.byteLength);
 
-        const outcome = compressionOutcome(
-          inputSize,
-          response.bytes.byteLength,
-        );
-
-        // A file that came out no smaller is not offered: the original is
-        // the better copy, and downloading a rewrite of it helps nobody.
-        let url: string | null = null;
-        if (outcome.smaller) {
-          // The result occupies the whole transferred buffer; no copy needed.
-          const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-            type: "application/pdf",
-          });
-          url = URL.createObjectURL(blob);
-          resultUrlRef.current = url;
-        }
-
-        setResult({
-          url,
-          name: compressedFileName(file.name),
-          outcome,
-          level: runLevel,
-          warnings: response.warnings,
+      // A file that came out no smaller is not offered: the original is the
+      // better copy, and downloading a rewrite of it helps nobody.
+      let url: string | null = null;
+      if (outcome.smaller) {
+        // The result occupies the whole transferred buffer; no copy needed.
+        const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
         });
-      };
+        url = URL.createObjectURL(blob);
+        resultUrlRef.current = url;
+      }
 
-      worker.onerror = () => {
-        worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
-        setError(
-          "The PDF engine failed to load. Reload the page and try again.",
-        );
-      };
-
-      const args = buildCompressArgs(runLevel, INPUT_PATH, OUTPUT_PATH);
-      const buffer = bytes.buffer as ArrayBuffer;
-      worker.postMessage({ bytes: buffer, args }, [buffer]);
+      setResult({
+        url,
+        name: compressedFileName(file.name),
+        outcome,
+        level: runLevel,
+        warnings: response.warnings,
+      });
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);

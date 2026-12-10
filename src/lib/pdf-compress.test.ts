@@ -97,7 +97,7 @@ describe("pdf-compress: worker response interpretation", () => {
   const response = (
     overrides: Partial<PdfCompressWorkerResponse>,
   ): PdfCompressWorkerResponse => ({
-    stage: "compress",
+    stage: "run",
     exitCode: 0,
     output: "",
     bytes: null,
@@ -236,8 +236,8 @@ describe("pdf-compress: output naming", () => {
 
   it("handles a name with no extension or no name", () => {
     expect(compressedFileName("notes")).toBe("notes-compressed.pdf");
-    expect(compressedFileName("   ")).toBe("compressed.pdf");
-    expect(compressedFileName(".pdf")).toBe("compressed-compressed.pdf");
+    expect(compressedFileName("   ")).toBe("document-compressed.pdf");
+    expect(compressedFileName(".pdf")).toBe("document-compressed.pdf");
   });
 });
 

@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import {
+  classifyTransformError,
+  encryptedMessage,
+  interpretTransformResponse,
+  pdfStem,
+  type TransformWorkerResponse,
+} from "./qpdf-transform";
+
+const WORDING = { verb: "rotate", noun: "Rotation" };
+
+const response = (
+  overrides: Partial<TransformWorkerResponse>,
+): TransformWorkerResponse => ({
+  stage: "run",
+  exitCode: 0,
+  output: "",
+  bytes: null,
+  ...overrides,
+});
+
+describe("qpdf-transform: shared interpretation", () => {
+  it("words the encrypted refusal for the tool", () => {
+    expect(encryptedMessage(WORDING)).toMatch(/then rotate the result here/);
+    const result = interpretTransformResponse(
+      response({
+        stage: "inspect",
+        exitCode: 2,
+        output: "x: invalid password",
+      }),
+      WORDING,
+    );
+    expect(!result.ok && result.message).toMatch(/rotate the result/);
+  });
+
+  it("words an empty output for the tool", () => {
+    const result = interpretTransformResponse(response({}), WORDING);
+    expect(!result.ok && result.message).toBe(
+      "Rotation finished but produced no output.",
+    );
+  });
+
+  it("redacts secrets before anything reaches the UI", () => {
+    const result = interpretTransformResponse(
+      response({
+        stage: "inspect",
+        exitCode: 0,
+        output: "R = 6\nuser password = hunter2",
+      }),
+      WORDING,
+    );
+    expect(!result.ok && result.detail).not.toContain("hunter2");
+  });
+
+  it("classifies a non-PDF", () => {
+    expect(
+      classifyTransformError("in.pdf: not a PDF file", 2, WORDING).code,
+    ).toBe("not-a-pdf");
+  });
+});
+
+describe("qpdf-transform: pdfStem", () => {
+  it("strips the extension and falls back for empty names", () => {
+    expect(pdfStem(" report.PDF ")).toBe("report");
+    expect(pdfStem("")).toBe("document");
+    expect(pdfStem(".pdf")).toBe("document");
+  });
+});

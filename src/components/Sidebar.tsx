@@ -10,12 +10,15 @@ import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
+import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
+import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faFingerprint } from "@fortawesome/free-solid-svg-icons/faFingerprint";
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
 import { faHashtag } from "@fortawesome/free-solid-svg-icons/faHashtag";
 import { faHeading } from "@fortawesome/free-solid-svg-icons/faHeading";
+import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
 import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
 import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
@@ -25,6 +28,7 @@ import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
 import { faPen } from "@fortawesome/free-solid-svg-icons/faPen";
 import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
+import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
 import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
 import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
@@ -67,6 +71,10 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   layerGroup: faLayerGroup,
   scissors: faScissors,
   compress: faCompress,
+  rotate: faRotateRight,
+  fileImage: faFileImage,
+  images: faImages,
+  eraser: faEraser,
   signature: faSignature,
 };
 

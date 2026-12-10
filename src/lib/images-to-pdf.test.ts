@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildImagePdf,
+  canEmbedJpeg,
+  imagesPdfFileName,
+  layoutPage,
+  MAX_PAGE_POINTS,
+  PAGE_MARGIN,
+  readJpegInfo,
+  rgbaToRgbOnWhite,
+} from "./images-to-pdf";
+
+/** A JPEG header: SOI, optional APP1 Exif with orientation, SOF0, then SOS. */
+function jpegHeader(
+  width: number,
+  height: number,
+  components: number,
+  orientation?: number,
+  littleEndian = false,
+): Uint8Array {
+  const bytes: number[] = [0xff, 0xd8];
+  if (orientation !== undefined) {
+    const u16 = (v: number) =>
+      littleEndian ? [v & 255, v >> 8] : [v >> 8, v & 255];
+    const u32 = (v: number) =>
+      littleEndian ? [v & 255, 0, 0, 0] : [0, 0, 0, v & 255];
+    const tiff = [
+      ...(littleEndian ? [0x49, 0x49] : [0x4d, 0x4d]),
+      ...u16(42),
+      ...u32(8),
+      ...u16(1),
+      ...u16(0x0112),
+      ...u16(3),
+      ...u32(1),
+      ...u16(orientation),
+      0,
+      0,
+      ...u32(0),
+    ];
+    const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const length = payload.length + 2;
+    bytes.push(0xff, 0xe1, length >> 8, length & 255, ...payload);
+  }
+  bytes.push(
+    0xff,
+    0xc0,
+    0,
+    8 + components * 3,
+    8,
+    height >> 8,
+    height & 255,
+    width >> 8,
+    width & 255,
+    components,
+  );
+  for (let c = 0; c < components; c += 1) bytes.push(c + 1, 0x11, 0);
+  bytes.push(0xff, 0xda, 0, 2);
+  return new Uint8Array(bytes);
+}
+
+describe("images-to-pdf: JPEG inspection", () => {
+  it("reads size and components from the frame header", () => {
+    expect(readJpegInfo(jpegHeader(640, 480, 3))).toEqual({
+      width: 640,
+      height: 480,
+      components: 3,
+      orientation: 1,
+    });
+  });
+
+  it("reads EXIF orientation in both byte orders", () => {
+    expect(readJpegInfo(jpegHeader(10, 20, 3, 6))?.orientation).toBe(6);
+    expect(readJpegInfo(jpegHeader(10, 20, 3, 8, true))?.orientation).toBe(8);
+  });
+
+  it("rejects things that are not JPEGs", () => {
+    expect(readJpegInfo(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
+    expect(
+      readJpegInfo(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2])),
+    ).toBeNull();
+  });
+
+  it("embeds only upright grey or RGB JPEGs as-is", () => {
+    expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 3)))).toBe(true);
+    expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 1)))).toBe(true);
+    expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 4)))).toBe(false);
+    expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 3, 6)))).toBe(false);
+    expect(canEmbedJpeg(null)).toBe(false);
+  });
+});
+
+describe("images-to-pdf: layout", () => {
+  it("sizes a fit page to the image at 96 DPI", () => {
+    expect(layoutPage(960, 480, "fit")).toEqual({
+      pageWidth: 720,
+      pageHeight: 360,
+      x: 0,
+      y: 0,
+      width: 720,
+      height: 360,
+    });
+  });
+
+  it("caps a fit page at the PDF maximum, keeping proportions", () => {
+    const layout = layoutPage(40_000, 20_000, "fit");
+    expect(layout.pageWidth).toBeCloseTo(MAX_PAGE_POINTS);
+    expect(layout.pageHeight).toBeCloseTo(MAX_PAGE_POINTS / 2);
+  });
+
+  it("turns a fixed page to match a landscape image and centres it", () => {
+    const layout = layoutPage(4000, 3000, "a4");
+    expect(layout.pageWidth).toBeGreaterThan(layout.pageHeight);
+    // 4:3 is squarer than A4, so height is the side that binds.
+    expect(layout.height).toBeCloseTo(layout.pageHeight - 2 * PAGE_MARGIN);
+    expect(layout.width / layout.height).toBeCloseTo(4 / 3);
+    expect(layout.x).toBeCloseTo((layout.pageWidth - layout.width) / 2);
+  });
+
+  it("never enlarges a small image on a fixed page", () => {
+    const layout = layoutPage(96, 96, "letter");
+    expect(layout.width).toBe(72);
+    expect(layout.x).toBe((612 - 72) / 2);
+  });
+});
+
+describe("images-to-pdf: writer", () => {
+  const latin1 = (bytes: Uint8Array) => new TextDecoder("latin1").decode(bytes);
+
+  it("writes one page per image with a valid cross-reference table", () => {
+    const image = {
+      kind: "flate" as const,
+      bytes: new Uint8Array([1, 2, 3]),
+      width: 1,
+      height: 1,
+    };
+    const pdf = buildImagePdf([
+      { image, layout: layoutPage(1, 1, "fit") },
+      { image, layout: layoutPage(1, 1, "a4") },
+    ]);
+    const text = latin1(pdf);
+    expect(text.startsWith("%PDF-1.4\n")).toBe(true);
+    expect(text).toContain("/Count 2");
+
+    // Every xref offset must point at the object it names.
+    const xrefAt = Number(/startxref\n(\d+)/.exec(text)?.[1]);
+    const entries = text
+      .slice(xrefAt)
+      .split("\n")
+      .slice(3, 3 + 8);
+    entries.forEach((line, index) => {
+      const offset = Number(line.slice(0, 10));
+      expect(text.slice(offset).startsWith(`${index + 1} 0 obj`)).toBe(true);
+    });
+  });
+
+  it("uses DCTDecode and DeviceGray for a grey JPEG", () => {
+    const pdf = buildImagePdf([
+      {
+        image: {
+          kind: "jpeg",
+          bytes: new Uint8Array([0xff, 0xd8]),
+          width: 2,
+          height: 3,
+          components: 1,
+        },
+        layout: layoutPage(2, 3, "fit"),
+      },
+    ]);
+    const text = latin1(pdf);
+    expect(text).toContain("/Filter /DCTDecode");
+    expect(text).toContain("/ColorSpace /DeviceGray");
+    expect(text).toContain("/Length 2 >>");
+  });
+
+  it("refuses an empty document", () => {
+    expect(() => buildImagePdf([])).toThrow();
+  });
+});
+
+describe("images-to-pdf: helpers", () => {
+  it("flattens transparency onto white", () => {
+    const rgba = new Uint8ClampedArray([
+      255,
+      0,
+      0,
+      255, // opaque red
+      0,
+      0,
+      0,
+      0, // fully transparent
+      0,
+      0,
+      0,
+      128, // half-transparent black
+    ]);
+    expect(Array.from(rgbaToRgbOnWhite(rgba))).toEqual([
+      255, 0, 0, 255, 255, 255, 127, 127, 127,
+    ]);
+  });
+
+  it("names the PDF after a single image, neutrally for several", () => {
+    expect(imagesPdfFileName(["holiday.JPG"])).toBe("holiday.pdf");
+    expect(imagesPdfFileName(["a.png", "b.png"])).toBe("images.pdf");
+  });
+});

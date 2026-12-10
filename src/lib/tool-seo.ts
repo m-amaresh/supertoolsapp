@@ -235,6 +235,38 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "lossless pdf compression",
     "compress pdf no upload",
   ],
+  "/tools/pdf/rotate": [
+    "rotate pdf",
+    "rotate pdf pages",
+    "turn pdf page",
+    "fix sideways pdf",
+    "rotate one page in pdf",
+    "rotate pdf no upload",
+  ],
+  "/tools/pdf/to-image": [
+    "pdf to jpg",
+    "pdf to png",
+    "pdf to image",
+    "convert pdf to image",
+    "pdf to jpg 300 dpi",
+    "pdf to image no upload",
+  ],
+  "/tools/pdf/from-images": [
+    "jpg to pdf",
+    "png to pdf",
+    "image to pdf",
+    "combine images into pdf",
+    "photos to pdf",
+    "jpg to pdf no upload",
+  ],
+  "/tools/pdf/metadata": [
+    "remove pdf metadata",
+    "pdf metadata viewer",
+    "remove author from pdf",
+    "strip pdf metadata",
+    "pdf xmp metadata",
+    "clean pdf metadata",
+  ],
 };
 
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
@@ -1574,6 +1606,200 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is there a file size limit?",
         answer:
           "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory during compression, and larger files would risk exhausting the tab.",
+      },
+    ],
+  },
+  "/tools/pdf/rotate": {
+    about:
+      "Rotate the pages of a PDF entirely inside your browser. Turn the whole document, or only the pages you name, by 90 degrees either way or by 180, and see the result on the page thumbnails before anything is written. Rotation is applied through a WebAssembly build of qpdf, the long-standing open-source PDF toolkit, running in a Web Worker on your own device. Nothing on the page is re-drawn: the rotation is recorded in the page itself, so text stays selectable, images keep their quality and links keep working. Page selections use the same range syntax as the PDF Splitter, so 1-3, 7 and r1 all work.",
+    howToUse: [
+      "Drop your PDF onto the upload area, or choose a file from your device.",
+      "Pick the direction: 90° right, 180° or 90° left.",
+      "Leave Pages on All pages, or choose Some pages and type a range such as 2, 5-7.",
+      "Check the thumbnails, which turn to show the result.",
+      "Select Rotate PDF, then download the rotated copy.",
+    ],
+    items: [
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer:
+          "No. The file is read directly in your browser and rotated by a WebAssembly build of qpdf running in a Web Worker on your own device. Nothing is transmitted anywhere.",
+      },
+      {
+        question: "Does rotating reduce quality?",
+        answer:
+          "No. A PDF records each page's orientation as a single number, and rotating changes only that number. Nothing is re-rendered or re-compressed, so text, images and vector graphics are exactly as they were.",
+      },
+      {
+        question: "How do I rotate just one page?",
+        answer:
+          "Choose Some pages and type that page's number, such as 4. Ranges, lists and positions from the end all work: 2-5, 1,3,9 or r1 for the last page. The thumbnails show which pages will turn.",
+      },
+      {
+        question: "Is the rotation added to the current orientation?",
+        answer:
+          "Yes. A page that is already turned 90 degrees and is rotated another 90 ends up at 180, which is what the thumbnails show. To undo a rotation, rotate the same pages the other way.",
+      },
+      {
+        question: "Can I rotate a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then rotate the result here. That keeps removing protection an explicit choice rather than a side effect.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Yes. Once the page has loaded, rotating a file requires no network connection at all.",
+      },
+      {
+        question: "Is there a file size limit?",
+        answer:
+          "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory while it is rotated, and larger files would risk exhausting the tab.",
+      },
+    ],
+  },
+  "/tools/pdf/to-image": {
+    about:
+      "Convert the pages of a PDF into PNG or JPG images entirely inside your browser. Choose a resolution — 72 DPI for the web, 150 for screens, 300 for print — convert every page or just a range, and download each image or all of them in one ZIP. Pages are drawn by pdf.js, Mozilla's PDF renderer, on your own device, so a confidential document is never sent anywhere to be rasterised. Each image is padded with leading zeros in its name, so the files sort into page order in any file manager.",
+    howToUse: [
+      "Drop your PDF onto the upload area, or choose a file from your device.",
+      "Pick PNG for documents and diagrams, or JPG for photographs.",
+      "Choose a resolution: 72, 150 or 300 DPI.",
+      "Leave Pages empty to convert everything, or type a range such as 1-3, 7.",
+      "Select Convert to images, then download each image or all of them as a ZIP.",
+    ],
+    items: [
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer:
+          "No. The file is read directly in your browser and drawn by pdf.js on your own device. Nothing is transmitted anywhere.",
+      },
+      {
+        question: "Should I choose PNG or JPG?",
+        answer:
+          "PNG is lossless and keeps text and line art perfectly crisp, which suits documents, slides and diagrams. JPG produces far smaller files for pages that are mostly photographs, at the cost of slight softening around text.",
+      },
+      {
+        question: "Which resolution should I pick?",
+        answer:
+          "72 DPI matches a page's size on screen and is fine for thumbnails or the web. 150 DPI is sharp on most displays. 300 DPI is print quality, and a letter-size page at 300 DPI comes out at 2550 by 3300 pixels.",
+      },
+      {
+        question: "Why was a page drawn below the resolution I chose?",
+        answer:
+          "Browsers limit how large a canvas can be, at roughly 16 megapixels in Safari. A very large page, such as a poster, at 300 DPI would cross that limit and render blank, so it is drawn at the largest size that works and the tool says which pages were affected.",
+      },
+      {
+        question: "How many pages can I convert at once?",
+        answer:
+          "Up to 200 per run. Each image is kept in memory until you download it, and at high resolution a few hundred pages would strain the tab. For a longer document, convert it in ranges.",
+      },
+      {
+        question: "Can I convert a password-protected PDF?",
+        answer:
+          "No. Remove the password first with the PDF Password Remover. A document that restricts copying is refused as well, since turning its pages into images is exactly what that restriction forbids.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Yes. Once the page has loaded, converting a file requires no network connection at all.",
+      },
+      {
+        question: "Is there a file size limit?",
+        answer:
+          "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory while its pages are drawn, and larger files would risk exhausting the tab.",
+      },
+    ],
+  },
+  "/tools/pdf/from-images": {
+    about:
+      "Combine images into a single PDF entirely inside your browser. Add photos, scans or screenshots, put them in order, choose a page size, and download one document with a page per image. JPG photos are placed into the PDF byte for byte, with no re-compression, so nothing is lost and the PDF is barely larger than the photos themselves. PNG, WebP, GIF and BMP images are stored losslessly. Phone photos come out the right way up, because their orientation tag is honoured. Nothing is uploaded: the PDF is assembled on your own device.",
+    howToUse: [
+      "Drop your images onto the upload area, or choose them from your device.",
+      "Use the arrows under each image to put the pages in order.",
+      "Pick a page size: Fit image, A4 or Letter.",
+      "Select Create PDF, then download the result.",
+    ],
+    items: [
+      {
+        question: "Are my images uploaded to a server?",
+        answer:
+          "No. Each image is read in your browser and the PDF is assembled on your device. Nothing is transmitted anywhere.",
+      },
+      {
+        question: "Does converting reduce image quality?",
+        answer:
+          "Not for JPGs that are already upright: they are embedded exactly as they are. PNG, WebP, GIF and BMP images are stored losslessly. The one exception is a JPG with an orientation tag or in CMYK colour, which has to be decoded to be turned or converted, and is saved again as a high-quality JPG.",
+      },
+      {
+        question: "What do the page sizes do?",
+        answer:
+          "Fit image makes each page exactly the size of its picture, treating 96 pixels as an inch. A4 and Letter use the standard paper size, turned to landscape for a landscape image, with a half-inch margin; the image is centred and scaled down to fit, but never enlarged beyond its natural size.",
+      },
+      {
+        question: "What happens to transparent areas?",
+        answer:
+          "They become white. A PDF page has no transparent background to show through, and white matches how the page will look when printed.",
+      },
+      {
+        question: "How many images can I combine?",
+        answer:
+          "Up to 200, with a combined size of up to 100 MB. Very large images — over about 16 megapixels — that need decoding are scaled down to fit what a browser can draw, and the tool tells you when that happens.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Yes. Once the page has loaded, building a PDF requires no network connection at all.",
+      },
+    ],
+  },
+  "/tools/pdf/metadata": {
+    about:
+      "See and remove the metadata stored in a PDF, entirely inside your browser. PDFs record a document-level title, author, subject and keywords, the software that created them and the dates they were made and changed, often twice — in the document information dictionary and again in an XMP packet that can also hold an editing history. This tool lists every field it finds, then writes a copy with both removed, using a WebAssembly build of qpdf on your own device. It is honest about its scope: the author name on a comment, filled-in form values, attachments and metadata inside embedded images are separate from document metadata and are left untouched.",
+    howToUse: [
+      "Drop your PDF onto the upload area, or choose a file from your device.",
+      "Review the table of metadata the document carries.",
+      "Select Remove metadata, then download the cleaned copy.",
+    ],
+    items: [
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer:
+          "No. The file is read directly in your browser and cleaned by a WebAssembly build of qpdf running in a Web Worker on your own device. Nothing is transmitted anywhere.",
+      },
+      {
+        question: "What metadata is removed?",
+        answer:
+          "Everything at the document level: the information dictionary (title, author, subject, keywords, creator, producer, creation and modification dates and any custom fields) and the XMP metadata packet attached to the document catalog.",
+      },
+      {
+        question: "What is not removed?",
+        answer:
+          "Anything stored elsewhere in the file. The author name on a comment or annotation, values typed into form fields, attached files, metadata embedded inside individual images, and of course whatever the pages themselves say. Check those separately before sharing a sensitive document.",
+      },
+      {
+        question: "Does removing metadata change how the document looks?",
+        answer:
+          "No. Pages, text, images, links and bookmarks are untouched. Only the descriptive fields are dropped, so a reader will show the file name instead of a title in its window.",
+      },
+      {
+        question: "Why does the tool show metadata before removing it?",
+        answer:
+          "So you can see what a document has been carrying. A file can name its author and the software and computer account that produced it, and seeing that first is often the reason to remove it.",
+      },
+      {
+        question: "Can I clean a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then clean the result here.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Yes. Once the page has loaded, cleaning a file requires no network connection at all.",
+      },
+      {
+        question: "Is there a file size limit?",
+        answer:
+          "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory while it is cleaned, and larger files would risk exhausting the tab.",
       },
     ],
   },

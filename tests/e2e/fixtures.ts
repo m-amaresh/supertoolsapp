@@ -160,4 +160,24 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     cannotDrive:
       "needs a real PDF set on a file input and a Web Worker; the qpdf argument contract is driven against the real engine in pdf-compress-engine.test.ts instead",
   },
+  {
+    route: "/tools/pdf/rotate",
+    cannotDrive:
+      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/to-image",
+    cannotDrive:
+      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/from-images",
+    cannotDrive:
+      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/metadata",
+    cannotDrive:
+      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+  },
 ];

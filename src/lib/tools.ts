@@ -36,6 +36,10 @@ export type ToolIconKey =
   | "layerGroup"
   | "scissors"
   | "compress"
+  | "rotate"
+  | "fileImage"
+  | "images"
+  | "eraser"
   | "signature";
 
 export interface ToolDefinition {
@@ -351,6 +355,54 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "Compressor",
     sidebarOrder: 5,
     icon: "compress",
+  },
+  {
+    name: "PDF Page Rotator",
+    description: "Turn PDF pages that came out sideways or upside down",
+    href: "/tools/pdf/rotate",
+    available: true,
+    featured: true,
+    homeOrder: 36,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Rotate Pages",
+    sidebarOrder: 6,
+    icon: "rotate",
+  },
+  {
+    name: "PDF to Image Converter",
+    description: "Turn PDF pages into PNG or JPG images",
+    href: "/tools/pdf/to-image",
+    available: true,
+    featured: true,
+    homeOrder: 37,
+    sidebarCategory: "PDF",
+    sidebarLabel: "PDF to Image",
+    sidebarOrder: 7,
+    icon: "fileImage",
+  },
+  {
+    name: "Image to PDF Converter",
+    description: "Combine JPG, PNG and other images into one PDF",
+    href: "/tools/pdf/from-images",
+    available: true,
+    featured: true,
+    homeOrder: 38,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Image to PDF",
+    sidebarOrder: 8,
+    icon: "images",
+  },
+  {
+    name: "PDF Metadata Remover",
+    description: "See and strip author, software and dates from a PDF",
+    href: "/tools/pdf/metadata",
+    available: true,
+    featured: true,
+    homeOrder: 39,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Metadata Remover",
+    sidebarOrder: 9,
+    icon: "eraser",
   },
 
   // ── Data ──

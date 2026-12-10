@@ -1,0 +1,439 @@
+"use client";
+
+import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
+import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
+import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
+import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
+import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertBox } from "@/components/AlertBox";
+import { FileDropZone } from "@/components/tool/FileDropZone";
+import {
+  ToolBody,
+  ToolCard,
+  ToolFootnote,
+  ToolHeader,
+  ToolLabel,
+  ToolLiveRegion,
+  ToolMeta,
+  ToolPage,
+  ToolStatusStack,
+  ToolToolbar,
+} from "@/components/tool/ToolScaffold";
+import { Button } from "@/components/ui/button";
+import { type PdfDocumentProxy, usePdfDocument } from "@/hooks/usePdfDocument";
+import {
+  cleanedFileName,
+  collectMetadataFields,
+  describeRemoval,
+  formatBytes,
+  MAX_PDF_BYTES,
+  type MetadataField,
+  runStripMetadata,
+  validateRequest,
+  validateRequestMetadata,
+} from "@/lib/pdf-metadata";
+import { encryptedMessage } from "@/lib/qpdf-transform";
+import { toolName } from "@/lib/tools";
+
+const ENCRYPTED = encryptedMessage({ verb: "clean", noun: "" });
+
+interface CleanedResult {
+  url: string;
+  name: string;
+  size: number;
+  summary: string;
+  warnings: string[];
+}
+
+export default function PdfMetadataTool() {
+  const [file, setFile] = useState<File | null>(null);
+  /** Null while unread; an empty list means the document carries none. */
+  const [fields, setFields] = useState<MetadataField[] | null>(null);
+  const [isWorking, setIsWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState("");
+  const [result, setResult] = useState<CleanedResult | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultUrlRef = useRef<string | null>(null);
+  const cancelRef = useRef<(() => void) | null>(null);
+  const attemptRef = useRef(0);
+  /** Guards the metadata read against a newer file. */
+  const readTokenRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      attemptRef.current += 1;
+      readTokenRef.current += 1;
+      cancelRef.current?.();
+      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+    };
+  }, []);
+
+  const resetOutput = useCallback(() => {
+    attemptRef.current += 1;
+    cancelRef.current?.();
+    cancelRef.current = null;
+    setIsWorking(false);
+    setError(null);
+    setErrorDetail("");
+    if (resultUrlRef.current) {
+      URL.revokeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
+    setResult(null);
+  }, []);
+
+  const selectFile = useCallback(
+    (next: File | null) => {
+      resetOutput();
+      readTokenRef.current += 1;
+      setFile(next);
+      setFields(null);
+    },
+    [resetOutput],
+  );
+
+  const handleLoaded = useCallback(
+    async (_count: number, document: PdfDocumentProxy) => {
+      const token = readTokenRef.current;
+      try {
+        const permissions = await document.getPermissions?.();
+        if (token !== readTokenRef.current) return;
+        if (permissions) {
+          setError(ENCRYPTED);
+          return;
+        }
+        const metadata = await document.getMetadata?.();
+        if (token !== readTokenRef.current) return;
+        // Read the XMP on its own: a packet pdf.js cannot walk must not cost
+        // the reader the Info fields beside it.
+        let xmp: Record<string, unknown> | null = null;
+        try {
+          xmp = metadata?.metadata
+            ? Object.fromEntries(metadata.metadata)
+            : null;
+        } catch {
+          xmp = null;
+        }
+        setFields(collectMetadataFields(metadata?.info ?? {}, xmp));
+      } catch {
+        if (token !== readTokenRef.current) return;
+        // Unreadable metadata is no reason not to strip it.
+        setFields([]);
+      }
+    },
+    [],
+  );
+
+  const handleFailed = useCallback((message: string, encrypted: boolean) => {
+    setError(encrypted ? ENCRYPTED : message);
+  }, []);
+
+  const { status } = usePdfDocument(file, {
+    onLoaded: (count, document) => void handleLoaded(count, document),
+    onFailed: handleFailed,
+  });
+
+  const handleStrip = useCallback(async () => {
+    if (!file || isWorking || fields === null) return;
+
+    resetOutput();
+    const invalidMetadata = validateRequestMetadata(file.size);
+    if (invalidMetadata) {
+      setError(invalidMetadata.message);
+      return;
+    }
+
+    const attempt = attemptRef.current;
+    const found = fields;
+    setIsWorking(true);
+
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (attempt !== attemptRef.current) return;
+
+      const invalid = validateRequest(bytes);
+      if (invalid) {
+        setError(invalid.message);
+        setIsWorking(false);
+        return;
+      }
+
+      const run = runStripMetadata(bytes);
+      cancelRef.current = run.cancel;
+      const response = await run.promise;
+      if (attempt !== attemptRef.current) return;
+      cancelRef.current = null;
+      setIsWorking(false);
+
+      if (!response.ok) {
+        setError(response.message);
+        setErrorDetail(response.detail);
+        return;
+      }
+
+      const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
+        type: "application/pdf",
+      });
+      const url = URL.createObjectURL(blob);
+      resultUrlRef.current = url;
+      setResult({
+        url,
+        name: cleanedFileName(file.name),
+        size: blob.size,
+        summary: describeRemoval(found),
+        warnings: response.warnings,
+      });
+    } catch (e) {
+      if (attempt !== attemptRef.current) return;
+      setIsWorking(false);
+      setError(e instanceof Error ? e.message : "Could not read that file.");
+    }
+  }, [fields, file, isWorking, resetOutput]);
+
+  let liveMessage = "";
+  if (isWorking) {
+    liveMessage = "Removing metadata, please wait.";
+  } else if (error) {
+    liveMessage = `Could not clean the PDF. ${error}`;
+  } else if (result) {
+    liveMessage = `${result.summary} ${result.name} is ready to download.`;
+  } else if (fields !== null) {
+    liveMessage =
+      fields.length === 0
+        ? "PDF loaded. No document metadata found."
+        : `PDF loaded. ${fields.length} metadata ${fields.length === 1 ? "field" : "fields"} found.`;
+  }
+
+  const reading = file !== null && status === "loading";
+  const canRun = file !== null && fields !== null && !error && !isWorking;
+
+  return (
+    <ToolPage>
+      <ToolHeader
+        title={toolName("/tools/pdf/metadata")}
+        description="See the author, software and dates hidden in a PDF, then remove them. The document is cleaned in your browser and never uploaded."
+      />
+
+      <ToolCard>
+        <ToolToolbar>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <FontAwesomeIcon
+                icon={faUpload}
+                className="h-3 w-3"
+                aria-hidden="true"
+              />
+              Choose PDF
+            </Button>
+            {(file || result || error) && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => selectFile(null)}
+              >
+                <FontAwesomeIcon
+                  icon={faXmark}
+                  className="h-3 w-3"
+                  aria-hidden="true"
+                />
+                Clear
+              </Button>
+            )}
+          </div>
+        </ToolToolbar>
+
+        <ToolLiveRegion message={liveMessage} />
+
+        <ToolStatusStack>
+          {error && (
+            <AlertBox variant="error" role="presentation">
+              <span>{error}</span>
+              {errorDetail && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-[12px] opacity-80">
+                    Engine output
+                  </summary>
+                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
+                    {errorDetail}
+                  </pre>
+                </details>
+              )}
+            </AlertBox>
+          )}
+
+          {result && (
+            <AlertBox variant="success" role="presentation">
+              <span>{result.summary}</span>
+            </AlertBox>
+          )}
+
+          {result && result.warnings.length > 0 && (
+            <AlertBox variant="warn" role="presentation">
+              <span className="font-medium">
+                qpdf repaired this file while cleaning it
+              </span>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+                {result.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </AlertBox>
+          )}
+        </ToolStatusStack>
+
+        <ToolBody>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleStrip();
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <ToolLabel>PDF to clean</ToolLabel>
+              <FileDropZone
+                inputRef={fileInputRef}
+                accept="application/pdf,.pdf"
+                onFiles={([first]) => selectFile(first ?? null)}
+                icon={faFilePdf}
+                prompt="Drop a PDF here, or"
+                linkText="choose a file"
+                meta={`Up to ${formatBytes(MAX_PDF_BYTES)}`}
+              >
+                {file && (
+                  <>
+                    <span className="font-mono text-[13px] text-foreground">
+                      {file.name}
+                    </span>
+                    <ToolMeta>{formatBytes(file.size)}</ToolMeta>
+                  </>
+                )}
+              </FileDropZone>
+            </div>
+
+            {file && !error && (
+              <div>
+                <ToolLabel>Metadata in this file</ToolLabel>
+                {reading || fields === null ? (
+                  <p className="text-[13px] text-muted-foreground">
+                    Reading the document…
+                  </p>
+                ) : fields.length === 0 ? (
+                  <p className="rounded-md border border-border bg-muted/20 px-4 py-3 text-[13px] text-muted-foreground">
+                    No document metadata found. There is no title, author,
+                    software or date recorded at the document level.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <table
+                      className="w-full text-left text-[13px]"
+                      data-slot="pdf-metadata-fields"
+                    >
+                      <thead className="bg-muted/40 text-[12px] text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="px-3 py-2 font-medium">
+                            Field
+                          </th>
+                          <th scope="col" className="px-3 py-2 font-medium">
+                            Value
+                          </th>
+                          <th scope="col" className="px-3 py-2 font-medium">
+                            Stored in
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fields.map((field) => (
+                          <tr
+                            key={`${field.source}:${field.label}`}
+                            className="border-t border-border align-top"
+                          >
+                            <td className="px-3 py-2 font-medium whitespace-nowrap text-foreground">
+                              {field.label}
+                            </td>
+                            <td className="px-3 py-2 font-mono break-all text-foreground">
+                              {field.value}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                              {field.source === "info"
+                                ? "Document info"
+                                : "XMP"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-md border border-border bg-muted/25 p-4">
+              <Button
+                type="submit"
+                size="lg"
+                variant={result ? "outline" : "default"}
+                disabled={!canRun}
+                className="w-full sm:w-auto"
+              >
+                <FontAwesomeIcon
+                  icon={faEraser}
+                  className="h-3.5 w-3.5"
+                  aria-hidden="true"
+                />
+                {isWorking ? "Removing..." : "Remove metadata"}
+              </Button>
+            </div>
+          </form>
+
+          {result && (
+            <div>
+              <ToolLabel>Cleaned PDF</ToolLabel>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
+                <div className="flex flex-col">
+                  <span className="font-mono text-[13px] text-foreground">
+                    {result.name}
+                  </span>
+                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
+                </div>
+                <Button asChild>
+                  <a href={result.url} download={result.name}>
+                    <FontAwesomeIcon
+                      icon={faDownload}
+                      className="h-3 w-3"
+                      aria-hidden="true"
+                    />
+                    Download
+                  </a>
+                </Button>
+              </div>
+            </div>
+          )}
+        </ToolBody>
+      </ToolCard>
+
+      <ToolFootnote>
+        <strong className="font-semibold text-foreground">
+          This removes document-level metadata only.
+        </strong>{" "}
+        The author name on a comment, filled-in form fields, attached files,
+        metadata inside embedded images and anything written on the pages
+        themselves are left as they are. Check those before sharing a sensitive
+        document.
+      </ToolFootnote>
+
+      <ToolFootnote className="mt-2">
+        The metadata is read with pdf.js and removed by a WebAssembly build of
+        qpdf, both running on this device. No bytes are sent anywhere.
+      </ToolFootnote>
+    </ToolPage>
+  );
+}

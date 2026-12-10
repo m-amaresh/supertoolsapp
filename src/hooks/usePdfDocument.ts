@@ -34,6 +34,17 @@ export interface PdfPageProxy {
 export interface PdfDocumentProxy {
   numPages: number;
   getPage: (pageNumber: number) => Promise<PdfPageProxy>;
+  /**
+   * The Info dictionary and XMP packet. Optional in this local type so test
+   * doubles need not implement it; pdf.js always does.
+   */
+  getMetadata?: () => Promise<{
+    info: Record<string, unknown>;
+    /** pdf.js 6's Metadata is iterable as [name, value] pairs. */
+    metadata: Iterable<[string, unknown]> | null;
+  }>;
+  /** Null when the document carries no permission flags (is not encrypted). */
+  getPermissions?: () => Promise<number[] | null>;
 }
 
 /**
@@ -74,8 +85,11 @@ function releaseTask(task: PdfLoadingTask | null): void {
 export type PdfDocumentStatus = "idle" | "loading" | "ready" | "failed";
 
 interface UsePdfDocumentOptions {
-  /** Called with the page count once the document opens. */
-  onLoaded?: (pageCount: number) => void;
+  /**
+   * Called with the page count once the document opens, and the document
+   * itself for a tool that needs more than thumbnails from it.
+   */
+  onLoaded?: (pageCount: number, document: PdfDocumentProxy) => void;
   /**
    * Called when the document cannot be opened. `encrypted` marks the one
    * failure that is the calling tool's business rather than the preview's, so
@@ -170,7 +184,7 @@ export function usePdfDocument(
         documentRef.current = opened;
         setPageCount(opened.numPages);
         setStatus("ready");
-        onLoadedRef.current?.(opened.numPages);
+        onLoadedRef.current?.(opened.numPages, opened);
       } catch (error) {
         // Release this task without disturbing a newer task in the shared ref.
         releaseTask(ownTask);

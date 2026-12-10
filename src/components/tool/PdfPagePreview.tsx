@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { type PdfDocumentProxy, usePdfDocument } from "@/hooks/usePdfDocument";
 import {
   highlightSet,
   previewNotice,
@@ -34,7 +34,7 @@ interface PdfPagePreviewProps {
   /** Null highlights no pages. */
   selected: number[] | null;
   /** Called after the document opens. */
-  onLoaded: (pageCount: number) => void;
+  onLoaded: (pageCount: number, document: PdfDocumentProxy) => void;
   /**
    * Called when the document cannot be previewed. `encrypted` marks the one
    * failure that is the tool's business rather than the preview's, so the page
@@ -46,6 +46,13 @@ interface PdfPagePreviewProps {
    * says which page; this is how the reader gets to see what is on it.
    */
   onOpenPage?: (pageNumber: number) => void;
+  /**
+   * Degrees clockwise to turn the highlighted thumbnails, so a rotation can be
+   * seen before it is applied. Display only; the page itself is untouched.
+   */
+  rotation?: number;
+  /** Replaces "Highlighted pages are the ones you will get." */
+  selectionHint?: string;
   className?: string;
 }
 
@@ -55,6 +62,8 @@ export function PdfPagePreview({
   onLoaded,
   onFailed,
   onOpenPage,
+  rotation = 0,
+  selectionHint = "Highlighted pages are the ones you will get.",
   className,
 }: PdfPagePreviewProps) {
   const { status, pageCount, documentRef } = usePdfDocument(file, {
@@ -80,7 +89,7 @@ export function PdfPagePreview({
         </span>
         {status === "ready" && dimmed && (
           <span className="text-[12px] text-muted-foreground">
-            Highlighted pages are the ones you will get.
+            {selectionHint}
           </span>
         )}
       </div>
@@ -125,10 +134,19 @@ export function PdfPagePreview({
                       minHeight: THUMBNAIL_WIDTH * 1.2,
                     }}
                   >
-                    <PdfPageCanvas
-                      documentRef={documentRef}
-                      pageNumber={pageNumber}
-                    />
+                    <div
+                      className="transition-transform duration-200 motion-reduce:transition-none"
+                      style={
+                        isSelected && rotation % 360 !== 0
+                          ? { transform: rotationTransform(rotation) }
+                          : undefined
+                      }
+                    >
+                      <PdfPageCanvas
+                        documentRef={documentRef}
+                        pageNumber={pageNumber}
+                      />
+                    </div>
                   </button>
                   <span
                     className={cn(
@@ -153,4 +171,15 @@ export function PdfPagePreview({
       )}
     </div>
   );
+}
+
+/**
+ * Turn a thumbnail, shrinking it on a quarter turn so a portrait page laid on
+ * its side still fits the portrait cell it was drawn for.
+ */
+function rotationTransform(degrees: number): string {
+  const quarter = Math.abs(degrees % 180) === 90;
+  return quarter
+    ? `rotate(${degrees}deg) scale(0.75)`
+    : `rotate(${degrees}deg)`;
 }

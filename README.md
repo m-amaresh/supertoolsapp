@@ -16,23 +16,23 @@ A fast, privacy-first suite of developer utilities that run entirely in your bro
 
 ## What You Get
 
-- **35 browser-based tools** across generators, encoding, cryptography, PDF, data conversion, text processing, network, and time utilities
+- **39 browser-based tools** across generators, encoding, cryptography, PDF, data conversion, text processing, network, and time utilities
 - **Client-side processing** — payloads (text, files, tokens, secrets) are transformed locally, never sent to a server
 - **Consistent UX** — every tool follows the same scaffold, toolbar, status, and output patterns
 - **Modern stack** — Next.js 16, React 19, TypeScript 7, Tailwind CSS 4, Biome, Vitest
 
 ### Tool Inventory
 
-| Category            | Tools                                                                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Generators**      | UUID Generator, Strong Password Generator, Lorem Ipsum Generator, QR Code Generator                                                          |
-| **Encode / Decode** | Base64, Base32, Base58 and Hex Encoders & Decoders, URL Encoder & Decoder, URL Parser & Query Builder, String Escape & Unescape, JWT Decoder |
-| **Crypto**          | Hash Generator, CRC32 Checksum Calculator, AES Encryption & Decryption, RSA Sign & Verify, JWT Verifier & Signer, TLS Certificate Decoder    |
-| **PDF**             | PDF Password Remover, PDF Password Protector, PDF Merger, PDF Splitter, PDF Compressor                                                       |
-| **Data**            | JSON Formatter & Validator, YAML to JSON Converter, XML Formatter & Validator, CSV to JSON Converter, Number Base Converter, Color Converter |
-| **Text**            | Text Diff Checker, Case Converter, Regex Tester                                                                                              |
-| **Network**         | CIDR / Subnet Calculator                                                                                                                     |
-| **Time**            | Unix Timestamp Converter, Cron Expression Parser & Builder                                                                                   |
+| Category            | Tools                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Generators**      | UUID Generator, Strong Password Generator, Lorem Ipsum Generator, QR Code Generator                                                                        |
+| **Encode / Decode** | Base64, Base32, Base58 and Hex Encoders & Decoders, URL Encoder & Decoder, URL Parser & Query Builder, String Escape & Unescape, JWT Decoder               |
+| **Crypto**          | Hash Generator, CRC32 Checksum Calculator, AES Encryption & Decryption, RSA Sign & Verify, JWT Verifier & Signer, TLS Certificate Decoder                  |
+| **PDF**             | PDF Password Remover, PDF Password Protector, PDF Merger, PDF Splitter, PDF Compressor, PDF Page Rotator, PDF to Image, Image to PDF, PDF Metadata Remover |
+| **Data**            | JSON Formatter & Validator, YAML to JSON Converter, XML Formatter & Validator, CSV to JSON Converter, Number Base Converter, Color Converter               |
+| **Text**            | Text Diff Checker, Case Converter, Regex Tester                                                                                                            |
+| **Network**         | CIDR / Subnet Calculator                                                                                                                                   |
+| **Time**            | Unix Timestamp Converter, Cron Expression Parser & Builder                                                                                                 |
 
 The categories match the site's sidebar and `/tools/category/*` pages; names come from [`src/lib/tools.ts`](src/lib/tools.ts).
 

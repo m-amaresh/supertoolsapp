@@ -1,0 +1,368 @@
+/**
+ * Build a PDF from images, without a PDF library.
+ *
+ * The format needed is small: a catalog, a page tree, and per page a page
+ * object, a one-line content stream and an image XObject. Writing it here
+ * keeps the bundle free of pdf-lib and keeps every byte testable — the e2e
+ * suite hands the output to the real qpdf, which checks it strictly.
+ *
+ * Images reach the writer in one of two encodings:
+ *
+ * - **JPEG, embedded as-is** (`DCTDecode`). No decoding and no quality loss;
+ *   the PDF is barely larger than the photos. Only for plain baseline or
+ *   progressive JPEGs in grey or RGB whose EXIF orientation is upright —
+ *   a PDF reader ignores EXIF, so a phone photo taken sideways would come out
+ *   sideways.
+ * - **Raw pixels, deflated** (`FlateDecode`), for everything else: PNG, WebP,
+ *   GIF, a rotated or CMYK JPEG. The browser decodes the image (applying EXIF
+ *   orientation as it does), the page flattens any transparency onto white,
+ *   and the RGB samples are zlib-compressed. Lossless.
+ */
+
+export type PageSize = "fit" | "a4" | "letter";
+
+/** Points (1/72 inch) for the fixed sizes, portrait. */
+export const PAGE_SIZES: Record<Exclude<PageSize, "fit">, [number, number]> = {
+  a4: [595.28, 841.89],
+  letter: [612, 792],
+};
+
+/** Margin on fixed-size pages, in points: half an inch. */
+export const PAGE_MARGIN = 36;
+
+/**
+ * Pixels to points for "fit" pages. 96 px to the inch is what browsers and
+ * most screenshot tools assume, so a 1920-px-wide screenshot becomes a page
+ * 20 inches wide rather than 26.
+ */
+export const POINTS_PER_PIXEL = 72 / 96;
+
+/** PDF readers refuse pages over 200 inches on a side (ISO 32000 C.2). */
+export const MAX_PAGE_POINTS = 14_400;
+
+export const MAX_IMAGES = 200;
+
+/** Largest image, in pixels, decoded for the raw path: a 50 MP photo. */
+export const MAX_IMAGE_PIXELS = 50_000_000;
+
+export const ACCEPTED_IMAGE_TYPES =
+  "image/jpeg,image/png,image/webp,image/gif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.bmp";
+
+// ─── JPEG inspection ─────────────────────────────────────────────────────────
+
+export interface JpegInfo {
+  width: number;
+  height: number;
+  /** 1 grey, 3 YCbCr/RGB, 4 CMYK/YCCK. */
+  components: number;
+  /** EXIF orientation 1–8; 1 (or absent) means upright. */
+  orientation: number;
+}
+
+/** Start-of-frame markers that carry the image size. Not DHT, JPG or DAC. */
+const SOF_MARKERS = new Set([
+  0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
+]);
+
+/**
+ * Read the size, channel count and EXIF orientation from a JPEG's headers.
+ * Returns null for anything that is not a well-formed JPEG up to its frame
+ * header — the caller then decodes it the slow way, which still works.
+ */
+export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+
+  let orientation = 1;
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    const marker = bytes[offset + 1];
+    // Fill bytes and standalone markers carry no length.
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (length < 2 || offset + 2 + length > bytes.length) return null;
+    const segment = offset + 4;
+
+    if (marker === 0xe1) {
+      orientation =
+        readExifOrientation(bytes, segment, length - 2) ?? orientation;
+    } else if (SOF_MARKERS.has(marker)) {
+      if (length < 8) return null;
+      const height = (bytes[segment + 1] << 8) | bytes[segment + 2];
+      const width = (bytes[segment + 3] << 8) | bytes[segment + 4];
+      const components = bytes[segment + 5];
+      if (width === 0 || height === 0) return null;
+      return { width, height, components, orientation };
+    } else if (marker === 0xda || marker === 0xd9) {
+      // Scan data or end of image before any frame header.
+      return null;
+    }
+    offset += 2 + length;
+  }
+  return null;
+}
+
+/** The orientation tag (0x0112) from an APP1 Exif segment, if present. */
+function readExifOrientation(
+  bytes: Uint8Array,
+  start: number,
+  length: number,
+): number | null {
+  // "Exif\0\0" then a TIFF header.
+  if (
+    length < 14 ||
+    bytes[start] !== 0x45 ||
+    bytes[start + 1] !== 0x78 ||
+    bytes[start + 2] !== 0x69 ||
+    bytes[start + 3] !== 0x66
+  ) {
+    return null;
+  }
+  const tiff = start + 6;
+  const end = start + length;
+  const little = bytes[tiff] === 0x49;
+  const u16 = (at: number) =>
+    little
+      ? bytes[at] | (bytes[at + 1] << 8)
+      : (bytes[at] << 8) | bytes[at + 1];
+  const u32 = (at: number) =>
+    little
+      ? (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16)) +
+        bytes[at + 3] * 0x1000000
+      : bytes[at] * 0x1000000 +
+        ((bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]);
+
+  const ifd = tiff + u32(tiff + 4);
+  if (ifd + 2 > end) return null;
+  const entries = u16(ifd);
+  for (let i = 0; i < entries; i += 1) {
+    const entry = ifd + 2 + i * 12;
+    if (entry + 12 > end) return null;
+    if (u16(entry) === 0x0112) {
+      const value = u16(entry + 8);
+      return value >= 1 && value <= 8 ? value : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a JPEG can go into the PDF byte for byte.
+ *
+ * CMYK is excluded because Adobe's encoder stores it inverted and says so in
+ * a marker readers interpret inconsistently; decoding it in the browser gives
+ * the colours the reader actually saw.
+ */
+export function canEmbedJpeg(info: JpegInfo | null): info is JpegInfo {
+  return (
+    info !== null &&
+    (info.components === 1 || info.components === 3) &&
+    info.orientation === 1
+  );
+}
+
+// ─── Layout ──────────────────────────────────────────────────────────────────
+
+export interface PageLayout {
+  pageWidth: number;
+  pageHeight: number;
+  /** Where the image is drawn, in points from the bottom-left corner. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Place an image on its page.
+ *
+ * "fit" makes the page the image's own size. A fixed size turns to match the
+ * image — a landscape photo gets a landscape page — and the image is scaled
+ * to fit inside the margin, centred, never enlarged past its natural size at
+ * 96 DPI, so a small icon is not blown up to fill an A4 sheet.
+ */
+export function layoutPage(
+  pixelWidth: number,
+  pixelHeight: number,
+  size: PageSize,
+): PageLayout {
+  const naturalWidth = pixelWidth * POINTS_PER_PIXEL;
+  const naturalHeight = pixelHeight * POINTS_PER_PIXEL;
+
+  if (size === "fit") {
+    const shrink = Math.min(
+      1,
+      MAX_PAGE_POINTS / naturalWidth,
+      MAX_PAGE_POINTS / naturalHeight,
+    );
+    const width = naturalWidth * shrink;
+    const height = naturalHeight * shrink;
+    return { pageWidth: width, pageHeight: height, x: 0, y: 0, width, height };
+  }
+
+  const [short, long] = PAGE_SIZES[size];
+  const landscape = pixelWidth > pixelHeight;
+  const pageWidth = landscape ? long : short;
+  const pageHeight = landscape ? short : long;
+  const boxWidth = pageWidth - 2 * PAGE_MARGIN;
+  const boxHeight = pageHeight - 2 * PAGE_MARGIN;
+  const scale = Math.min(1, boxWidth / naturalWidth, boxHeight / naturalHeight);
+  const width = naturalWidth * scale;
+  const height = naturalHeight * scale;
+  return {
+    pageWidth,
+    pageHeight,
+    x: (pageWidth - width) / 2,
+    y: (pageHeight - height) / 2,
+    width,
+    height,
+  };
+}
+
+// ─── Writing ─────────────────────────────────────────────────────────────────
+
+export type PdfImage =
+  | {
+      kind: "jpeg";
+      bytes: Uint8Array;
+      width: number;
+      height: number;
+      components: 1 | 3;
+    }
+  | {
+      kind: "flate";
+      /** zlib-wrapped deflate of 8-bit RGB samples, row by row. */
+      bytes: Uint8Array;
+      width: number;
+      height: number;
+    };
+
+/** Numbers in content streams: no exponent, at most two decimals. */
+function num(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}
+
+const encoder = new TextEncoder();
+
+/**
+ * Assemble the document.
+ *
+ * Objects are numbered 1 catalog, 2 page tree, then three per page: page,
+ * content stream, image. The cross-reference table records each object's byte
+ * offset, which is why everything is collected as byte chunks and counted
+ * rather than built as one string — the image data is binary.
+ */
+export function buildImagePdf(
+  pages: { image: PdfImage; layout: PageLayout }[],
+): Uint8Array {
+  if (pages.length === 0) throw new Error("No images to put in the PDF.");
+
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  const offsets: number[] = [];
+
+  const write = (part: Uint8Array | string) => {
+    const bytes = typeof part === "string" ? encoder.encode(part) : part;
+    chunks.push(bytes);
+    length += bytes.length;
+  };
+  const object = (number: number, parts: (Uint8Array | string)[]) => {
+    offsets[number] = length;
+    write(`${number} 0 obj\n`);
+    for (const part of parts) write(part);
+    write("\nendobj\n");
+  };
+
+  // A binary comment after the header tells transfer tools the file is binary.
+  write("%PDF-1.4\n");
+  write(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  const pageNumbers = pages.map((_, index) => 3 + index * 3);
+  object(1, ["<< /Type /Catalog /Pages 2 0 R >>"]);
+  object(2, [
+    `<< /Type /Pages /Kids [${pageNumbers.map((n) => `${n} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+  ]);
+
+  pages.forEach(({ image, layout }, index) => {
+    const pageNumber = pageNumbers[index];
+    const contentNumber = pageNumber + 1;
+    const imageNumber = pageNumber + 2;
+
+    object(pageNumber, [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(layout.pageWidth)} ${num(layout.pageHeight)}] /Resources << /XObject << /Im0 ${imageNumber} 0 R >> >> /Contents ${contentNumber} 0 R >>`,
+    ]);
+
+    const content = `q ${num(layout.width)} 0 0 ${num(layout.height)} ${num(layout.x)} ${num(layout.y)} cm /Im0 Do Q\n`;
+    object(contentNumber, [
+      `<< /Length ${content.length} >>\nstream\n`,
+      content,
+      "endstream",
+    ]);
+
+    const colorSpace =
+      image.kind === "jpeg" && image.components === 1
+        ? "/DeviceGray"
+        : "/DeviceRGB";
+    const filter = image.kind === "jpeg" ? "/DCTDecode" : "/FlateDecode";
+    object(imageNumber, [
+      `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent 8 /Filter ${filter} /Length ${image.bytes.length} >>\nstream\n`,
+      image.bytes,
+      "\nendstream",
+    ]);
+  });
+
+  const objectCount = 2 + pages.length * 3;
+  const xref = length;
+  let table = `xref\n0 ${objectCount + 1}\n0000000000 65535 f \n`;
+  for (let n = 1; n <= objectCount; n += 1) {
+    table += `${String(offsets[n]).padStart(10, "0")} 00000 n \n`;
+  }
+  write(table);
+  write(
+    `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+  );
+
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
+/** Flatten RGBA canvas pixels onto white, keeping RGB. */
+export function rgbaToRgbOnWhite(rgba: Uint8ClampedArray): Uint8Array {
+  const pixels = rgba.length / 4;
+  const rgb = new Uint8Array(pixels * 3);
+  for (let i = 0; i < pixels; i += 1) {
+    const alpha = rgba[i * 4 + 3];
+    for (let c = 0; c < 3; c += 1) {
+      const value = rgba[i * 4 + c];
+      // Composite over white: out = value·a + 255·(1 − a).
+      rgb[i * 3 + c] =
+        alpha === 255
+          ? value
+          : Math.round((value * alpha + 255 * (255 - alpha)) / 255);
+    }
+  }
+  return rgb;
+}
+
+/**
+ * `holiday.jpg` -> `holiday.pdf`. Several images get a neutral name: calling
+ * the result after whichever happened to be first would misdescribe it.
+ */
+export function imagesPdfFileName(names: string[]): string {
+  if (names.length !== 1) return "images.pdf";
+  const stem = names[0].trim().replace(/\.[a-z0-9]{1,5}$/i, "");
+  return `${stem.length > 0 ? stem : "image"}.pdf`;
+}

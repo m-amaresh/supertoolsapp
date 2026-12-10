@@ -1,5 +1,10 @@
 /**
- * PDF compression worker.
+ * Single-document transform worker: compress, rotate, strip metadata.
+ *
+ * Each of those tools is one qpdf rewrite of one PDF, so they share this
+ * runner and differ only in the flags they send. Each operation has its own
+ * allowlist, so a request can only ever run the flags that operation's tool
+ * would build.
  *
  * Served as a static asset rather than bundled, for the same two reasons as
  * the other qpdf workers: a dedicated worker takes its Content-Security-Policy
@@ -9,8 +14,8 @@
  *
  * It is intentionally a thin runner. It executes qpdf and reports raw exit
  * codes and output; every decision about what that means lives in
- * `src/lib/pdf-compress.ts`, where it is unit tested. The argument list is
- * built there too and passed in whole.
+ * `src/lib/qpdf-transform.ts` and each tool's module, where it is unit tested.
+ * The argument list is built there too and passed in whole.
  *
  * This is a classic worker: the qpdf glue is a UMD bundle that has to be
  * pulled in with importScripts, and it assigns the factory to `Module`.
@@ -24,11 +29,19 @@ const INPUT_PATH = "in.pdf";
 const OUTPUT_PATH = "out.pdf";
 
 /**
- * Every flag `buildCompressArgs` can emit. Anything else is refused, so the
- * worker cannot be talked into running some other qpdf operation.
+ * Every flag each operation's argument builder can emit. Anything else is
+ * refused, so the worker cannot be talked into some other qpdf operation.
+ * Keep in sync with `TransformOperation` in src/lib/qpdf-transform.ts.
  */
-const ALLOWED_FLAG =
-  /^(?:--object-streams=generate|--compress-streams=y|--recompress-flate|--compression-level=9|--optimize-images|--jpeg-quality=\d{1,3})$/;
+const ALLOWED = {
+  // buildCompressArgs in src/lib/pdf-compress.ts
+  compress:
+    /^(?:--object-streams=generate|--compress-streams=y|--recompress-flate|--compression-level=9|--optimize-images|--jpeg-quality=\d{1,3})$/,
+  // buildRotateArgs in src/lib/pdf-rotate.ts
+  rotate: /^--rotate=[+-](?:90|180|270)(?::\d+(?:,\d+)*)?$/,
+  // buildMetadataArgs in src/lib/pdf-metadata.ts
+  metadata: /^(?:--remove-info|--remove-metadata)$/,
+};
 
 // qpdf captures console methods at factory startup; patch them first to collect output.
 let captured = [];
@@ -56,12 +69,13 @@ function post(stage, exitCode, output, bytes) {
 }
 
 /** Flags from the allowlist, then `--`, then this worker's own two paths. */
-function argsAreWellFormed(args) {
+function argsAreWellFormed(op, args) {
+  if (!Object.hasOwn(ALLOWED, op)) return false;
   if (!Array.isArray(args) || args.length < 4) return false;
   if (!args.every((arg) => typeof arg === "string")) return false;
   const flags = args.slice(0, -3);
   return (
-    flags.every((flag) => ALLOWED_FLAG.test(flag)) &&
+    flags.every((flag) => ALLOWED[op].test(flag)) &&
     args[args.length - 3] === "--" &&
     args[args.length - 2] === INPUT_PATH &&
     args[args.length - 1] === OUTPUT_PATH
@@ -80,8 +94,8 @@ self.onmessage = async (event) => {
     return;
   }
 
-  if (!argsAreWellFormed(data.args)) {
-    post("startup", -1, "Invalid compression arguments", null);
+  if (!argsAreWellFormed(data.op, data.args)) {
+    post("startup", -1, "Invalid transform arguments", null);
     return;
   }
 
@@ -95,7 +109,7 @@ self.onmessage = async (event) => {
     qpdf.FS.writeFile(INPUT_PATH, new Uint8Array(data.bytes));
 
     // Pass 1: refuse encrypted input, so "remove the password first" can be
-    // reported as itself rather than as a failed compression.
+    // reported as itself rather than as a failed rewrite.
     const inspectCode = qpdf.callMain(["--show-encryption", "--", INPUT_PATH]);
     const inspectOutput = drainOutput();
 
@@ -107,11 +121,11 @@ self.onmessage = async (event) => {
       return;
     }
 
-    const compressCode = qpdf.callMain(data.args);
-    const compressOutput = drainOutput();
+    const runCode = qpdf.callMain(data.args);
+    const runOutput = drainOutput();
 
-    if (!succeeded(compressCode)) {
-      post("compress", compressCode, compressOutput, null);
+    if (!succeeded(runCode)) {
+      post("run", runCode, runOutput, null);
       return;
     }
 
@@ -120,7 +134,7 @@ self.onmessage = async (event) => {
     const copy = new Uint8Array(result.length);
     copy.set(result);
 
-    post("compress", compressCode, compressOutput, copy.buffer);
+    post("run", runCode, runOutput, copy.buffer);
   } catch (error) {
     const detail = drainOutput();
     const message = error?.message ? error.message : String(error);

@@ -90,7 +90,7 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 - **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, placed at the end of the input flow.
 - A button that recomputes what is already on screen is a lie about how the tool works. Do not add one.
 
-Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress` (WASM over a whole document), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
+Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
 
 _Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use current time` is a ghost convenience that fills the input. `qrcode` does keep a filled `SVG` button, which is correct — it exports a file rather than recomputing, and only appears once a code exists.
 
@@ -143,7 +143,7 @@ _Conforming._ Every mode, direction and view toggle now sits in the options bar.
 
 These are settled and enforced; do not regress them.
 
-- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
+- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`, `pdf-rotate`, `pdf-to-image`, `pdf-from-images`, `pdf-metadata`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`, or the outcome is announced twice.
 - `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
 - Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
@@ -186,8 +186,13 @@ rewriting object numbers, resources and page trees without breaking any of it.
 [qpdf](https://qpdf.readthedocs.io/) has done all of it for twenty years, so it
 is compiled to WebAssembly and driven directly.
 
-Each of the five PDF tools — `pdf-unlock`, `pdf-encrypt`, `pdf-merge`,
-`pdf-split` and `pdf-compress` — owns a worker in `public/pdf/` and a module in `src/lib/`. What
+`pdf-unlock`, `pdf-encrypt`, `pdf-merge` and `pdf-split` each own a worker in
+`public/pdf/` and a module in `src/lib/`. The three tools that are one qpdf
+rewrite of one document — `pdf-compress`, `pdf-rotate` and `pdf-metadata` —
+share a single worker, `qpdf-transform-worker.js`, with its protocol and
+interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
+each operation has its own flag allowlist in the worker, so a request can only
+run what that tool's argument builder emits. What
 they share — the PDF header check, the size ceiling, the exit code rules, the
 warning extraction, the not-a-PDF and not-encrypted detection — lives in
 [`src/lib/qpdf.ts`](../src/lib/qpdf.ts), so the tools cannot drift into
@@ -220,7 +225,7 @@ Consequences worth knowing about:
   All interpretation — deciding that exit code 2 with `invalid password` means
   a wrong password rather than a damaged file — lives in
   [`src/lib/pdf-unlock.ts`](../src/lib/pdf-unlock.ts), where it is unit tested.
-  The same split holds for the other four tools. The workers are plain
+  The same split holds for every other qpdf tool. The workers are plain
   JavaScript in `public/`, so keeping logic out of them is deliberate.
 - **Exit code 3 is success.** qpdf returns 3 when the operation completed but
   printed warnings, which real-world PDFs do routinely — a cross-reference
@@ -234,6 +239,16 @@ Consequences worth knowing about:
   would need a rendering engine such as Ghostscript (AGPL, and many times the
   size of qpdf). A run can also come out larger than its input, so the tool
   compares sizes and offers no download when nothing was saved.
+- **Two PDF tools do not use qpdf at all.** `pdf-to-image` renders pages with
+  pdf.js onto a canvas and encodes them with `canvas.toBlob`, capping canvas
+  size because an oversized canvas fails silently as a blank image.
+  `pdf-from-images` writes the PDF itself in
+  [`src/lib/images-to-pdf.ts`](../src/lib/images-to-pdf.ts): upright grey or
+  RGB JPEGs are embedded byte for byte as `DCTDecode`, and anything else is
+  decoded by the browser (which applies EXIF orientation) and either re-saved
+  as JPEG or deflated with `CompressionStream`. The e2e suite runs the output
+  through `qpdf --check`, since a hand-written xref table that is slightly
+  wrong still opens in forgiving viewers.
 - **Raw qpdf output is scrubbed before display.** `--show-encryption` prints the
   document's user password when the owner password is the one supplied, so
   `redactQpdfSecrets` strips it before any output reaches the UI.
