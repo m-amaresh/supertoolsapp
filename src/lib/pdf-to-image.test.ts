@@ -86,9 +86,11 @@ describe("pdf-to-image: physical resolution", () => {
     expect(Array.from(out.subarray(54))).toEqual(Array.from(png.subarray(33)));
   });
 
-  it("leaves a PNG that already has pHYs, or a non-PNG, alone", () => {
-    const once = setPngDpi(png, 300);
-    expect(setPngDpi(once, 150)).toBe(once);
+  it("replaces an existing pHYs without adding a second chunk", () => {
+    const original = setPngDpi(png, 96);
+    const out = setPngDpi(original, 300);
+    expect(out).toEqual(setPngDpi(png, 300));
+    expect(new DataView(original.buffer).getUint32(41)).toBe(3780);
     const other = new Uint8Array([1, 2, 3]);
     expect(setPngDpi(other, 300)).toBe(other);
   });
@@ -103,5 +105,24 @@ describe("pdf-to-image: physical resolution", () => {
     expect((out[14] << 8) | out[15]).toBe(300);
     expect((out[16] << 8) | out[17]).toBe(300);
     expect(jfif[13]).toBe(0); // the input is not modified
+  });
+  it("inserts JFIF into a JPEG without it and updates one after another segment", () => {
+    const comment = [0xff, 0xfe, 0, 3, 0x61];
+    const jpeg = new Uint8Array([0xff, 0xd8, ...comment, 0xff, 0xd9]);
+    const out = setJpegDpi(jpeg, 150);
+    expect(Array.from(out.subarray(13, 18))).toEqual([1, 0, 150, 0, 150]);
+    expect(Array.from(out.subarray(20))).toEqual([...comment, 0xff, 0xd9]);
+
+    const later = new Uint8Array([
+      0xff,
+      0xd8,
+      ...comment,
+      ...out.subarray(2, 20),
+      0xff,
+      0xd9,
+    ]);
+    const updated = setJpegDpi(later, 300);
+    expect(updated.length).toBe(later.length);
+    expect(Array.from(updated.subarray(18, 23))).toEqual([1, 1, 44, 1, 44]);
   });
 });

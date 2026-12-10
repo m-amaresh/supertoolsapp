@@ -1712,7 +1712,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/from-images": {
     about:
-      "Combine images into a single PDF entirely inside your browser. Add photos, scans or screenshots, put them in order, choose a page size, and download one document with a page per image. JPG photos are placed into the PDF byte for byte, with no re-compression, so nothing is lost and the PDF is barely larger than the photos themselves. PNG, WebP, GIF and BMP images are stored losslessly at their own size, unless they are larger than about 16 megapixels, when they are scaled down to what a browser can draw. Phone photos come out the right way up, because their orientation tag is honoured. Nothing is uploaded: the PDF is assembled on your own device.",
+      "Combine images into a single PDF entirely inside your browser. Add photos, scans or screenshots, put them in order, choose a page size, and download one document with a page per image. Upright RGB and grayscale JPGs are embedded unchanged. Rotated and CMYK JPGs are decoded and saved again. PNG, WebP, GIF and BMP images are stored losslessly at their own size, unless they are larger than about 16 megapixels, when they are scaled down to what a browser can draw. Phone photos come out the right way up, because their orientation tag is honoured. Nothing is uploaded: the PDF is assembled on your own device.",
     howToUse: [
       "Drop your images onto the upload area, or choose them from your device.",
       "Use the arrows under each image to put the pages in order.",
@@ -1743,7 +1743,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How many images can I combine?",
         answer:
-          "Up to 200, with a combined size of up to 100 MB. Images that have to be decoded are limited to 50 megapixels each; between about 16 and 50 megapixels they are scaled down to fit what a browser can draw, and the tool tells you when that happens. Upright JPGs go in unchanged at any size.",
+          "Up to 200, with a combined size of up to 100 MB. Images that have to be decoded are limited to 50 megapixels each; between about 16 and 50 megapixels they are scaled down to fit what a browser can draw, and the tool tells you when that happens. Upright RGB and grayscale JPGs can be embedded unchanged without decoding.",
       },
       {
         question: "Does this work offline?",

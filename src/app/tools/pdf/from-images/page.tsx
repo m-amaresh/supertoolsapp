@@ -4,6 +4,7 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons/faArrowRight";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
+import { faImage } from "@fortawesome/free-solid-svg-icons/faImage";
 import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
@@ -38,6 +39,7 @@ import {
   type PageSize,
   type PdfImage,
   readJpegInfo,
+  readRasterSize,
   rgbaToRgbOnWhite,
 } from "@/lib/images-to-pdf";
 import { formatBytes, MAX_PDF_BYTES } from "@/lib/qpdf";
@@ -56,14 +58,19 @@ const sizeOptions: { value: PageSize; label: string }[] = [
  */
 const MAX_CANVAS_PIXELS = 16_000_000;
 
+/**
+ * What a decoded bitmap may actually come to. The browser rounds the height
+ * it infers from a requested width, so a bitmap aimed at the budget can land
+ * a row over; 1% is that slack, and still under Safari's 16,777,216.
+ */
+const CANVAS_PIXEL_CEILING = MAX_CANVAS_PIXELS * 1.01;
+
 /** Quality for a JPEG that had to be decoded (rotated or CMYK) and re-saved. */
 const REENCODE_QUALITY = 0.92;
 
 interface QueuedImage {
   id: number;
   file: File;
-  /** Object URL for the thumbnail. */
-  thumb: string;
 }
 
 interface BuiltResult {
@@ -83,28 +90,60 @@ async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/**
- * An image's size in pixels, from its header. The browser reports it once
- * the header is parsed, without decoding the pixels.
- */
-function imageSize(file: File): Promise<{ width: number; height: number }> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+function ImageThumbnail({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let thumb: string | null = null;
+    // A JPEG with an unusually large header can still be converted, but
+    // skip its preview instead of reading a full file just for a thumbnail.
+    void file
+      .slice(0, 128 * 1024)
+      .arrayBuffer()
+      .then((buffer) => {
+        if (cancelled) return;
+        const bytes = new Uint8Array(buffer);
+        const size = readRasterSize(bytes) ?? readJpegInfo(bytes);
+        if (
+          size &&
+          size.width > 0 &&
+          size.height > 0 &&
+          size.width * size.height <= MAX_IMAGE_PIXELS
+        ) {
+          thumb = URL.createObjectURL(file);
+          setUrl(thumb);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (thumb) URL.revokeObjectURL(thumb);
     };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(
-        new Error(
-          `${file.name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`,
-        ),
-      );
-    };
-    image.src = url;
-  });
+  }, [file]);
+
+  // No preview when the size could not be read cheaply from the first 128 KB
+  // (a JPEG with very large header segments, say) or exceeds the decode
+  // limit. The image itself is unaffected; say so with an icon, not a gap.
+  if (!url) {
+    return (
+      <FontAwesomeIcon
+        icon={faImage}
+        className="h-8 w-8 text-muted-foreground/60"
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    // biome-ignore lint/performance/noImgElement: this URL refers to a local file.
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      className="max-h-full max-w-full object-contain"
+    />
+  );
 }
 
 /**
@@ -119,9 +158,25 @@ function imageSize(file: File): Promise<{ width: number; height: number }> {
 async function prepareImage(
   file: File,
 ): Promise<{ image: PdfImage; reduced: boolean }> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const info = readJpegInfo(bytes);
-  if (info && canEmbedJpeg(info)) {
+  const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  const isJpeg = header[0] === 0xff && header[1] === 0xd8;
+  const bytes = isJpeg ? new Uint8Array(await file.arrayBuffer()) : null;
+  const info = bytes ? readJpegInfo(bytes) : null;
+  const unreadable = `${file.name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`;
+  // A JPEG without an end marker is refused. Whether it lost only that
+  // marker or half its picture cannot be told without decoding the entropy
+  // data, and decoders "recover" a cut-off scan by painting the rest grey —
+  // a successful-looking PDF with part of the photo missing. One with no
+  // image data at all, which Chromium decodes as a flat grey picture, is
+  // refused for the same reason.
+  if (isJpeg && !info?.hasScanData) throw new Error(unreadable);
+  if (isJpeg && !info?.complete) {
+    throw new Error(
+      `${file.name} looks cut off — it ends before its image data does, so part of the picture may be missing. Download or export it again and add the new copy.`,
+    );
+  }
+
+  if (bytes && info && canEmbedJpeg(info)) {
     return {
       image: {
         kind: "jpeg",
@@ -134,15 +189,15 @@ async function prepareImage(
     };
   }
 
-  // Size first, from the header, so an enormous image is refused before the
-  // browser allocates four bytes per pixel for it.
-  // EXIF orientations 5–8 are quarter turns: the decoded image is the
-  // header's size transposed.
+  // EXIF orientations 5–8 transpose the decoded dimensions.
   const natural = info
     ? info.orientation >= 5
       ? { width: info.height, height: info.width }
-      : { width: info.width, height: info.height }
-    : await imageSize(file);
+      : info
+    : readRasterSize(header);
+  if (!natural || natural.width <= 0 || natural.height <= 0) {
+    throw new Error(unreadable);
+  }
   const pixels = natural.width * natural.height;
   if (pixels > MAX_IMAGE_PIXELS) {
     throw new Error(
@@ -150,37 +205,52 @@ async function prepareImage(
     );
   }
 
-  // Past the canvas limit, have the browser decode straight to the smaller
-  // size rather than decoding in full and shrinking afterwards.
+  // Past the canvas limit, have the browser decode straight to a smaller
+  // bitmap, giving only the width so the decoded aspect ratio is kept. That
+  // width has to be the *oriented* width: PNG and WebP may carry an EXIF
+  // rotation their header size does not reflect, and sizing a quarter-turned
+  // image by its stored width allocates a bitmap several times the budget
+  // before anything can check it. So for those formats a 64-pixel-wide probe
+  // decode, which the browser orients the same way, says which way up the
+  // image comes out. A JPEG's orientation is already known from its header.
   const reduced = pixels > MAX_CANVAS_PIXELS;
   const shrink = reduced ? Math.sqrt(MAX_CANVAS_PIXELS / pixels) : 1;
   let bitmap: ImageBitmap;
   try {
+    let orientedWidth = natural.width;
+    if (reduced && !info && natural.width !== natural.height) {
+      const probe = await createImageBitmap(file, { resizeWidth: 64 });
+      const probeLandscape = probe.width > probe.height;
+      probe.close();
+      if (probeLandscape !== natural.width > natural.height) {
+        orientedWidth = natural.height;
+      }
+    }
     bitmap = await createImageBitmap(
       file,
       reduced
         ? {
-            resizeWidth: Math.max(1, Math.floor(natural.width * shrink)),
-            resizeHeight: Math.max(1, Math.floor(natural.height * shrink)),
+            resizeWidth: Math.max(1, Math.floor(orientedWidth * shrink)),
             resizeQuality: "high",
           }
         : undefined,
     );
   } catch {
-    throw new Error(
-      `${file.name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`,
-    );
+    throw new Error(unreadable);
   }
 
+  if (bitmap.width * bitmap.height > CANVAS_PIXEL_CEILING) {
+    bitmap.close();
+    throw new Error(`${file.name} could not be scaled to fit the canvas.`);
+  }
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("This browser could not create a canvas.");
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-
   try {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not create a canvas.");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
     if (info !== null) {
       // A JPEG that needed decoding: keep it a JPEG.
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -210,6 +280,7 @@ async function prepareImage(
       reduced,
     };
   } finally {
+    bitmap.close();
     canvas.width = 0;
     canvas.height = 0;
   }
@@ -230,14 +301,11 @@ export default function ImagesToPdfTool() {
   const nextIdRef = useRef(1);
   const resultUrlRef = useRef<string | null>(null);
   const attemptRef = useRef(0);
-  /** Mirrors `images` for the unmount cleanup, which sees only first render. */
-  const imagesRef = useRef<QueuedImage[]>([]);
-  imagesRef.current = images;
+  const activeRunRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     return () => {
       attemptRef.current += 1;
-      for (const image of imagesRef.current) URL.revokeObjectURL(image.thumb);
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     };
   }, []);
@@ -263,7 +331,7 @@ export default function ImagesToPdfTool() {
           /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name),
       );
       const skipped = files.length - usable.length;
-      const room = Math.max(0, MAX_IMAGES - imagesRef.current.length);
+      const room = Math.max(0, MAX_IMAGES - images.length);
       const taken = usable.slice(0, room);
       const messages: string[] = [];
       if (skipped > 0) {
@@ -278,11 +346,10 @@ export default function ImagesToPdfTool() {
       const added = taken.map((file) => ({
         id: nextIdRef.current++,
         file,
-        thumb: URL.createObjectURL(file),
       }));
-      setImages((current) => [...current, ...added]);
+      setImages((current) => [...current, ...added].slice(0, MAX_IMAGES));
     },
-    [resetOutput],
+    [images.length, resetOutput],
   );
 
   const move = useCallback(
@@ -302,11 +369,7 @@ export default function ImagesToPdfTool() {
   const remove = useCallback(
     (id: number) => {
       resetOutput();
-      setImages((current) => {
-        const gone = current.find((image) => image.id === id);
-        if (gone) URL.revokeObjectURL(gone.thumb);
-        return current.filter((image) => image.id !== id);
-      });
+      setImages((current) => current.filter((image) => image.id !== id));
     },
     [resetOutput],
   );
@@ -314,10 +377,7 @@ export default function ImagesToPdfTool() {
   const clearAll = useCallback(() => {
     resetOutput();
     setNotice(null);
-    setImages((current) => {
-      for (const image of current) URL.revokeObjectURL(image.thumb);
-      return [];
-    });
+    setImages([]);
   }, [resetOutput]);
 
   const totalBytes = images.reduce((sum, image) => sum + image.file.size, 0);
@@ -338,6 +398,13 @@ export default function ImagesToPdfTool() {
     const queue = images;
     const size = pageSize;
     setProgress({ done: 0, total: queue.length });
+    await activeRunRef.current;
+    if (attempt !== attemptRef.current) return;
+
+    let finish = () => {};
+    activeRunRef.current = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
 
     try {
       const pages: {
@@ -379,6 +446,9 @@ export default function ImagesToPdfTool() {
       if (attempt !== attemptRef.current) return;
       setProgress(null);
       setError(e instanceof Error ? e.message : "The PDF could not be built.");
+    } finally {
+      activeRunRef.current = null;
+      finish();
     }
   }, [images, isWorking, pageSize, resetOutput, totalBytes]);
 
@@ -511,14 +581,7 @@ export default function ImagesToPdfTool() {
                       data-file={image.file.name}
                     >
                       <div className="flex h-[120px] w-full items-center justify-center overflow-hidden rounded-sm bg-muted/30">
-                        {/* biome-ignore lint/performance/noImgElement: a
-                            blob: URL of a local file; next/image cannot
-                            optimise it and would only add a loader. */}
-                        <img
-                          src={image.thumb}
-                          alt=""
-                          className="max-h-full max-w-full object-contain"
-                        />
+                        <ImageThumbnail file={image.file} />
                       </div>
                       <div className="flex w-full min-w-0 flex-col items-center text-center">
                         <span className="font-mono text-[11px] text-muted-foreground">
@@ -639,12 +702,11 @@ export default function ImagesToPdfTool() {
       </ToolCard>
 
       <ToolFootnote>
-        JPG photos go into the PDF exactly as they are, with no re-compression,
-        so nothing is lost and the file stays close to the photos&apos; size.
-        Other formats are stored losslessly, scaled down only past about 16
-        megapixels; transparent areas become white. &ldquo;Fit image&rdquo;
-        makes each page the size of its picture; A4 and Letter turn to match
-        each image and leave a half-inch margin.
+        Upright RGB and grayscale JPGs are embedded unchanged. Rotated and CMYK
+        JPGs are re-encoded after decoding. Other formats are stored losslessly,
+        scaled down only past about 16 megapixels; transparent areas become
+        white. &ldquo;Fit image&rdquo; makes each page the size of its picture;
+        A4 and Letter turn to match each image and leave a half-inch margin.
       </ToolFootnote>
 
       <ToolFootnote className="mt-2">

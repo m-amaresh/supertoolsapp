@@ -7,6 +7,7 @@ import {
   MAX_PAGE_POINTS,
   PAGE_MARGIN,
   readJpegInfo,
+  readRasterSize,
   rgbaToRgbOnWhite,
 } from "./images-to-pdf";
 
@@ -74,6 +75,7 @@ describe("images-to-pdf: JPEG inspection", () => {
       components: 3,
       orientation: 1,
       complete: true,
+      hasScanData: true,
     });
   });
 
@@ -104,6 +106,67 @@ describe("images-to-pdf: JPEG inspection", () => {
     expect(canEmbedJpeg(info)).toBe(false);
   });
 
+  it("rejects an empty scan even when EOI follows it", () => {
+    const header = jpegHeader(30, 20, 3);
+    const empty = new Uint8Array([...header.subarray(0, -6), 0xff, 0xd9]);
+    const info = readJpegInfo(empty);
+    expect(info?.complete).toBe(false);
+    // No data at all: the page refuses this rather than let the browser
+    // "decode" it as a grey rectangle.
+    expect(info?.hasScanData).toBe(false);
+  });
+
+  it("tells a missing end marker apart from missing image data", () => {
+    const header = jpegHeader(30, 20, 3);
+    const info = readJpegInfo(header.subarray(0, header.length - 2));
+    expect(info?.complete).toBe(false);
+    // Data is there, so the browser may decode it; it just is not embedded
+    // byte for byte.
+    expect(info?.hasScanData).toBe(true);
+    expect(canEmbedJpeg(info)).toBe(false);
+  });
+
+  it("skips stray padding between segments, as decoders do", () => {
+    const header = jpegHeader(30, 20, 3);
+    // Two zero bytes after SOI, before the frame header.
+    const padded = new Uint8Array([
+      ...header.subarray(0, 2),
+      0,
+      0,
+      ...header.subarray(2),
+    ]);
+    expect(readJpegInfo(padded)).toMatchObject({
+      width: 30,
+      height: 20,
+      complete: true,
+    });
+  });
+
+  it("skips FF D9 inside a segment between scans", () => {
+    const header = jpegHeader(30, 20, 3);
+    const truncated = new Uint8Array([
+      ...header.subarray(0, -2),
+      0xff,
+      0xfe,
+      0,
+      4,
+      0xff,
+      0xd9,
+    ]);
+    expect(readJpegInfo(truncated)?.complete).toBe(false);
+    const progressive = new Uint8Array([
+      ...truncated,
+      0xff,
+      0xda,
+      0,
+      2,
+      0x31,
+      0xff,
+      0xd9,
+    ]);
+    expect(readJpegInfo(progressive)?.complete).toBe(true);
+  });
+
   it("rejects things that are not JPEGs", () => {
     expect(readJpegInfo(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
     expect(
@@ -117,6 +180,51 @@ describe("images-to-pdf: JPEG inspection", () => {
     expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 4)))).toBe(false);
     expect(canEmbedJpeg(readJpegInfo(jpegHeader(1, 1, 3, 6)))).toBe(false);
     expect(canEmbedJpeg(null)).toBe(false);
+  });
+});
+
+describe("images-to-pdf: raster header inspection", () => {
+  it("reads sizes from PNG, GIF, BMP and WebP headers", () => {
+    const png = Uint8Array.of(
+      137,
+      80,
+      78,
+      71,
+      13,
+      10,
+      26,
+      10,
+      0,
+      0,
+      0,
+      13,
+      73,
+      72,
+      68,
+      82,
+      0,
+      0,
+      0,
+      32,
+      0,
+      0,
+      0,
+      24,
+    );
+    const gif = Uint8Array.of(71, 73, 70, 56, 57, 97, 32, 0, 24, 0);
+    const bmp = new Uint8Array(32);
+    const bmpView = new DataView(bmp.buffer);
+    bmp.set([0x42, 0x4d]);
+    bmpView.setUint32(14, 40, true);
+    bmpView.setInt32(18, 32, true);
+    bmpView.setInt32(22, -24, true);
+    const webp = new Uint8Array(30);
+    webp.set(new TextEncoder().encode("RIFF    WEBPVP8X"));
+    webp.set([31, 0, 0, 23, 0, 0], 24);
+    for (const header of [png, gif, bmp, webp]) {
+      expect(readRasterSize(header)).toEqual({ width: 32, height: 24 });
+    }
+    expect(readRasterSize(webp.subarray(0, 29))).toBeNull();
   });
 });
 

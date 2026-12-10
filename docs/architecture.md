@@ -252,10 +252,10 @@ Consequences worth knowing about:
   size of qpdf). A run can also come out larger than its input, so the tool
   compares sizes and offers no download when nothing was saved.
 - **`--remove-info` keeps `/ModDate`.** qpdf preserves the modification date
-  of a non-empty Info dictionary by design. The worker therefore empties the
-  Info object through `--update-from-json` before running the removal, reading
-  its reference from `--show-object=trailer`: a JSON-output run fails once
-  anything else in the same engine has written to stdout.
+  of a non-empty Info dictionary by design. The worker reads the trailer as
+  structured JSON from a scratch file and removes its top-level `/Info` entry
+  through `--update-from-json`. This leaves any other references to the same
+  object intact.
 - **Two PDF tools do not use qpdf to produce output.** `pdf-to-image` renders pages with
   pdf.js onto a canvas and encodes them with `canvas.toBlob`, capping canvas
   size because an oversized canvas fails silently as a blank image.

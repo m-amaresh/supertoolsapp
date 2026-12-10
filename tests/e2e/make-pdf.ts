@@ -64,7 +64,7 @@ export function makePdf(label: string, pageCount: number): Buffer {
  * --remove-info alone keeps) and a custom key — an XMP packet, and a page
  * already at 90.
  */
-export function makeTaggedPdf(): Uint8Array {
+export function makeTaggedPdf(withAuxiliaryInfo = false): Uint8Array {
   // A real (if small) XMP packet, so pdf.js parses it as a reader would.
   const xmp =
     '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
@@ -91,7 +91,8 @@ export function makeTaggedPdf(): Uint8Array {
   for (const offset of offsets) {
     body += `${String(offset).padStart(10, "0")} 00000 n \n`;
   }
-  body += `trailer<</Size ${objects.length + 1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  const auxiliary = withAuxiliaryInfo ? "/Auxiliary<</Info 3 0 R>>" : "";
+  body += `trailer<<${auxiliary}/Size ${objects.length + 1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(body, "latin1"));
 }
 

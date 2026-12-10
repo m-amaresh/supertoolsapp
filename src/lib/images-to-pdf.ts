@@ -67,8 +67,14 @@ export interface JpegInfo {
   components: number;
   /** EXIF orientation 1–8; 1 (or absent) means upright. */
   orientation: number;
-  /** A scan and an end-of-image marker are both present. */
+  /** Every scan has entropy-coded data, and an end-of-image marker follows. */
   complete: boolean;
+  /**
+   * At least one scan carries entropy-coded data. False for a file cut off
+   * after its scan header, which Chromium nonetheless "decodes" as a flat
+   * grey image — so such a file must be refused, not handed to the browser.
+   */
+  hasScanData: boolean;
 }
 
 /** Start-of-frame markers that carry the image size. Not DHT, JPG or DAC. */
@@ -97,7 +103,12 @@ export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
     null;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
-    if (bytes[offset] !== 0xff) return null;
+    // Stray padding between segments is outside the spec but common, and
+    // every decoder skips it; so does this.
+    if (bytes[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
     const marker = bytes[offset + 1];
     // Fill bytes and standalone markers carry no length.
     if (marker === 0xff) {
@@ -128,7 +139,7 @@ export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
       return {
         ...frame,
         orientation,
-        complete: hasEndMarker(bytes, offset + 2 + length),
+        ...walkScans(bytes, offset + 2 + length),
       };
     }
     offset += 2 + length;
@@ -137,15 +148,122 @@ export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
 }
 
 /**
- * Whether an end-of-image marker follows the scan data. Entropy-coded data
- * stuffs every 0xFF with a 0x00, so the first FF D9 after the scan header is
- * the image's own end, ahead of anything appended after it.
+ * Follow scan boundaries through EOI, skipping the payloads of segments
+ * between scans (tables, comments) so an FF D9 inside one is not taken for
+ * the end. `hasScanData` records whether any scan carried data, `complete`
+ * whether every scan did and an end-of-image marker closed the file.
  */
-function hasEndMarker(bytes: Uint8Array, from: number): boolean {
-  for (let i = from; i + 1 < bytes.length; i += 1) {
-    if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) return true;
+function walkScans(
+  bytes: Uint8Array,
+  offset: number,
+): { complete: boolean; hasScanData: boolean } {
+  let hasScanData = false;
+  let scanHasData = false;
+  let inScan = true;
+  let everyScanHasData = true;
+  const incomplete = () => ({ complete: false, hasScanData });
+
+  while (offset < bytes.length) {
+    if (bytes[offset++] !== 0xff) {
+      // Entropy-coded data inside a scan; stray padding between segments.
+      if (inScan) {
+        scanHasData = true;
+        hasScanData = true;
+      }
+      continue;
+    }
+    while (bytes[offset] === 0xff) offset += 1;
+    const marker = bytes[offset++];
+    if (inScan && marker === 0x00) {
+      scanHasData = true;
+      hasScanData = true;
+      continue;
+    }
+    if (inScan && marker >= 0xd0 && marker <= 0xd7) continue;
+    if (inScan && !scanHasData) everyScanHasData = false;
+    if (marker === 0xd9) return { complete: everyScanHasData, hasScanData };
+    if (marker === undefined || marker === 0x00 || marker === 0xd8) {
+      return incomplete();
+    }
+    if (marker === 0x01) continue;
+    if (offset + 2 > bytes.length) return incomplete();
+    const length = (bytes[offset] << 8) | bytes[offset + 1];
+    if (length < 2 || offset + length > bytes.length) return incomplete();
+    offset += length;
+    if (marker !== 0xdc) {
+      // Define Number of Lines can interrupt a scan and then resume it.
+      inScan = marker === 0xda;
+      scanHasData = false;
+    }
   }
-  return false;
+  return incomplete();
+}
+
+/** Size of a PNG, GIF, BMP or WebP from its format header. */
+export function readRasterSize(
+  bytes: Uint8Array,
+): { width: number; height: number } | null {
+  if (bytes.length < 10) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (at: number, length: number) =>
+    String.fromCharCode(...bytes.subarray(at, at + length));
+  if (
+    bytes.length >= 24 &&
+    view.getUint32(0) === 0x89504e47 &&
+    view.getUint32(4) === 0x0d0a1a0a &&
+    tag(12, 4) === "IHDR"
+  ) {
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (tag(0, 6) === "GIF87a" || tag(0, 6) === "GIF89a") {
+    return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+  }
+  if (bytes.length >= 26 && tag(0, 2) === "BM") {
+    const dibSize = view.getUint32(14, true);
+    if (dibSize === 12) {
+      return {
+        width: view.getUint16(18, true),
+        height: view.getUint16(20, true),
+      };
+    }
+    if (dibSize >= 16) {
+      return {
+        width: view.getInt32(18, true),
+        height: Math.abs(view.getInt32(22, true)),
+      };
+    }
+  }
+  if (bytes.length >= 25 && tag(0, 4) === "RIFF" && tag(8, 4) === "WEBP") {
+    switch (tag(12, 4)) {
+      case "VP8X":
+        if (bytes.length < 30) return null;
+        return {
+          width: 1 + (view.getUint16(24, true) | (bytes[26] << 16)),
+          height: 1 + (view.getUint16(27, true) | (bytes[29] << 16)),
+        };
+      case "VP8L": {
+        if (bytes[20] !== 0x2f) return null;
+        const size = view.getUint32(21, true);
+        return {
+          width: 1 + (size & 0x3fff),
+          height: 1 + ((size >>> 14) & 0x3fff),
+        };
+      }
+      case "VP8 ":
+        if (
+          bytes.length < 30 ||
+          bytes[23] !== 0x9d ||
+          bytes[24] !== 0x01 ||
+          bytes[25] !== 0x2a
+        )
+          return null;
+        return {
+          width: view.getUint16(26, true) & 0x3fff,
+          height: view.getUint16(28, true) & 0x3fff,
+        };
+    }
+  }
+  return null;
 }
 
 /** The orientation tag (0x0112) from an APP1 Exif segment, if present. */

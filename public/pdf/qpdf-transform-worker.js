@@ -27,6 +27,7 @@ const initQpdf = self.Module;
 
 const INPUT_PATH = "in.pdf";
 const OUTPUT_PATH = "out.pdf";
+const TRAILER_PATH = "trailer.json";
 const INFO_UPDATE_PATH = "info-update.json";
 
 const LOSSLESS = [
@@ -103,29 +104,42 @@ function argsAreWellFormed(op, args) {
   );
 }
 
-/**
- * qpdf JSON (v2) that empties the document's Info dictionary, so that
- * --remove-info, which keeps a non-empty Info's /ModDate, drops it entirely.
- *
- * The reference is read from `--show-object=trailer` rather than from qpdf's
- * JSON output: a JSON run after anything else in the same engine has written
- * to stdout fails ("called setSave on standard output after standard output
- * has already been used"), and the encryption check always runs first.
- *
- * The format requires /Info to be an indirect reference. A file with none
- * has no Info dictionary to empty, and gets an update that changes nothing.
- */
-function emptyInfoUpdate(qpdf) {
-  const code = qpdf.callMain(["--show-object=trailer", "--", INPUT_PATH]);
+/** Remove only the top-level Info entry, keeping any objects shared elsewhere. */
+function removeInfoUpdate(qpdf) {
+  // Write structured output to a scratch file. qpdf cannot switch stdout to
+  // JSON after the encryption check has already printed there.
+  const code = qpdf.callMain([
+    "--json-output",
+    "--json-object=trailer",
+    "--",
+    INPUT_PATH,
+    TRAILER_PATH,
+  ]);
   const output = drainOutput();
   if (!succeeded(code)) return { ok: false, output };
-  const reference = /\/Info\s+(\d+)\s+(\d+)\s+R/.exec(output);
-  const objects = reference
-    ? { [`obj:${reference[1]} ${reference[2]} R`]: { value: {} } }
-    : {};
+
+  let json;
+  try {
+    json = JSON.parse(new TextDecoder().decode(qpdf.FS.readFile(TRAILER_PATH)));
+  } catch (error) {
+    return {
+      ok: false,
+      output: `qpdf could not read the PDF trailer: ${error}`,
+    };
+  }
+  const trailer = json?.qpdf?.[1]?.trailer;
+  if (
+    !trailer?.value ||
+    typeof trailer.value !== "object" ||
+    Array.isArray(trailer.value)
+  ) {
+    return { ok: false, output: "qpdf could not read the PDF trailer." };
+  }
+
+  delete trailer.value["/Info"];
   return {
     ok: true,
-    json: JSON.stringify({ qpdf: [{ jsonversion: 2 }, objects] }),
+    json: JSON.stringify({ qpdf: [{ jsonversion: 2 }, { trailer }] }),
   };
 }
 
@@ -176,9 +190,9 @@ self.onmessage = async (event) => {
     let runArgs = data.args;
     if (data.op === "metadata") {
       // --remove-info deliberately keeps /ModDate, so a "metadata remover"
-      // built on it alone leaves a timestamp behind. Empty the Info
-      // dictionary first, via qpdf's JSON update, and it goes entirely.
-      const update = emptyInfoUpdate(qpdf);
+      // built on it alone leaves a timestamp behind. Remove the Info
+      // trailer entry first through qpdf's JSON update.
+      const update = removeInfoUpdate(qpdf);
       if (!update.ok) {
         post("run", -1, update.output, null);
         return;

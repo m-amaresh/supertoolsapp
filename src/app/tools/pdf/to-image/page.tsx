@@ -159,6 +159,7 @@ export default function PdfToImageTool() {
   const loadTokenRef = useRef(0);
 
   const archiveUrlRef = useRef<string | null>(null);
+  const zipRunRef = useRef<Promise<Blob> | null>(null);
 
   const revokeUrls = useCallback(() => {
     for (const url of urlsRef.current) URL.revokeObjectURL(url);
@@ -241,9 +242,8 @@ export default function PdfToImageTool() {
 
     resetOutput();
     const attempt = attemptRef.current;
-    // An abandoned run stops at its next page boundary; wait for that, so two
-    // runs never draw at once.
-    await activeRunRef.current;
+    // Wait for an abandoned page or archive to release its buffers.
+    await Promise.allSettled([activeRunRef.current, zipRunRef.current]);
     if (attempt !== attemptRef.current) return;
 
     let finish: () => void = () => {};
@@ -310,13 +310,17 @@ export default function PdfToImageTool() {
     if (!file || !result || isZipping) return;
     setIsZipping(true);
     const attempt = attemptRef.current;
+    await zipRunRef.current?.catch(() => {});
+    if (attempt !== attemptRef.current) return;
+
     try {
       const zip = new JSZip();
       for (const image of result.images) zip.file(image.name, image.blob);
-      const blob = await zip.generateAsync({
+      zipRunRef.current = zip.generateAsync({
         type: "blob",
         compression: "STORE",
       });
+      const blob = await zipRunRef.current;
       if (attempt !== attemptRef.current) return;
       // One archive URL at a time: a second download replaces the first.
       if (archiveUrlRef.current) URL.revokeObjectURL(archiveUrlRef.current);
@@ -333,6 +337,7 @@ export default function PdfToImageTool() {
       if (attempt !== attemptRef.current) return;
       setError(e instanceof Error ? e.message : "Could not build the archive.");
     } finally {
+      zipRunRef.current = null;
       // A newer file or result already reset this; do not clear its state.
       if (attempt === attemptRef.current) setIsZipping(false);
     }

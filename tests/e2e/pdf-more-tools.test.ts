@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { crc32 } from "node:zlib";
 import JSZip from "jszip";
 import type { Browser, Page } from "playwright-core";
 import { chromium } from "playwright-core";
@@ -76,6 +77,28 @@ function truncatedBeforeScan(jpeg: Buffer): Buffer {
     at += 2 + jpeg.readUInt16BE(at + 2);
   }
   return jpeg.subarray(0, at);
+}
+
+async function pngInk(page: Page) {
+  return page.evaluate(async () => {
+    const blobs = (window as unknown as { __blobs: Blob[] }).__blobs;
+    const counts: number[] = [];
+    for (const blob of blobs.filter((b) => b.type === "image/png")) {
+      const bitmap = await createImageBitmap(blob);
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext(
+        "2d",
+      ) as OffscreenCanvasRenderingContext2D;
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      let dark = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 100) dark += 1;
+      }
+      counts.push(dark);
+    }
+    return counts;
+  });
 }
 
 describe("more pdf tools", () => {
@@ -198,7 +221,7 @@ describe("more pdf tools", () => {
         {
           name: "plan.pdf",
           mimeType: "application/pdf",
-          buffer: makeTaggedPdf(),
+          buffer: makeTaggedPdf(true),
         },
       ]);
       await waitForLive(/metadata fields found/);
@@ -218,15 +241,16 @@ describe("more pdf tools", () => {
       await waitForLive(/ready to download/);
 
       const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
+      const pages = await qdfPages(pdf);
+      expect(pages).toHaveLength(2);
+      expect(pages[0]).toContain("/Type /Page");
       // Raw bytes and the uncompressed QDF form, so nothing hides in a stream.
-      const whole =
-        Buffer.from(pdf).toString("latin1") + (await qdfPages(pdf)).join("");
+      const whole = Buffer.from(pdf).toString("latin1") + pages.join("");
       for (const leftover of [
         "Jane Doe",
         "Secret plan",
         "Legal",
         "ModDate",
-        "/Info",
         "xmpmeta",
       ]) {
         expect(whole).not.toContain(leftover);
@@ -237,6 +261,20 @@ describe("more pdf tools", () => {
         "in.pdf",
       ]);
       expect(check.code).toBe(0);
+
+      // Only the top-level entry goes. The fixture's nested /Auxiliary /Info
+      // points at a page; it must survive, and that page with it.
+      const trailer = (
+        await runQpdf({ "in.pdf": pdf }, [
+          "--show-object=trailer",
+          "--",
+          "in.pdf",
+        ])
+      ).output;
+      expect(trailer).toMatch(/\/Auxiliary << \/Info \d+ 0 R >>/);
+      expect(trailer.replace(/\/Auxiliary << [^>]* >>/, "")).not.toContain(
+        "/Info",
+      );
     },
     RUN_TIMEOUT,
   );
@@ -277,30 +315,7 @@ describe("more pdf tools", () => {
       }
 
       // Each page carries a line of black text; a blank render would not.
-      const inked = await page.evaluate(async () => {
-        const blobs = (window as unknown as { __blobs: Blob[] }).__blobs;
-        const counts: number[] = [];
-        for (const blob of blobs.filter((b) => b.type === "image/png")) {
-          const bitmap = await createImageBitmap(blob);
-          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-          const context = canvas.getContext(
-            "2d",
-          ) as OffscreenCanvasRenderingContext2D;
-          context.drawImage(bitmap, 0, 0);
-          const { data } = context.getImageData(
-            0,
-            0,
-            bitmap.width,
-            bitmap.height,
-          );
-          let dark = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i] < 100) dark += 1;
-          }
-          counts.push(dark);
-        }
-        return counts;
-      });
+      const inked = await pngInk(page);
       expect(inked).toHaveLength(2);
       for (const dark of inked) expect(dark).toBeGreaterThan(50);
 
@@ -314,6 +329,72 @@ describe("more pdf tools", () => {
         "deck-page-1.png",
         "deck-page-3.png",
       ]);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "waits for an abandoned ZIP before rendering a replacement",
+    async () => {
+      await open("/tools/pdf/to-image");
+      await setFiles([
+        {
+          name: "deck.pdf",
+          mimeType: "application/pdf",
+          buffer: makePdf("S", 2),
+        },
+      ]);
+      const convert = page.getByRole("button", { name: "Convert to images" });
+      await convert.click();
+      await waitForLive(/2 images ready/);
+
+      await page.evaluate(() => {
+        const original = Blob.prototype.arrayBuffer;
+        const blobs = (window as unknown as { __blobs: Blob[] }).__blobs;
+        const originalImages = new Set(
+          blobs.filter((blob) => blob.type === "image/png"),
+        );
+        const pending: (() => void)[] = [];
+        Blob.prototype.arrayBuffer = async function () {
+          if (originalImages.has(this)) {
+            await new Promise<void>((resolve) => pending.push(resolve));
+          }
+          return original.call(this);
+        };
+        Object.assign(window, {
+          pendingZipReads: pending,
+          releaseZip: () => {
+            Blob.prototype.arrayBuffer = original;
+            for (const release of pending) release();
+          },
+        });
+      });
+      try {
+        await page.getByRole("button", { name: "Download all as ZIP" }).click();
+        await page.waitForFunction(
+          () =>
+            (window as unknown as { pendingZipReads: unknown[] })
+              .pendingZipReads.length > 0,
+        );
+        await page.getByRole("radio", { name: "72 DPI" }).click();
+        await convert.click();
+        await page.waitForTimeout(200);
+        const count = await page.evaluate(
+          () =>
+            (window as unknown as { __blobs: Blob[] }).__blobs.filter(
+              (blob) => blob.type === "image/png",
+            ).length,
+        );
+        expect(count).toBe(2);
+      } finally {
+        await page.evaluate(() =>
+          (window as unknown as { releaseZip: () => void }).releaseZip(),
+        );
+      }
+
+      await waitForLive(/2 images ready/);
+      expect(await blobsOfType(page, "image/png")).toHaveLength(4);
+      expect(await blobsOfType(page, "application/zip")).toHaveLength(0);
     },
     RUN_TIMEOUT,
   );
@@ -342,6 +423,9 @@ describe("more pdf tools", () => {
       } finally {
         page.off("response", listener);
       }
+      const inked = await pngInk(page);
+      expect(inked).toHaveLength(1);
+      expect(inked[0]).toBeGreaterThan(50);
       expect(cmaps.some((r) => r.url.endsWith("/90ms-RKSJ-H.bcmap"))).toBe(
         true,
       );
@@ -411,10 +495,15 @@ describe("more pdf tools", () => {
   );
 
   it(
-    "refuses a JPEG cut off before its image data",
+    "refuses a JPEG with no scan data despite its end marker",
     async () => {
       await open("/tools/pdf/from-images");
-      const cut = truncatedBeforeScan(await browserImage("image/jpeg"));
+      const jpeg = await browserImage("image/jpeg");
+      const sos = truncatedBeforeScan(jpeg).length;
+      const cut = Buffer.concat([
+        jpeg.subarray(0, sos + 2 + jpeg.readUInt16BE(sos + 2)),
+        jpeg.subarray(-2),
+      ]);
       await setFiles([
         { name: "cut.jpg", mimeType: "image/jpeg", buffer: cut },
       ]);
@@ -425,6 +514,251 @@ describe("more pdf tools", () => {
       await expect(
         page.getByRole("link", { name: "Download" }).count(),
       ).resolves.toBe(0);
+    },
+    RUN_TIMEOUT,
+  );
+  it(
+    "refuses a JPEG cut off partway through its image data",
+    async () => {
+      await open("/tools/pdf/from-images");
+      // A photo-like gradient, so the scan carries real data to cut through.
+      const encoded = await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 400;
+        canvas.height = 300;
+        const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+        const gradient = context.createLinearGradient(0, 0, 400, 300);
+        gradient.addColorStop(0, "#c33");
+        gradient.addColorStop(1, "#36c");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 400, 300);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg"),
+        );
+        const bytes = new Uint8Array(await (blob as Blob).arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+      });
+      const jpeg = Buffer.from(encoded, "base64");
+      const scanStart = truncatedBeforeScan(jpeg).length;
+      // Halfway through the scan: the lower part of the picture is gone. A
+      // decoder would paint it grey and report success.
+      const cut = jpeg.subarray(0, Math.floor((scanStart + jpeg.length) / 2));
+      await setFiles([
+        { name: "half.jpg", mimeType: "image/jpeg", buffer: cut },
+      ]);
+      await waitForLive(/1 image queued/);
+      await page.getByRole("button", { name: "Create PDF" }).click();
+      await waitForLive(/could not build the PDF/);
+      expect(await liveText()).toMatch(/looks cut off/);
+      await expect(
+        page.getByRole("link", { name: "Download" }).count(),
+      ).resolves.toBe(0);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "never allocates an over-budget bitmap for an EXIF-rotated PNG",
+    async () => {
+      await open("/tools/pdf/from-images");
+      // Record the size of every bitmap the page asks the browser for.
+      await page.evaluate(() => {
+        const original = window.createImageBitmap;
+        const sizes: number[][] = [];
+        Object.assign(window, { bitmapSizes: sizes });
+        window.createImageBitmap = (async (
+          ...args: Parameters<typeof original>
+        ) => {
+          const bitmap = await original(...args);
+          sizes.push([bitmap.width, bitmap.height]);
+          return bitmap;
+        }) as typeof original;
+      });
+      // 6000 × 3000 (18 MP) stored landscape, with an eXIf chunk saying
+      // "rotate 90°": it decodes portrait, 3000 × 6000.
+      const encoded = await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 6000;
+        canvas.height = 3000;
+        const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+        context.fillStyle = "#5588aa";
+        context.fillRect(0, 0, 6000, 3000);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/png"),
+        );
+        const bytes = new Uint8Array(await (blob as Blob).arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+      });
+      const png = Buffer.from(encoded, "base64");
+      const tiff = Buffer.from([
+        0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6,
+        0, 0, 0, 0, 0, 0,
+      ]);
+      const type = Buffer.from("eXIf", "latin1");
+      const length = Buffer.alloc(4);
+      length.writeUInt32BE(tiff.length);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(crc32(Buffer.concat([type, tiff])));
+      const rotated = Buffer.concat([
+        png.subarray(0, 33),
+        length,
+        type,
+        tiff,
+        crc,
+        png.subarray(33),
+      ]);
+
+      await setFiles([
+        { name: "rotated.png", mimeType: "image/png", buffer: rotated },
+      ]);
+      await waitForLive(/1 image queued/);
+      await page.getByRole("button", { name: "Create PDF" }).click();
+      await waitForLive(/ready to download/);
+
+      const sizes = await page.evaluate(
+        () => (window as unknown as { bitmapSizes: number[][] }).bitmapSizes,
+      );
+      expect(sizes.length).toBeGreaterThan(0);
+      for (const [width, height] of sizes) {
+        expect(width * height).toBeLessThanOrEqual(16_000_000 * 1.01);
+      }
+
+      // Portrait, and scaled to the budget: about 2828 × 5656.
+      const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
+      const size = /\/Width (\d+) \/Height (\d+)/.exec(pdf.toString("latin1"));
+      const [width, height] = [Number(size?.[1]), Number(size?.[2])];
+      expect(height).toBeGreaterThan(width);
+      expect(width).toBeGreaterThanOrEqual(2820);
+      expect(width * height).toBeLessThanOrEqual(16_000_000 * 1.01);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "scales a wide image to the canvas budget, not a fraction of it",
+    async () => {
+      await open("/tools/pdf/from-images");
+      // 12000 × 3000 is 36 MP: over the 16 MP canvas budget, under the
+      // 50 MP decode limit. Scaled to the budget it is 8000 × 2000.
+      const encoded = await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 12000;
+        canvas.height = 3000;
+        const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+        context.fillStyle = "#5588aa";
+        context.fillRect(0, 0, 12000, 3000);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/png"),
+        );
+        const bytes = new Uint8Array(await (blob as Blob).arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+      });
+      await setFiles([
+        {
+          name: "pano.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(encoded, "base64"),
+        },
+      ]);
+      await waitForLive(/1 image queued/);
+      await page.getByRole("button", { name: "Create PDF" }).click();
+      await waitForLive(/ready to download/);
+
+      const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
+      const size = /\/Width (\d+) \/Height (\d+)/.exec(pdf.toString("latin1"));
+      const [width, height] = [Number(size?.[1]), Number(size?.[2])];
+      expect(width).toBeGreaterThanOrEqual(7990);
+      expect(width).toBeLessThanOrEqual(8000);
+      expect(width * height).toBeLessThanOrEqual(16_000_000 * 1.01);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "rejects an oversized raster before creating a thumbnail or decoding",
+    async () => {
+      await open("/tools/pdf/from-images");
+      const png = await browserImage("image/png");
+      png.writeUInt32BE(9000, 16);
+      png.writeUInt32BE(9000, 20);
+      png.writeUInt32BE(crc32(png.subarray(12, 29)), 29);
+      await setFiles([
+        { name: "large.png", mimeType: "image/png", buffer: png },
+      ]);
+      await waitForLive(/1 image queued/);
+      await page.getByRole("button", { name: "Create PDF" }).click();
+      await waitForLive(/more than the 50 megapixels/);
+      expect(await page.locator('[data-slot="image-queue"] img').count()).toBe(
+        0,
+      );
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "waits for an abandoned image decode before starting a replacement",
+    async () => {
+      await open("/tools/pdf/from-images");
+      const png = await browserImage("image/png");
+      await page.evaluate(() => {
+        const original = window.createImageBitmap;
+        const firstDecode = new Promise<void>((resolve) => {
+          Object.assign(window, { releaseBitmap: resolve, bitmapCalls: 0 });
+        });
+        const instrumented = window as unknown as Window & {
+          bitmapCalls: number;
+        };
+        window.createImageBitmap = (async (
+          ...args: Parameters<typeof original>
+        ) => {
+          instrumented.bitmapCalls += 1;
+          if (instrumented.bitmapCalls === 1) await firstDecode;
+          return original(...args);
+        }) as typeof original;
+      });
+      try {
+        await setFiles([
+          { name: "scan.png", mimeType: "image/png", buffer: png },
+        ]);
+        const create = page.getByRole("button", { name: "Create PDF" });
+        await create.click();
+        await page.waitForFunction(
+          () =>
+            (window as unknown as Window & { bitmapCalls: number })
+              .bitmapCalls === 1,
+        );
+        await page.getByRole("radio", { name: "A4" }).click();
+        await create.click();
+        await waitForLive(/adding image/);
+        // Leave time for a second header read to finish while decode 1 is held.
+        await page.waitForTimeout(200);
+        expect(
+          await page.evaluate(
+            () =>
+              (window as unknown as Window & { bitmapCalls: number })
+                .bitmapCalls,
+          ),
+        ).toBe(1);
+      } finally {
+        await page.evaluate(() =>
+          (
+            window as unknown as Window & { releaseBitmap: () => void }
+          ).releaseBitmap(),
+        );
+      }
+      await waitForLive(/ready to download/);
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as Window & { bitmapCalls: number }).bitmapCalls,
+        ),
+      ).toBe(2);
     },
     RUN_TIMEOUT,
   );

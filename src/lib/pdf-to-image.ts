@@ -6,6 +6,7 @@
  * to take — lives here.
  */
 
+import { crc32FromBytes } from "./crc32";
 import { parsePageRange } from "./pdf-split";
 import { pdfStem } from "./qpdf-transform";
 
@@ -139,42 +140,27 @@ export const MAX_OUTPUT_BYTES = 512 * 1024 * 1024;
 // 72 or 96 DPI and a "300 DPI" export arrives four times too large. These
 // write the resolution the page was actually drawn at into the file.
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /**
- * Insert a pHYs chunk (pixels per metre) after IHDR. A PNG that already has
- * one, or that does not look like a PNG, is returned unchanged.
+ * Set the PNG density (pixels per metre), replacing an encoder default.
  */
 export function setPngDpi(png: Uint8Array, dpi: number): Uint8Array {
   if (png.length < 33 || !PNG_SIGNATURE.every((b, i) => png[i] === b)) {
     return png;
   }
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  // Walk the chunks once to see whether pHYs is already there.
+  let start = 33; // Immediately after IHDR if there is no density chunk.
+  let remove = 0;
   for (let at = 8; at + 8 <= png.length; ) {
     const length = view.getUint32(at);
     const type = String.fromCharCode(...png.subarray(at + 4, at + 8));
-    if (type === "pHYs") return png;
+    if (at + 12 + length > png.length) return png;
+    if (type === "pHYs") {
+      start = at;
+      remove = 12 + length;
+      break;
+    }
     if (type === "IDAT" || type === "IEND") break;
     at += 12 + length;
   }
@@ -187,40 +173,58 @@ export function setPngDpi(png: Uint8Array, dpi: number): Uint8Array {
   chunkView.setUint32(8, perMetre);
   chunkView.setUint32(12, perMetre);
   chunk[16] = 1; // unit: metre
-  chunkView.setUint32(17, crc32(chunk.subarray(4, 17)));
+  chunkView.setUint32(17, crc32FromBytes(chunk.subarray(4, 17)));
 
-  // IHDR is always first and always 13 bytes, so it ends at byte 33.
-  const out = new Uint8Array(png.length + chunk.length);
-  out.set(png.subarray(0, 33), 0);
-  out.set(chunk, 33);
-  out.set(png.subarray(33), 33 + chunk.length);
+  const out = new Uint8Array(png.length - remove + chunk.length);
+  out.set(png.subarray(0, start), 0);
+  out.set(chunk, start);
+  out.set(png.subarray(start + remove), start + chunk.length);
   return out;
 }
 
-/**
- * Set the JFIF APP0 density to `dpi` dots per inch. A JPEG without a JFIF
- * header at the front is returned unchanged.
- */
+/** Update the existing JFIF density or insert a JFIF header after SOI. */
 export function setJpegDpi(jpeg: Uint8Array, dpi: number): Uint8Array {
-  const isJfif =
-    jpeg.length >= 18 &&
-    jpeg[0] === 0xff &&
-    jpeg[1] === 0xd8 &&
-    jpeg[2] === 0xff &&
-    jpeg[3] === 0xe0 &&
-    jpeg[6] === 0x4a && // J
-    jpeg[7] === 0x46 && // F
-    jpeg[8] === 0x49 && // I
-    jpeg[9] === 0x46 && // F
-    jpeg[10] === 0x00;
-  if (!isJfif) return jpeg;
-  const out = jpeg.slice();
+  if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return jpeg;
+  let densityAt = 0;
+  for (let at = 2; at + 3 < jpeg.length && jpeg[at] === 0xff; ) {
+    if (jpeg[at + 1] === 0xff) {
+      at += 1;
+      continue;
+    }
+    const marker = jpeg[at + 1];
+    if (marker === 0xda || marker === 0xd9) break;
+    const length = (jpeg[at + 2] << 8) | jpeg[at + 3];
+    if (length < 2 || at + 2 + length > jpeg.length) return jpeg;
+    if (
+      marker === 0xe0 &&
+      length >= 16 &&
+      String.fromCharCode(...jpeg.subarray(at + 4, at + 9)) === "JFIF\0"
+    ) {
+      densityAt = at + 11;
+      break;
+    }
+    at += 2 + length;
+  }
+
+  let out: Uint8Array;
+  if (densityAt) {
+    out = jpeg.slice();
+  } else {
+    const jfif = [
+      0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    out = new Uint8Array(jpeg.length + jfif.length);
+    out.set(jpeg.subarray(0, 2));
+    out.set(jfif, 2);
+    out.set(jpeg.subarray(2), 2 + jfif.length);
+    densityAt = 13;
+  }
+
   const density = Math.min(65535, Math.max(1, Math.round(dpi)));
-  out[13] = 1; // units: dots per inch
-  out[14] = density >> 8;
-  out[15] = density & 0xff;
-  out[16] = density >> 8;
-  out[17] = density & 0xff;
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  out[densityAt] = 1; // dots per inch
+  view.setUint16(densityAt + 1, density);
+  view.setUint16(densityAt + 3, density);
   return out;
 }
 
