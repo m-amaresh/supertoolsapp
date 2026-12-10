@@ -4,9 +4,10 @@
  * qpdf rewrites a document; it does not render it. So everything this tool
  * can do is either lossless (pack objects into compressed object streams,
  * recompress every Flate stream at the highest level) or a narrow lossy step
- * (re-encode eligible raster images as JPEG). It does not downsample images,
- * so already-JPEG scans barely shrink — the UI and FAQ say so rather than
- * promising the 80% a server-side Ghostscript pipeline might reach.
+ * (re-encode eligible raster images as JPEG, existing JPEGs included). It does
+ * not downsample, so an image already saved at low JPEG quality has little to
+ * give — the UI and FAQ say so rather than promising the 80% a server-side
+ * Ghostscript pipeline might reach.
  */
 
 import {
@@ -96,7 +97,9 @@ export const LOSSLESS_ARGS: readonly string[] = [
  *
  * `--optimize-images` only replaces an image when the JPEG comes out smaller,
  * and by default skips images under 128×128 or 16384 pixels, where artefacts
- * show and savings do not. Images that are already JPEG are not touched.
+ * show and savings do not. Existing JPEGs are re-encoded too (verified against
+ * the bundled qpdf 12.2.0: a 130 KB JPEG page came out at 40 KB at quality
+ * 75), still only when the result is smaller.
  */
 export function buildCompressArgs(
   level: PdfCompressionLevel,

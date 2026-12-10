@@ -191,8 +191,8 @@ is compiled to WebAssembly and driven directly.
 rewrite of one document — `pdf-compress`, `pdf-rotate` and `pdf-metadata` —
 share a single worker, `qpdf-transform-worker.js`, with its protocol and
 interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
-each operation has its own flag allowlist in the worker, so a request can only
-run what that tool's argument builder emits. What
+the worker checks each operation's whole flag list against exactly what that
+tool's argument builder emits, so no combination outside the contract runs. What
 they share — the PDF header check, the size ceiling, the exit code rules, the
 warning extraction, the not-a-PDF and not-encrypted detection — lives in
 [`src/lib/qpdf.ts`](../src/lib/qpdf.ts), so the tools cannot drift into
@@ -203,7 +203,18 @@ Page previews are a separate concern: they are drawn by
 [pdf.js](https://mozilla.github.io/pdf.js/), imported only when a file is
 picked, with its worker copied to `public/pdfjs/` by
 [`scripts/copy-pdfjs-worker.mjs`](../scripts/copy-pdfjs-worker.mjs) so it stays
-same-origin. pdf.js only reads; every byte of output comes from qpdf.
+same-origin. The same script copies the data pdf.js fetches on demand — CJK
+CMaps, standard font data, ICC profiles and the JPEG 2000 / JBIG2 decoders —
+because without them it fails quietly, drawing text in those fonts as nothing.
+pdf.js only reads; every byte of PDF output comes from qpdf.
+
+pdf.js must not be the one to decide whether a file may be used: it opens a
+PDF protected only by an owner password, and can report unreadable
+permissions as none. So the tools that preview, render or read a PDF —
+rotate, PDF to image, metadata — pass the chosen file through
+[`useCheckedPdf`](../src/hooks/useCheckedPdf.ts) first, which runs the
+transform worker's `check` operation (`--show-encryption` and nothing else).
+Only a file qpdf clears is handed to pdf.js.
 
 Consequences worth knowing about:
 
@@ -234,12 +245,18 @@ Consequences worth knowing about:
   warnings are surfaced alongside the result rather than in place of it.
 - **Compression is what qpdf can do, and no more.** `pdf-compress` packs
   objects into object streams, recompresses every stream at level 9 and, at
-  Balanced and Strong, re-encodes non-JPEG images with `--optimize-images`. It
-  never downsamples or rasterises, so already-JPEG scans barely shrink; that
+  Balanced and Strong, re-encodes large images, existing JPEGs included, with
+  `--optimize-images`. It never downsamples or rasterises, so an image already
+  saved at low JPEG quality barely shrinks; that
   would need a rendering engine such as Ghostscript (AGPL, and many times the
   size of qpdf). A run can also come out larger than its input, so the tool
   compares sizes and offers no download when nothing was saved.
-- **Two PDF tools do not use qpdf at all.** `pdf-to-image` renders pages with
+- **`--remove-info` keeps `/ModDate`.** qpdf preserves the modification date
+  of a non-empty Info dictionary by design. The worker therefore empties the
+  Info object through `--update-from-json` before running the removal, reading
+  its reference from `--show-object=trailer`: a JSON-output run fails once
+  anything else in the same engine has written to stdout.
+- **Two PDF tools do not use qpdf to produce output.** `pdf-to-image` renders pages with
   pdf.js onto a canvas and encodes them with `canvas.toBlob`, capping canvas
   size because an oversized canvas fails silently as a blank image.
   `pdf-from-images` writes the PDF itself in

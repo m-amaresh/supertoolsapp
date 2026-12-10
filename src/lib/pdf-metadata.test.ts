@@ -75,6 +75,24 @@ describe("pdf-metadata: field collection", () => {
     ]);
   });
 
+  it("reads custom Info keys from the Map pdf.js 6 returns", () => {
+    const fields = collectMetadataFields(
+      { Custom: new Map([["Department", "Legal"]]) },
+      null,
+    );
+    expect(fields).toEqual([
+      { source: "info", label: "Department", value: "Legal" },
+    ]);
+  });
+
+  it("lists a modification date on its own", () => {
+    const fields = collectMetadataFields(
+      { ModDate: "D:20240101000000Z" },
+      null,
+    );
+    expect(fields.map((f) => f.label)).toEqual(["Modified"]);
+  });
+
   it("clips very long values", () => {
     const [field] = collectMetadataFields({ Keywords: "k".repeat(500) }, null);
     expect(field.value.length).toBe(201);

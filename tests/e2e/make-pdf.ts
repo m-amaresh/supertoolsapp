@@ -59,7 +59,11 @@ export function makePdf(label: string, pageCount: number): Buffer {
   return Buffer.from(body, "latin1");
 }
 
-/** A PDF with an Info dictionary, an XMP packet, and a page already at 90. */
+/**
+ * A PDF with an Info dictionary — standard keys, a /ModDate (which qpdf's
+ * --remove-info alone keeps) and a custom key — an XMP packet, and a page
+ * already at 90.
+ */
 export function makeTaggedPdf(): Uint8Array {
   // A real (if small) XMP packet, so pdf.js parses it as a reader would.
   const xmp =
@@ -73,7 +77,7 @@ export function makeTaggedPdf(): Uint8Array {
     "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
     "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]>>",
     "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]/Rotate 90>>",
-    "<</Author(Jane Doe)/Creator(Word)/Producer(Acrobat)/Title(Secret plan)>>",
+    "<</Author(Jane Doe)/Creator(Word)/Producer(Acrobat)/Title(Secret plan)/ModDate(D:20240315093000Z)/Department(Legal)>>",
     `<</Type/Metadata/Subtype/XML/Length ${xmp.length}>>\nstream\n${xmp}\nendstream`,
   ];
   let body = "%PDF-1.4\n";
@@ -89,4 +93,36 @@ export function makeTaggedPdf(): Uint8Array {
   }
   body += `trailer<</Size ${objects.length + 1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(body, "latin1"));
+}
+
+/**
+ * One page of Japanese text in a non-embedded font with the predefined
+ * 90ms-RKSJ-H CMap. pdf.js cannot map its codes to glyphs without fetching
+ * that CMap, and without it the text silently does not draw.
+ */
+export function makeCjkPdf(): Buffer {
+  // Shift-JIS for あいう.
+  const content = "BT /F1 48 Tf 20 100 Td <82A082A282A4> Tj ET\n";
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${content.length}>>\nstream\n${content}endstream`,
+    "<</Type/Font/Subtype/Type0/BaseFont/MS-Mincho/Encoding/90ms-RKSJ-H/DescendantFonts[6 0 R]>>",
+    "<</Type/Font/Subtype/CIDFontType0/BaseFont/MS-Mincho/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 2>>/FontDescriptor 7 0 R>>",
+    "<</Type/FontDescriptor/FontName/MS-Mincho/Flags 4/FontBBox[0 -141 1000 859]/ItalicAngle 0/Ascent 859/Descent -141/CapHeight 700/StemV 80>>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  body += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
 }

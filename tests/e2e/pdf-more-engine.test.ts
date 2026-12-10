@@ -94,10 +94,9 @@ describe("pdf-rotate engine", () => {
 });
 
 describe("pdf-metadata engine", () => {
-  it("strips the Info dictionary and the XMP packet", async () => {
-    const before = await qdfText(makeTaggedPdf());
-    expect(before).toContain("Jane Doe");
-
+  // The worker empties the Info dictionary before running these flags; the
+  // full path is driven in pdf-more-tools.test.ts. This pins down why.
+  it("--remove-info alone keeps /ModDate, which the worker has to handle", async () => {
     const run = await qpdf(
       makeTaggedPdf(),
       buildMetadataArgs("in.pdf", "out.pdf"),
@@ -106,8 +105,8 @@ describe("pdf-metadata engine", () => {
     const after = await qdfText(run.bytes as Uint8Array);
     expect(after).not.toContain("Jane Doe");
     expect(after).not.toContain("Secret plan");
-    expect(after).not.toMatch(/\/Info\b/);
     expect(after).not.toMatch(/\/Metadata\b/);
+    expect(after).toContain("/ModDate");
   });
 });
 

@@ -52,6 +52,14 @@ describe("qpdf-transform: shared interpretation", () => {
     expect(!result.ok && result.detail).not.toContain("hunter2");
   });
 
+  it("treats a check that passed as success with no bytes", () => {
+    const result = interpretTransformResponse(
+      response({ stage: "checked", output: "File is not encrypted" }),
+      WORDING,
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("classifies a non-PDF", () => {
     expect(
       classifyTransformError("in.pdf: not a PDF file", 2, WORDING).code,

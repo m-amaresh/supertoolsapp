@@ -168,6 +168,13 @@ export function usePdfDocument(
           // The full file is already in memory; disable further range/stream reads.
           disableAutoFetch: true,
           disableStream: true,
+          // Data files copied by scripts/copy-pdfjs-worker.mjs. Without the
+          // CMaps, text in predefined CJK encodings silently does not draw.
+          cMapUrl: "/pdfjs/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/pdfjs/standard_fonts/",
+          iccUrl: "/pdfjs/iccs/",
+          wasmUrl: "/pdfjs/wasm/",
         }) as unknown as PdfLoadingTask;
         // Keep the loading task even if awaiting its document rejects.
         ownTask = task;

@@ -216,7 +216,7 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "combine pdf",
     "pdf merger",
     "join pdf files",
-    "merge pdf offline",
+    "merge pdf without uploading",
     "pdf merger no upload",
   ],
   "/tools/pdf/split": [
@@ -1478,7 +1478,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page and its WebAssembly module have loaded, unlocking requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1543,7 +1543,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page and its WebAssembly module have loaded, protecting a file requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1580,7 +1580,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Why did my scanned PDF barely shrink?",
         answer:
-          "Scanners almost always store pages as JPEG already, and this tool does not lower image resolution — it only re-encodes images that are not JPEG. Substantially shrinking a scan means resampling every page to a lower DPI, which needs a full rendering engine such as Ghostscript. That is a deliberate limit: it keeps the engine small and the processing entirely on your device.",
+          "Balanced and Strong re-encode each large image as JPEG at the same resolution, keeping the result only if it is smaller. A scan already saved at low JPEG quality has little left to give, and this tool does not lower image resolution. Substantially shrinking such a scan means resampling every page to a lower DPI, which needs a full rendering engine such as Ghostscript. That is a deliberate limit: it keeps the engine small and the processing entirely on your device.",
       },
       {
         question: "Is the text still selectable after compression?",
@@ -1600,7 +1600,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page and its WebAssembly module have loaded, compressing a file requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1648,7 +1648,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page has loaded, rotating a file requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1681,7 +1681,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which resolution should I pick?",
         answer:
-          "72 DPI matches a page's size on screen and is fine for thumbnails or the web. 150 DPI is sharp on most displays. 300 DPI is print quality, and a letter-size page at 300 DPI comes out at 2550 by 3300 pixels.",
+          "72 DPI matches a page's size on screen and is fine for thumbnails or the web. 150 DPI is sharp on most displays. 300 DPI is print quality, and a letter-size page at 300 DPI comes out at 2550 by 3300 pixels. The resolution is written into each PNG and JPG, so print and layout software sizes the image correctly.",
       },
       {
         question: "Why was a page drawn below the resolution I chose?",
@@ -1701,7 +1701,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page has loaded, converting a file requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1712,7 +1712,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/from-images": {
     about:
-      "Combine images into a single PDF entirely inside your browser. Add photos, scans or screenshots, put them in order, choose a page size, and download one document with a page per image. JPG photos are placed into the PDF byte for byte, with no re-compression, so nothing is lost and the PDF is barely larger than the photos themselves. PNG, WebP, GIF and BMP images are stored losslessly. Phone photos come out the right way up, because their orientation tag is honoured. Nothing is uploaded: the PDF is assembled on your own device.",
+      "Combine images into a single PDF entirely inside your browser. Add photos, scans or screenshots, put them in order, choose a page size, and download one document with a page per image. JPG photos are placed into the PDF byte for byte, with no re-compression, so nothing is lost and the PDF is barely larger than the photos themselves. PNG, WebP, GIF and BMP images are stored losslessly at their own size, unless they are larger than about 16 megapixels, when they are scaled down to what a browser can draw. Phone photos come out the right way up, because their orientation tag is honoured. Nothing is uploaded: the PDF is assembled on your own device.",
     howToUse: [
       "Drop your images onto the upload area, or choose them from your device.",
       "Use the arrows under each image to put the pages in order.",
@@ -1728,7 +1728,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does converting reduce image quality?",
         answer:
-          "Not for JPGs that are already upright: they are embedded exactly as they are. PNG, WebP, GIF and BMP images are stored losslessly. The one exception is a JPG with an orientation tag or in CMYK colour, which has to be decoded to be turned or converted, and is saved again as a high-quality JPG.",
+          "Not for JPGs that are already upright: they are embedded exactly as they are. PNG, WebP, GIF and BMP images are stored losslessly, unless they exceed about 16 megapixels, in which case they are scaled down to fit what a browser can draw and the tool tells you. The other exception is a JPG with an orientation tag or in CMYK colour, which has to be decoded to be turned or converted, and is saved again as a high-quality JPG.",
       },
       {
         question: "What do the page sizes do?",
@@ -1743,7 +1743,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How many images can I combine?",
         answer:
-          "Up to 200, with a combined size of up to 100 MB. Very large images — over about 16 megapixels — that need decoding are scaled down to fit what a browser can draw, and the tool tells you when that happens.",
+          "Up to 200, with a combined size of up to 100 MB. Images that have to be decoded are limited to 50 megapixels each; between about 16 and 50 megapixels they are scaled down to fit what a browser can draw, and the tool tells you when that happens. Upright JPGs go in unchanged at any size.",
       },
       {
         question: "Does this work offline?",
@@ -1794,7 +1794,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page has loaded, cleaning a file requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",
@@ -1858,7 +1858,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this work offline?",
         answer:
-          "Yes. Once the page and its WebAssembly module have loaded, splitting requires no network connection at all.",
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
       {
         question: "Is there a file size limit?",

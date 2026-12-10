@@ -42,8 +42,18 @@ export const MAX_PAGE_POINTS = 14_400;
 
 export const MAX_IMAGES = 200;
 
-/** Largest image, in pixels, decoded for the raw path: a 50 MP photo. */
+/**
+ * Largest image, in pixels, the browser is asked to decode. A decoded bitmap
+ * is four bytes a pixel before anything is scaled, so this caps that
+ * allocation at 200 MB. Larger images are refused, not silently shrunk.
+ */
 export const MAX_IMAGE_PIXELS = 50_000_000;
+
+/**
+ * Most image data one PDF will hold while being assembled. The writer needs
+ * the images and the finished file in memory at once.
+ */
+export const MAX_PREPARED_BYTES = 256 * 1024 * 1024;
 
 export const ACCEPTED_IMAGE_TYPES =
   "image/jpeg,image/png,image/webp,image/gif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.bmp";
@@ -57,6 +67,8 @@ export interface JpegInfo {
   components: number;
   /** EXIF orientation 1–8; 1 (or absent) means upright. */
   orientation: number;
+  /** A scan and an end-of-image marker are both present. */
+  complete: boolean;
 }
 
 /** Start-of-frame markers that carry the image size. Not DHT, JPG or DAC. */
@@ -65,14 +77,24 @@ const SOF_MARKERS = new Set([
 ]);
 
 /**
- * Read the size, channel count and EXIF orientation from a JPEG's headers.
- * Returns null for anything that is not a well-formed JPEG up to its frame
- * header — the caller then decodes it the slow way, which still works.
+ * Read the size, channel count and EXIF orientation from a JPEG's headers,
+ * and whether the file is complete.
+ *
+ * Every segment up to the first scan is read, not just up to the frame
+ * header: an EXIF block may legally follow SOF, and stopping early missed its
+ * orientation. Completeness means a scan exists and an end-of-image marker
+ * follows it — a JPEG cut off after its headers is otherwise indistinguishable
+ * here from a good one, and embedding it as-is yields an undecodable page.
+ *
+ * Returns null for anything that is not a well-formed JPEG up to its first
+ * scan; the caller then decodes it the slow way, which still works.
  */
 export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
 
   let orientation = 1;
+  let frame: { width: number; height: number; components: number } | null =
+    null;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return null;
@@ -86,6 +108,7 @@ export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
       offset += 2;
       continue;
     }
+    if (marker === 0xd9) return null; // end of image before any scan
     const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
     if (length < 2 || offset + 2 + length > bytes.length) return null;
     const segment = offset + 4;
@@ -93,20 +116,36 @@ export function readJpegInfo(bytes: Uint8Array): JpegInfo | null {
     if (marker === 0xe1) {
       orientation =
         readExifOrientation(bytes, segment, length - 2) ?? orientation;
-    } else if (SOF_MARKERS.has(marker)) {
+    } else if (SOF_MARKERS.has(marker) && frame === null) {
       if (length < 8) return null;
       const height = (bytes[segment + 1] << 8) | bytes[segment + 2];
       const width = (bytes[segment + 3] << 8) | bytes[segment + 4];
       const components = bytes[segment + 5];
       if (width === 0 || height === 0) return null;
-      return { width, height, components, orientation };
-    } else if (marker === 0xda || marker === 0xd9) {
-      // Scan data or end of image before any frame header.
-      return null;
+      frame = { width, height, components };
+    } else if (marker === 0xda) {
+      if (frame === null) return null; // scan before any frame header
+      return {
+        ...frame,
+        orientation,
+        complete: hasEndMarker(bytes, offset + 2 + length),
+      };
     }
     offset += 2 + length;
   }
   return null;
+}
+
+/**
+ * Whether an end-of-image marker follows the scan data. Entropy-coded data
+ * stuffs every 0xFF with a 0x00, so the first FF D9 after the scan header is
+ * the image's own end, ahead of anything appended after it.
+ */
+function hasEndMarker(bytes: Uint8Array, from: number): boolean {
+  for (let i = from; i + 1 < bytes.length; i += 1) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) return true;
+  }
+  return false;
 }
 
 /** The orientation tag (0x0112) from an APP1 Exif segment, if present. */
@@ -160,9 +199,9 @@ function readExifOrientation(
  * a marker readers interpret inconsistently; decoding it in the browser gives
  * the colours the reader actually saw.
  */
-export function canEmbedJpeg(info: JpegInfo | null): info is JpegInfo {
+export function canEmbedJpeg(info: JpegInfo | null): boolean {
   return (
-    info !== null &&
+    info?.complete === true &&
     (info.components === 1 || info.components === 3) &&
     info.orientation === 1
   );
@@ -246,8 +285,9 @@ export type PdfImage =
 
 /** Numbers in content streams: no exponent, at most two decimals. */
 function num(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+  // Shortest form: 22.5, not 22.50. Page sizes stay far below 1e21, where
+  // String() would switch to exponent notation.
+  return String(Math.round(value * 100) / 100);
 }
 
 const encoder = new TextEncoder();

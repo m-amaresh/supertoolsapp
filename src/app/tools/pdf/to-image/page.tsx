@@ -30,6 +30,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import type { PdfDocumentProxy } from "@/hooks/usePdfDocument";
 import { summarizePages } from "@/lib/pdf-split";
 import {
@@ -41,14 +42,17 @@ import {
   type ImageFormat,
   imageFileName,
   JPEG_QUALITY,
+  MAX_OUTPUT_BYTES,
   MAX_PDF_BYTES,
   renderScale,
   resolveImagePages,
+  withResolution,
 } from "@/lib/pdf-to-image";
 import { encryptedMessage } from "@/lib/qpdf-transform";
 import { toolName } from "@/lib/tools";
 
-const ENCRYPTED = encryptedMessage({ verb: "convert", noun: "" });
+const WORDING = { verb: "convert", noun: "Conversion" };
+const ENCRYPTED = encryptedMessage(WORDING);
 
 const formatOptions: { value: ImageFormat; label: string }[] = [
   { value: "png", label: "PNG" },
@@ -108,7 +112,7 @@ async function renderPage(
   }
 
   const { mime } = IMAGE_FORMATS[format];
-  const blob = await new Promise<Blob | null>((resolve) =>
+  const encoded = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, mime, format === "jpeg" ? JPEG_QUALITY : undefined),
   );
   const { width, height } = canvas;
@@ -116,12 +120,22 @@ async function renderPage(
   // 300 DPI each one is tens of megabytes.
   canvas.width = 0;
   canvas.height = 0;
-  if (!blob) throw new Error(`Page ${pageNumber} could not be encoded.`);
+  if (!encoded) throw new Error(`Page ${pageNumber} could not be encoded.`);
+
+  // Record the resolution actually drawn — lower than asked for when the
+  // canvas cap applied — so print software sizes the image correctly.
+  const bytes = withResolution(
+    new Uint8Array(await encoded.arrayBuffer()),
+    format,
+    scale * 72,
+  );
+  const blob = new Blob([bytes as BlobPart], { type: mime });
   return { blob, width, height, reduced };
 }
 
 export default function PdfToImageTool() {
-  const [file, setFile] = useState<File | null>(null);
+  const checked = useCheckedPdf(WORDING);
+  const { file, previewFile } = checked;
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [format, setFormat] = useState<ImageFormat>("png");
   const [dpi, setDpi] = useState<`${Dpi}`>("150");
@@ -138,13 +152,19 @@ export default function PdfToImageTool() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const documentRef = useRef<PdfDocumentProxy | null>(null);
   const urlsRef = useRef<string[]>([]);
+  /** The run in flight, so a new one waits for it to stop drawing. */
+  const activeRunRef = useRef<Promise<void> | null>(null);
   const attemptRef = useRef(0);
   /** Guards the permission check against a newer file. */
   const loadTokenRef = useRef(0);
 
+  const archiveUrlRef = useRef<string | null>(null);
+
   const revokeUrls = useCallback(() => {
     for (const url of urlsRef.current) URL.revokeObjectURL(url);
     urlsRef.current = [];
+    if (archiveUrlRef.current) URL.revokeObjectURL(archiveUrlRef.current);
+    archiveUrlRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -152,36 +172,37 @@ export default function PdfToImageTool() {
       attemptRef.current += 1;
       loadTokenRef.current += 1;
       for (const url of urlsRef.current) URL.revokeObjectURL(url);
+      if (archiveUrlRef.current) URL.revokeObjectURL(archiveUrlRef.current);
     };
   }, []);
 
   const resetOutput = useCallback(() => {
     attemptRef.current += 1;
     setProgress(null);
+    setIsZipping(false);
     setError(null);
     revokeUrls();
     setResult(null);
   }, [revokeUrls]);
 
+  const { select } = checked;
   const selectFile = useCallback(
     (next: File | null) => {
       resetOutput();
       loadTokenRef.current += 1;
       documentRef.current = null;
-      setFile(next);
+      select(next);
       setPageCount(null);
       setViewerPage(null);
     },
-    [resetOutput],
+    [resetOutput, select],
   );
 
   const handleLoaded = useCallback(
     async (count: number, document: PdfDocumentProxy) => {
       const token = loadTokenRef.current;
-      // pdf.js opens a document with only an owner password and would happily
-      // draw it. The other PDF tools refuse any protected file, and turning a
-      // copy-restricted document into images is exactly what its flags
-      // forbid, so this one does too.
+      // qpdf has already refused encrypted files (see useCheckedPdf); this is
+      // a second, cheaper opinion, not the gate.
       const permissions = await document.getPermissions?.().catch(() => null);
       if (token !== loadTokenRef.current) return;
       if (permissions) {
@@ -207,23 +228,46 @@ export default function PdfToImageTool() {
 
   const handleConvert = useCallback(async () => {
     const document = documentRef.current;
-    if (!file || !document || isWorking || !selection?.ok || !pageCount) {
+    if (
+      !previewFile ||
+      !document ||
+      isWorking ||
+      !selection?.ok ||
+      !pageCount
+    ) {
       return;
     }
+    const file = previewFile;
 
     resetOutput();
     const attempt = attemptRef.current;
+    // An abandoned run stops at its next page boundary; wait for that, so two
+    // runs never draw at once.
+    await activeRunRef.current;
+    if (attempt !== attemptRef.current) return;
+
+    let finish: () => void = () => {};
+    activeRunRef.current = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const pages = selection.pages;
     const runFormat = format;
     const runDpi = Number(dpi);
     const images: RenderedImage[] = [];
     const reducedPages: number[] = [];
+    let heldBytes = 0;
     setProgress({ done: 0, total: pages.length });
 
     try {
       for (const [index, pageNumber] of pages.entries()) {
         const drawn = await renderPage(document, pageNumber, runDpi, runFormat);
         if (attempt !== attemptRef.current) return;
+        heldBytes += drawn.blob.size;
+        if (heldBytes > MAX_OUTPUT_BYTES) {
+          throw new Error(
+            `The images passed ${formatBytes(MAX_OUTPUT_BYTES)} by page ${pageNumber}, which is more than this tab can safely hold. Convert fewer pages at once, or use a lower resolution or JPG.`,
+          );
+        }
         const url = URL.createObjectURL(drawn.blob);
         urlsRef.current.push(url);
         images.push({
@@ -241,12 +285,25 @@ export default function PdfToImageTool() {
       setResult({ images, reducedPages });
     } catch (e) {
       if (attempt !== attemptRef.current) return;
+      // Pages drawn before the failure have no result to download from.
+      revokeUrls();
       setProgress(null);
       setError(
         e instanceof Error ? e.message : "A page could not be rendered.",
       );
+    } finally {
+      finish();
     }
-  }, [dpi, file, format, isWorking, pageCount, resetOutput, selection]);
+  }, [
+    dpi,
+    format,
+    isWorking,
+    pageCount,
+    previewFile,
+    resetOutput,
+    revokeUrls,
+    selection,
+  ]);
 
   /** Stored, not deflated: PNG and JPEG are already compressed. */
   const downloadArchive = useCallback(async () => {
@@ -261,8 +318,10 @@ export default function PdfToImageTool() {
         compression: "STORE",
       });
       if (attempt !== attemptRef.current) return;
+      // One archive URL at a time: a second download replaces the first.
+      if (archiveUrlRef.current) URL.revokeObjectURL(archiveUrlRef.current);
       const url = URL.createObjectURL(blob);
-      urlsRef.current.push(url);
+      archiveUrlRef.current = url;
       const anchor = window.document.createElement("a");
       anchor.href = url;
       anchor.download = archiveFileName(file.name);
@@ -274,15 +333,20 @@ export default function PdfToImageTool() {
       if (attempt !== attemptRef.current) return;
       setError(e instanceof Error ? e.message : "Could not build the archive.");
     } finally {
-      setIsZipping(false);
+      // A newer file or result already reset this; do not clear its state.
+      if (attempt === attemptRef.current) setIsZipping(false);
     }
   }, [file, isZipping, result]);
 
+  const shownError = error ?? checked.error;
+
   let liveMessage = "";
-  if (progress) {
+  if (checked.checking) {
+    liveMessage = "Checking the PDF, please wait.";
+  } else if (progress) {
     liveMessage = `Rendering page ${Math.min(progress.done + 1, progress.total)} of ${progress.total}, please wait.`;
-  } else if (error) {
-    liveMessage = `Could not convert the PDF. ${error}`;
+  } else if (shownError) {
+    liveMessage = `Could not convert the PDF. ${shownError}`;
   } else if (result) {
     const count = result.images.length;
     liveMessage = `${count} ${count === 1 ? "image" : "images"} ready to download.`;
@@ -294,7 +358,10 @@ export default function PdfToImageTool() {
     selection?.ok && spec.trim() !== "" ? selection.pages : null;
   const listed = highlighted ? summarizePages(highlighted) : null;
   const canRun =
-    file !== null && pageCount !== null && selection?.ok === true && !error;
+    previewFile !== null &&
+    pageCount !== null &&
+    selection?.ok === true &&
+    !shownError;
   const totalBytes =
     result?.images.reduce((sum, image) => sum + image.blob.size, 0) ?? 0;
 
@@ -320,7 +387,7 @@ export default function PdfToImageTool() {
               />
               Choose PDF
             </Button>
-            {(file || result || error) && (
+            {(file || result || shownError) && (
               <Button
                 type="button"
                 variant="ghost"
@@ -365,9 +432,9 @@ export default function PdfToImageTool() {
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
-          {error && (
+          {shownError && (
             <AlertBox variant="error" role="presentation">
-              <span>{error}</span>
+              <span>{shownError}</span>
             </AlertBox>
           )}
 
@@ -427,7 +494,7 @@ export default function PdfToImageTool() {
               </FileDropZone>
 
               <PdfPagePreview
-                file={file}
+                file={previewFile}
                 selected={highlighted}
                 selectionHint="Highlighted pages will be converted."
                 onLoaded={(count, document) =>
@@ -554,7 +621,7 @@ export default function PdfToImageTool() {
       </ToolFootnote>
 
       <PdfViewerDialog
-        file={viewerPage !== null ? file : null}
+        file={viewerPage !== null ? previewFile : null}
         initialPage={viewerPage ?? 1}
         onClose={() => setViewerPage(null)}
       />

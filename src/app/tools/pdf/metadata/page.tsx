@@ -22,6 +22,7 @@ import {
   ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { type PdfDocumentProxy, usePdfDocument } from "@/hooks/usePdfDocument";
 import {
   cleanedFileName,
@@ -37,7 +38,8 @@ import {
 import { encryptedMessage } from "@/lib/qpdf-transform";
 import { toolName } from "@/lib/tools";
 
-const ENCRYPTED = encryptedMessage({ verb: "clean", noun: "" });
+const WORDING = { verb: "clean", noun: "Metadata removal" };
+const ENCRYPTED = encryptedMessage(WORDING);
 
 interface CleanedResult {
   url: string;
@@ -48,7 +50,8 @@ interface CleanedResult {
 }
 
 export default function PdfMetadataTool() {
-  const [file, setFile] = useState<File | null>(null);
+  const checked = useCheckedPdf(WORDING);
+  const { file, previewFile } = checked;
   /** Null while unread; an empty list means the document carries none. */
   const [fields, setFields] = useState<MetadataField[] | null>(null);
   const [isWorking, setIsWorking] = useState(false);
@@ -86,14 +89,15 @@ export default function PdfMetadataTool() {
     setResult(null);
   }, []);
 
+  const { select } = checked;
   const selectFile = useCallback(
     (next: File | null) => {
       resetOutput();
       readTokenRef.current += 1;
-      setFile(next);
+      select(next);
       setFields(null);
     },
-    [resetOutput],
+    [resetOutput, select],
   );
 
   const handleLoaded = useCallback(
@@ -132,13 +136,14 @@ export default function PdfMetadataTool() {
     setError(encrypted ? ENCRYPTED : message);
   }, []);
 
-  const { status } = usePdfDocument(file, {
+  const { status } = usePdfDocument(previewFile, {
     onLoaded: (count, document) => void handleLoaded(count, document),
     onFailed: handleFailed,
   });
 
   const handleStrip = useCallback(async () => {
-    if (!file || isWorking || fields === null) return;
+    if (!previewFile || isWorking || fields === null) return;
+    const file = previewFile;
 
     resetOutput();
     const invalidMetadata = validateRequestMetadata(file.size);
@@ -192,13 +197,18 @@ export default function PdfMetadataTool() {
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [fields, file, isWorking, resetOutput]);
+  }, [fields, isWorking, previewFile, resetOutput]);
+
+  const shownError = error ?? checked.error;
+  const shownDetail = error ? errorDetail : checked.errorDetail;
 
   let liveMessage = "";
-  if (isWorking) {
+  if (checked.checking) {
+    liveMessage = "Checking the PDF, please wait.";
+  } else if (isWorking) {
     liveMessage = "Removing metadata, please wait.";
-  } else if (error) {
-    liveMessage = `Could not clean the PDF. ${error}`;
+  } else if (shownError) {
+    liveMessage = `Could not clean the PDF. ${shownError}`;
   } else if (result) {
     liveMessage = `${result.summary} ${result.name} is ready to download.`;
   } else if (fields !== null) {
@@ -208,8 +218,10 @@ export default function PdfMetadataTool() {
         : `PDF loaded. ${fields.length} metadata ${fields.length === 1 ? "field" : "fields"} found.`;
   }
 
-  const reading = file !== null && status === "loading";
-  const canRun = file !== null && fields !== null && !error && !isWorking;
+  const reading =
+    checked.checking || (previewFile !== null && status === "loading");
+  const canRun =
+    previewFile !== null && fields !== null && !shownError && !isWorking;
 
   return (
     <ToolPage>
@@ -233,7 +245,7 @@ export default function PdfMetadataTool() {
               />
               Choose PDF
             </Button>
-            {(file || result || error) && (
+            {(file || result || shownError) && (
               <Button
                 type="button"
                 variant="ghost"
@@ -253,16 +265,16 @@ export default function PdfMetadataTool() {
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
-          {error && (
+          {shownError && (
             <AlertBox variant="error" role="presentation">
-              <span>{error}</span>
-              {errorDetail && (
+              <span>{shownError}</span>
+              {shownDetail && (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-[12px] opacity-80">
                     Engine output
                   </summary>
                   <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
-                    {errorDetail}
+                    {shownDetail}
                   </pre>
                 </details>
               )}
@@ -319,7 +331,7 @@ export default function PdfMetadataTool() {
               </FileDropZone>
             </div>
 
-            {file && !error && (
+            {file && !shownError && (
               <div>
                 <ToolLabel>Metadata in this file</ToolLabel>
                 {reading || fields === null ? (

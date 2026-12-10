@@ -7,6 +7,8 @@ import {
   MAX_IMAGE_PAGES,
   renderScale,
   resolveImagePages,
+  setJpegDpi,
+  setPngDpi,
 } from "./pdf-to-image";
 
 describe("pdf-to-image: render scale", () => {
@@ -59,5 +61,47 @@ describe("pdf-to-image: naming", () => {
 
   it("names the archive", () => {
     expect(archiveFileName("deck.PDF")).toBe("deck-images.zip");
+  });
+});
+
+describe("pdf-to-image: physical resolution", () => {
+  /** Smallest PNG shape that matters here: signature, IHDR, IEND. */
+  const png = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48,
+    0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xde,
+    0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  ]);
+
+  it("inserts a pHYs chunk after IHDR with a correct CRC", () => {
+    const out = setPngDpi(png, 300);
+    expect(out.length).toBe(png.length + 21);
+    const view = new DataView(out.buffer);
+    expect(String.fromCharCode(...out.subarray(37, 41))).toBe("pHYs");
+    // 300 DPI = 11811 pixels per metre.
+    expect(view.getUint32(41)).toBe(11811);
+    expect(view.getUint32(45)).toBe(11811);
+    expect(out[49]).toBe(1);
+    // CRC-32 of "pHYs" + data, computed independently.
+    expect(view.getUint32(50)).toBe(0x78a53f76);
+    expect(Array.from(out.subarray(54))).toEqual(Array.from(png.subarray(33)));
+  });
+
+  it("leaves a PNG that already has pHYs, or a non-PNG, alone", () => {
+    const once = setPngDpi(png, 300);
+    expect(setPngDpi(once, 150)).toBe(once);
+    const other = new Uint8Array([1, 2, 3]);
+    expect(setPngDpi(other, 300)).toBe(other);
+  });
+
+  it("sets JFIF density in dots per inch", () => {
+    const jfif = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1,
+      0, 1, 0, 0,
+    ]);
+    const out = setJpegDpi(jfif, 300);
+    expect(out[13]).toBe(1);
+    expect((out[14] << 8) | out[15]).toBe(300);
+    expect((out[16] << 8) | out[17]).toBe(300);
+    expect(jfif[13]).toBe(0); // the input is not modified
   });
 });

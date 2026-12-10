@@ -30,7 +30,7 @@ export const TRANSFORM_OUTPUT_PATH = "out.pdf";
  * Which flag allowlist the worker applies. Keep in sync with `ALLOWED` in the
  * worker; an operation it does not know is refused.
  */
-export type TransformOperation = "compress" | "rotate" | "metadata";
+export type TransformOperation = "compress" | "rotate" | "metadata" | "check";
 
 export type TransformErrorCode =
   | "not-a-pdf"
@@ -68,7 +68,8 @@ export interface TransformWorkerRequest {
 
 /** Raw worker report; `interpretTransformResponse` classifies it. */
 export interface TransformWorkerResponse {
-  stage: "startup" | "inspect" | "run";
+  /** "checked" answers a `check` request: the input is readable and unencrypted. */
+  stage: "startup" | "inspect" | "run" | "checked";
   exitCode: number;
   /** Combined stdout/stderr captured from qpdf. */
   output: string;
@@ -186,6 +187,11 @@ export function interpretTransformResponse(
     };
   }
 
+  if (stage === "checked") {
+    // Only a `check` request ends here, and it never carries output bytes.
+    return { ok: true, bytes: new Uint8Array(0), warnings: [] };
+  }
+
   if (!isQpdfSuccess(exitCode)) {
     return classifyTransformError(output, exitCode, wording);
   }
@@ -253,7 +259,7 @@ export function pdfStem(originalName: string): string {
 }
 
 /**
- * Run one transform in a fresh worker.
+ * Run one request in a fresh worker.
  *
  * A fresh worker per run drops the file's bytes as soon as it answers. The
  * returned `cancel` terminates it; a cancelled run never settles, so a caller
@@ -299,6 +305,49 @@ export function runTransform(
     cancel: () => {
       settled = true;
       worker.terminate();
+    },
+  };
+}
+
+/**
+ * Ask qpdf whether a chosen file may be used at all, before anything shows it.
+ *
+ * pdf.js opens a PDF protected only by an owner password, and can report
+ * such a file as unrestricted when its permission field is unreadable. So the
+ * decision is qpdf's, made once on selection: the size limit, the PDF header,
+ * then `--show-encryption`. Only a file that passes is handed to pdf.js for
+ * thumbnails, metadata or rendering.
+ */
+export function checkPdfFile(
+  file: File,
+  wording: TransformWording,
+): { promise: Promise<TransformFailure | null>; cancel: () => void } {
+  let cancelInner: (() => void) | null = null;
+  let cancelled = false;
+
+  const promise = (async (): Promise<TransformFailure | null> => {
+    const early = validateTransformMetadata(file.size);
+    if (early) return early;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const invalid = validateTransformInput(bytes);
+    if (invalid) return invalid;
+    if (cancelled) return new Promise<never>(() => {});
+    const run = runTransform(
+      "check",
+      bytes,
+      ["--", TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH],
+      wording,
+    );
+    cancelInner = run.cancel;
+    const result = await run.promise;
+    return result.ok ? null : result;
+  })();
+
+  return {
+    promise,
+    cancel: () => {
+      cancelled = true;
+      cancelInner?.();
     },
   };
 }

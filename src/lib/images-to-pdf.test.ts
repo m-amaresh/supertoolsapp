@@ -10,15 +10,20 @@ import {
   rgbaToRgbOnWhite,
 } from "./images-to-pdf";
 
-/** A JPEG header: SOI, optional APP1 Exif with orientation, SOF0, then SOS. */
+/**
+ * A JPEG skeleton: SOI, optional APP1 Exif with orientation (before or after
+ * the frame header), SOF0, SOS, a byte of scan data and, unless truncated, EOI.
+ */
 function jpegHeader(
   width: number,
   height: number,
   components: number,
   orientation?: number,
   littleEndian = false,
+  { exifAfterFrame = false, truncated = false } = {},
 ): Uint8Array {
   const bytes: number[] = [0xff, 0xd8];
+  const exif: number[] = [];
   if (orientation !== undefined) {
     const u16 = (v: number) =>
       littleEndian ? [v & 255, v >> 8] : [v >> 8, v & 255];
@@ -39,8 +44,9 @@ function jpegHeader(
     ];
     const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
     const length = payload.length + 2;
-    bytes.push(0xff, 0xe1, length >> 8, length & 255, ...payload);
+    exif.push(0xff, 0xe1, length >> 8, length & 255, ...payload);
   }
+  if (!exifAfterFrame) bytes.push(...exif);
   bytes.push(
     0xff,
     0xc0,
@@ -54,7 +60,9 @@ function jpegHeader(
     components,
   );
   for (let c = 0; c < components; c += 1) bytes.push(c + 1, 0x11, 0);
-  bytes.push(0xff, 0xda, 0, 2);
+  if (exifAfterFrame) bytes.push(...exif);
+  if (truncated) return new Uint8Array(bytes);
+  bytes.push(0xff, 0xda, 0, 2, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd9);
   return new Uint8Array(bytes);
 }
 
@@ -65,12 +73,35 @@ describe("images-to-pdf: JPEG inspection", () => {
       height: 480,
       components: 3,
       orientation: 1,
+      complete: true,
     });
   });
 
   it("reads EXIF orientation in both byte orders", () => {
     expect(readJpegInfo(jpegHeader(10, 20, 3, 6))?.orientation).toBe(6);
     expect(readJpegInfo(jpegHeader(10, 20, 3, 8, true))?.orientation).toBe(8);
+  });
+
+  it("finds an orientation that follows the frame header", () => {
+    const info = readJpegInfo(
+      jpegHeader(30, 20, 3, 6, false, { exifAfterFrame: true }),
+    );
+    expect(info?.orientation).toBe(6);
+    expect(canEmbedJpeg(info)).toBe(false);
+  });
+
+  it("does not embed a JPEG cut off after its headers", () => {
+    expect(
+      readJpegInfo(
+        jpegHeader(30, 20, 3, undefined, false, { truncated: true }),
+      ),
+    ).toBeNull();
+    // Scan present but no end-of-image marker.
+    const header = jpegHeader(30, 20, 3);
+    const cut = header.subarray(0, header.length - 2);
+    const info = readJpegInfo(cut);
+    expect(info?.complete).toBe(false);
+    expect(canEmbedJpeg(info)).toBe(false);
   });
 
   it("rejects things that are not JPEGs", () => {

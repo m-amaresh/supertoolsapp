@@ -127,8 +127,11 @@ Specifically:
 Page previews are drawn by pdf.js, whose worker is also served same-origin,
 from `public/pdfjs/`.
 
-Once the page and the engine have loaded, every PDF tool works with no network
-connection at all.
+No PDF tool needs a server to do its work. That is not the same as working
+offline: each run starts a fresh engine, and the browser may revalidate the
+engine's files with the site before reusing them, so most tools need a
+connection while in use. Image to PDF, which loads nothing after the page, is
+the exception.
 
 ## Browser Storage
 

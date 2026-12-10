@@ -168,14 +168,20 @@ export function collectMetadataFields(
     fields.push({ source: "info", label, value: clip(shown) });
   }
 
-  // pdf.js gathers non-standard Info keys under `Custom`.
+  // pdf.js gathers non-standard Info keys under `Custom` — a Map in pdf.js
+  // 6, a plain object in older builds. Object.entries on a Map is empty, which
+  // silently dropped every custom field.
   const custom = info.Custom;
-  if (custom && typeof custom === "object") {
-    for (const [key, raw] of Object.entries(custom)) {
-      const value = stringify(raw);
-      if (value !== null) {
-        fields.push({ source: "info", label: key, value: clip(value) });
-      }
+  const customEntries: [string, unknown][] =
+    custom instanceof Map
+      ? [...custom.entries()].map(([key, value]) => [String(key), value])
+      : custom && typeof custom === "object"
+        ? Object.entries(custom)
+        : [];
+  for (const [key, raw] of customEntries) {
+    const value = stringify(raw);
+    if (value !== null) {
+      fields.push({ source: "info", label: key, value: clip(value) });
     }
   }
 

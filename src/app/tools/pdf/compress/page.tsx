@@ -340,8 +340,8 @@ export default function PdfCompressTool() {
                 {describeOutcome(result.outcome)}. The file is already about as
                 compact as qpdf can make it
                 {result.level !== "strong"
-                  ? ". Try Strong if it contains large images that are not already JPEG."
-                  : ". Its images are probably already JPEG, which this tool does not downsample."}
+                  ? ". Try Strong if it contains large images."
+                  : ". Its images are already compressed about as far as JPEG quality 50 goes, and this tool does not lower their resolution."}
               </span>
             </AlertBox>
           )}
@@ -474,9 +474,11 @@ export default function PdfCompressTool() {
         <strong className="font-semibold text-foreground">
           This tool does not lower image resolution.
         </strong>{" "}
-        Scanned documents whose pages are already JPEG will shrink very little.
-        Compressing also rewrites the file, so a digital signature on it will no
-        longer validate — keep the signed original.
+        Balanced and Strong re-encode large images as JPEG at the same
+        resolution, which helps most when they were saved at high quality;
+        heavily compressed scans have little left to give. Compressing also
+        rewrites the file, so a digital signature on it will no longer validate
+        — keep the signed original.
       </ToolFootnote>
 
       <ToolFootnote className="mt-2">

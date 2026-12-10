@@ -28,6 +28,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import {
   describeRotation,
   formatBytes,
@@ -43,6 +44,8 @@ import {
 } from "@/lib/pdf-rotate";
 import { summarizePages } from "@/lib/pdf-split";
 import { toolName } from "@/lib/tools";
+
+const WORDING = { verb: "rotate", noun: "Rotation" };
 
 const directionOptions: { value: RotateDirection; label: string }[] = [
   { value: "right", label: "90° right" },
@@ -64,7 +67,8 @@ interface RotatedResult {
 }
 
 export default function PdfRotateTool() {
-  const [file, setFile] = useState<File | null>(null);
+  const checked = useCheckedPdf(WORDING);
+  const { file, previewFile } = checked;
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [direction, setDirection] = useState<RotateDirection>("right");
   const [scope, setScope] = useState<RotateScope>("all");
@@ -104,14 +108,15 @@ export default function PdfRotateTool() {
     setResult(null);
   }, []);
 
+  const { select } = checked;
   const selectFile = useCallback(
     (next: File | null) => {
       resetOutput();
-      setFile(next);
+      select(next);
       setPageCount(null);
       setViewerPage(null);
     },
-    [resetOutput],
+    [resetOutput, select],
   );
 
   const handleLoaded = useCallback((count: number) => {
@@ -133,7 +138,10 @@ export default function PdfRotateTool() {
   }, [pageCount, scope, spec]);
 
   const handleRotate = useCallback(async () => {
-    if (!file || isWorking || pageCount === null || !selection?.ok) return;
+    if (!previewFile || isWorking || pageCount === null || !selection?.ok) {
+      return;
+    }
+    const file = previewFile;
 
     resetOutput();
     const invalidMetadata = validateRequestMetadata(file.size);
@@ -188,13 +196,18 @@ export default function PdfRotateTool() {
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [direction, file, isWorking, pageCount, resetOutput, selection]);
+  }, [direction, isWorking, pageCount, previewFile, resetOutput, selection]);
+
+  const shownError = error ?? checked.error;
+  const shownDetail = error ? errorDetail : checked.errorDetail;
 
   let liveMessage = "";
-  if (isWorking) {
+  if (checked.checking) {
+    liveMessage = "Checking the PDF, please wait.";
+  } else if (isWorking) {
     liveMessage = "Rotating pages, please wait.";
-  } else if (error) {
-    liveMessage = `Could not rotate the PDF. ${error}`;
+  } else if (shownError) {
+    liveMessage = `Could not rotate the PDF. ${shownError}`;
   } else if (result) {
     liveMessage = `${result.summary} ${result.name} is ready to download.`;
   } else if (pageCount !== null) {
@@ -203,7 +216,7 @@ export default function PdfRotateTool() {
 
   const listed =
     selection?.ok && scope === "range" ? summarizePages(selection.pages) : null;
-  const canRun = file !== null && selection?.ok === true && !isWorking;
+  const canRun = previewFile !== null && selection?.ok === true && !isWorking;
 
   return (
     <ToolPage>
@@ -227,7 +240,7 @@ export default function PdfRotateTool() {
               />
               Choose PDF
             </Button>
-            {(file || result || error) && (
+            {(file || result || shownError) && (
               <Button
                 type="button"
                 variant="ghost"
@@ -272,16 +285,16 @@ export default function PdfRotateTool() {
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
-          {error && (
+          {shownError && (
             <AlertBox variant="error" role="presentation">
-              <span>{error}</span>
-              {errorDetail && (
+              <span>{shownError}</span>
+              {shownDetail && (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-[12px] opacity-80">
                     Engine output
                   </summary>
                   <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
-                    {errorDetail}
+                    {shownDetail}
                   </pre>
                 </details>
               )}
@@ -342,7 +355,7 @@ export default function PdfRotateTool() {
               </FileDropZone>
 
               <PdfPagePreview
-                file={file}
+                file={previewFile}
                 selected={selection?.ok ? selection.pages : null}
                 rotation={rotationDegrees(direction)}
                 selectionHint="Highlighted pages will turn as shown."
@@ -438,7 +451,7 @@ export default function PdfRotateTool() {
       </ToolFootnote>
 
       <PdfViewerDialog
-        file={viewerPage !== null ? file : null}
+        file={viewerPage !== null ? previewFile : null}
         initialPage={viewerPage ?? 1}
         onClose={() => setViewerPage(null)}
       />

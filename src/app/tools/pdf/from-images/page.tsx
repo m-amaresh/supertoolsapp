@@ -32,7 +32,9 @@ import {
   canEmbedJpeg,
   imagesPdfFileName,
   layoutPage,
+  MAX_IMAGE_PIXELS,
   MAX_IMAGES,
+  MAX_PREPARED_BYTES,
   type PageSize,
   type PdfImage,
   readJpegInfo,
@@ -82,6 +84,30 @@ async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
+ * An image's size in pixels, from its header. The browser reports it once
+ * the header is parsed, without decoding the pixels.
+ */
+function imageSize(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(
+        new Error(
+          `${file.name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`,
+        ),
+      );
+    };
+    image.src = url;
+  });
+}
+
+/**
  * Turn one file into something the PDF writer can embed.
  *
  * A plain upright JPEG goes in untouched. Everything else is decoded by the
@@ -95,7 +121,7 @@ async function prepareImage(
 ): Promise<{ image: PdfImage; reduced: boolean }> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const info = readJpegInfo(bytes);
-  if (canEmbedJpeg(info)) {
+  if (info && canEmbedJpeg(info)) {
     return {
       image: {
         kind: "jpeg",
@@ -108,27 +134,42 @@ async function prepareImage(
     };
   }
 
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
+  // Size first, from the header, so an enormous image is refused before the
+  // browser allocates four bytes per pixel for it.
+  // EXIF orientations 5–8 are quarter turns: the decoded image is the
+  // header's size transposed.
+  const natural = info
+    ? info.orientation >= 5
+      ? { width: info.height, height: info.width }
+      : { width: info.width, height: info.height }
+    : await imageSize(file);
+  const pixels = natural.width * natural.height;
+  if (pixels > MAX_IMAGE_PIXELS) {
     throw new Error(
-      `${file.name} could not be read as an image. Use JPG, PNG, WebP, GIF or BMP.`,
+      `${file.name} is ${natural.width} × ${natural.height} pixels, more than the ${MAX_IMAGE_PIXELS / 1_000_000} megapixels this tool will decode in a browser tab. Scale it down first.`,
     );
   }
 
-  let reduced = false;
-  const pixels = bitmap.width * bitmap.height;
-  if (pixels > MAX_CANVAS_PIXELS) {
-    const shrink = Math.sqrt(MAX_CANVAS_PIXELS / pixels);
-    const resized = await createImageBitmap(bitmap, {
-      resizeWidth: Math.max(1, Math.floor(bitmap.width * shrink)),
-      resizeHeight: Math.max(1, Math.floor(bitmap.height * shrink)),
-      resizeQuality: "high",
-    });
-    bitmap.close();
-    bitmap = resized;
-    reduced = true;
+  // Past the canvas limit, have the browser decode straight to the smaller
+  // size rather than decoding in full and shrinking afterwards.
+  const reduced = pixels > MAX_CANVAS_PIXELS;
+  const shrink = reduced ? Math.sqrt(MAX_CANVAS_PIXELS / pixels) : 1;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(
+      file,
+      reduced
+        ? {
+            resizeWidth: Math.max(1, Math.floor(natural.width * shrink)),
+            resizeHeight: Math.max(1, Math.floor(natural.height * shrink)),
+            resizeQuality: "high",
+          }
+        : undefined,
+    );
+  } catch {
+    throw new Error(
+      `${file.name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`,
+    );
   }
 
   const canvas = document.createElement("canvas");
@@ -304,9 +345,16 @@ export default function ImagesToPdfTool() {
         layout: ReturnType<typeof layoutPage>;
       }[] = [];
       const reduced: string[] = [];
+      let preparedBytes = 0;
       for (const [index, queued] of queue.entries()) {
         const prepared = await prepareImage(queued.file);
         if (attempt !== attemptRef.current) return;
+        preparedBytes += prepared.image.bytes.length;
+        if (preparedBytes > MAX_PREPARED_BYTES) {
+          throw new Error(
+            `The images come to more than ${formatBytes(MAX_PREPARED_BYTES)} once prepared, by ${queued.file.name}. Build the PDF from fewer images at a time.`,
+          );
+        }
         if (prepared.reduced) reduced.push(queued.file.name);
         pages.push({
           image: prepared.image,
@@ -593,9 +641,10 @@ export default function ImagesToPdfTool() {
       <ToolFootnote>
         JPG photos go into the PDF exactly as they are, with no re-compression,
         so nothing is lost and the file stays close to the photos&apos; size.
-        Other formats are stored losslessly; transparent areas become white.
-        &ldquo;Fit image&rdquo; makes each page the size of its picture; A4 and
-        Letter turn to match each image and leave a half-inch margin.
+        Other formats are stored losslessly, scaled down only past about 16
+        megapixels; transparent areas become white. &ldquo;Fit image&rdquo;
+        makes each page the size of its picture; A4 and Letter turn to match
+        each image and leave a half-inch margin.
       </ToolFootnote>
 
       <ToolFootnote className="mt-2">
