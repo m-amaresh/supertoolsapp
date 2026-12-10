@@ -155,4 +155,9 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     cannotDrive:
       "needs a real PDF set on a file input and a Web Worker; driven to a real result, and to a real ZIP, in pdf-split.test.ts instead",
   },
+  {
+    route: "/tools/pdf/compress",
+    cannotDrive:
+      "needs a real PDF set on a file input and a Web Worker; the qpdf argument contract is driven against the real engine in pdf-compress-engine.test.ts instead",
+  },
 ];

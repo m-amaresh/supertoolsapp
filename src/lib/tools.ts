@@ -35,6 +35,7 @@ export type ToolIconKey =
   | "filePdf"
   | "layerGroup"
   | "scissors"
+  | "compress"
   | "signature";
 
 export interface ToolDefinition {
@@ -337,6 +338,19 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "Splitter",
     sidebarOrder: 4,
     icon: "scissors",
+  },
+  {
+    name: "PDF Compressor",
+    description:
+      "Reduce a PDF's file size, losslessly or by re-encoding images",
+    href: "/tools/pdf/compress",
+    available: true,
+    featured: true,
+    homeOrder: 35,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Compressor",
+    sidebarOrder: 5,
+    icon: "compress",
   },
 
   // ── Data ──

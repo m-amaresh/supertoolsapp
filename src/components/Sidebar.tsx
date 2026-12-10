@@ -8,6 +8,7 @@ import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
+import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
@@ -65,6 +66,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   filePdf: faFilePdf,
   layerGroup: faLayerGroup,
   scissors: faScissors,
+  compress: faCompress,
   signature: faSignature,
 };
 

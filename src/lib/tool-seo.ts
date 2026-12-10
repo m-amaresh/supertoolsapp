@@ -227,6 +227,14 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "split pdf by range",
     "split pdf no upload",
   ],
+  "/tools/pdf/compress": [
+    "compress pdf",
+    "reduce pdf size",
+    "pdf compressor",
+    "shrink pdf file",
+    "lossless pdf compression",
+    "compress pdf no upload",
+  ],
 };
 
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
@@ -1509,6 +1517,63 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is there a file size limit?",
         answer:
           "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory during encryption, and larger files would risk exhausting the tab.",
+      },
+    ],
+  },
+  "/tools/pdf/compress": {
+    about:
+      "Reduce the size of a PDF entirely inside your browser. Lossless mode repacks the document's internal objects into compressed object streams and recompresses every stream at the highest level, so nothing visible changes. Balanced and Strong go further and re-encode large images as JPEG, keeping each new image only when it actually comes out smaller. Compression runs through a WebAssembly build of qpdf, the long-standing open-source PDF toolkit, executing in a Web Worker on your own device. Most online PDF compressors upload your file to a server; this one never transmits it. The size before and after is shown, and if the result is no smaller the tool says so instead of handing you a rewritten copy of the same file.",
+    howToUse: [
+      "Drop your PDF onto the upload area, or choose a file from your device.",
+      "Pick Lossless to keep every pixel, Balanced for a sensible default, or Strong for the smallest file.",
+      "Select Compress PDF and wait while the file is rewritten.",
+      "Check the before and after sizes, then download the compressed copy.",
+    ],
+    items: [
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer:
+          "No. The file is read directly in your browser and compressed by a WebAssembly module running in a Web Worker on your device. Nothing is transmitted anywhere, and the worker is terminated as soon as the result is ready.",
+      },
+      {
+        question: "What is the difference between the three levels?",
+        answer:
+          "Lossless only changes how the file is stored: objects are packed into compressed object streams and every stream is recompressed at the highest level. Balanced does the same and re-encodes large images as JPEG at quality 75, which is hard to tell apart from the original for photographs. Strong uses JPEG quality 50, which is smaller and shows artefacts on close inspection. Text, vector graphics and fonts are never degraded at any level.",
+      },
+      {
+        question: "How much smaller will my PDF get?",
+        answer:
+          "It depends entirely on what is inside. Files written by older or simpler software, with streams stored raw or lightly compressed, can shrink noticeably even in Lossless mode. Documents with large uncompressed or PNG-style images can shrink much more under Balanced or Strong. A file that has already been optimised may not shrink at all, and the tool tells you when that happens rather than offering a copy that is no better.",
+      },
+      {
+        question: "Why did my scanned PDF barely shrink?",
+        answer:
+          "Scanners almost always store pages as JPEG already, and this tool does not lower image resolution — it only re-encodes images that are not JPEG. Substantially shrinking a scan means resampling every page to a lower DPI, which needs a full rendering engine such as Ghostscript. That is a deliberate limit: it keeps the engine small and the processing entirely on your device.",
+      },
+      {
+        question: "Is the text still selectable after compression?",
+        answer:
+          "Yes. Unlike compressors that turn every page into a picture, this one never rasterises pages. Text stays searchable and selectable, links keep working, and vector graphics stay sharp.",
+      },
+      {
+        question: "Can I compress a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then compress the result here. Compressing an encrypted file in place would either silently keep or silently drop its restrictions, and neither should happen without you choosing it.",
+      },
+      {
+        question: "Does compressing a signed PDF break the signature?",
+        answer:
+          "Yes. A digital signature covers the exact bytes of the file, and compression rewrites them, so the signature will no longer validate. Keep the signed original for anything where the signature matters.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Yes. Once the page and its WebAssembly module have loaded, compressing a file requires no network connection at all.",
+      },
+      {
+        question: "Is there a file size limit?",
+        answer:
+          "Files up to 100 MB are accepted. The limit exists because the PDF is held in browser memory during compression, and larger files would risk exhausting the tab.",
       },
     ],
   },

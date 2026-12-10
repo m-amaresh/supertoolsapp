@@ -102,12 +102,13 @@ be logged as analytics data.
 
 ## The PDF Tools
 
-The four PDF tools — password remover, password protector, merger and
-splitter — are worth calling out, because this is the category where hosted
-tools most often claim privacy they do not deliver. Most online PDF unlockers
-and protectors upload the document _and its password_ to a server, and most
-online mergers and splitters upload every file — contracts, statements,
-scans — purely to staple pages together or pull them apart.
+The five PDF tools — password remover, password protector, merger, splitter
+and compressor — are worth calling out, because this is the category where
+hosted tools most often claim privacy they do not deliver. Most online PDF
+unlockers and protectors upload the document _and its password_ to a server,
+and most online mergers, splitters and compressors upload every file —
+contracts, statements, scans — purely to staple pages together, pull them
+apart or make them smaller.
 
 These do not. Each file is read with `File.arrayBuffer()`, transferred into a
 Web Worker, and processed there by a WebAssembly build of qpdf. Specifically:

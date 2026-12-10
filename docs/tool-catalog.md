@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-34 public tools
+35 public tools
 
 ## Routes by Category
 
@@ -54,6 +54,7 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/pdf/encrypt`
 - `/tools/pdf/merge`
 - `/tools/pdf/split`
+- `/tools/pdf/compress`
 
 ### Data (`/tools/category/data`)
 
