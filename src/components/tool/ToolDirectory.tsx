@@ -1,9 +1,11 @@
 "use client";
 
 import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons/faMagnifyingGlass";
+import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRef, useState } from "react";
 import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
+import { ToolAction } from "@/components/tool/ToolFields";
 import { homeTools, toolCategories } from "@/lib/tools";
 
 const tools = homeTools
@@ -127,13 +129,13 @@ export function ToolDirectory() {
             {matches.length} {matches.length === 1 ? "tool" : "tools"}
           </span>
           {filtered && (
-            <button
-              type="button"
+            <ToolAction
+              icon={faXmark}
               onClick={clearFilters}
-              className="ml-auto min-h-9 rounded-md px-2 text-sm font-medium text-primary hover:underline"
+              className="ml-auto"
             >
               Clear filters
-            </button>
+            </ToolAction>
           )}
         </div>
         {matches.length ? (

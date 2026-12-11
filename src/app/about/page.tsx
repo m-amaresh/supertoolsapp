@@ -83,10 +83,7 @@ export default function AboutPage() {
               protected document. Every tool here does its work with JavaScript
               and WebAssembly running on your own machine, so the payload has no
               reason to leave it. The{" "}
-              <Link
-                href="/privacy"
-                className="text-foreground underline underline-offset-2 hover:text-primary"
-              >
+              <Link href="/privacy" className="text-link">
                 privacy page
               </Link>{" "}
               sets out exactly what that promise covers and what it does not.
@@ -103,7 +100,7 @@ export default function AboutPage() {
                 href={AUTHOR_URL}
                 target="_blank"
                 rel="noopener"
-                className="text-foreground underline underline-offset-2 hover:text-primary"
+                className="text-link"
               >
                 {AUTHOR_NAME}
               </a>
@@ -117,7 +114,7 @@ export default function AboutPage() {
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-foreground underline underline-offset-2 hover:text-primary"
+                className="text-link"
               >
                 Read the source on GitHub
               </a>

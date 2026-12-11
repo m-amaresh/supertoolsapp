@@ -85,7 +85,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             <li>
               <Link
                 href="/"
-                className="inline-flex min-h-6 items-center transition-colors hover:text-primary"
+                className="inline-flex min-h-6 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 Home
               </Link>

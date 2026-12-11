@@ -144,7 +144,13 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
     >
       {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value}>
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          // A filled selection: the default tint is too close to the
+          // unselected options to tell which one is on.
+          className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90"
+        >
           {option.label}
         </ToggleGroupItem>
       ))}

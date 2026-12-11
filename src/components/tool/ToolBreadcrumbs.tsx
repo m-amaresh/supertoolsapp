@@ -45,7 +45,7 @@ export function ToolBreadcrumbs({ path }: ToolBreadcrumbsProps) {
         <li>
           <Link
             href="/"
-            className="inline-flex min-h-6 min-w-6 items-center justify-center transition-colors hover:text-foreground"
+            className="inline-flex min-h-6 min-w-6 items-center justify-center underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             Home
           </Link>
@@ -56,7 +56,7 @@ export function ToolBreadcrumbs({ path }: ToolBreadcrumbsProps) {
         <li>
           <Link
             href={categoryPath}
-            className="inline-flex min-h-6 min-w-6 items-center justify-center transition-colors hover:text-foreground"
+            className="inline-flex min-h-6 min-w-6 items-center justify-center underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             {tool.sidebarCategory}
           </Link>

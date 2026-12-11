@@ -108,6 +108,18 @@
 @utility slide-in-from-right-2 {
   --tw-enter-translate-x: 0.5rem;
 }
+/* An inline text link: underlined at rest, with an underline that thickens
+   on hover, since a colour change between two near-black inks is invisible. */
+@utility text-link {
+  color: var(--foreground);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: var(--foreground);
+    text-decoration-thickness: 2px;
+  }
+}
 @utility site-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -167,18 +179,18 @@
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
-  --primary: #171717;
+  --primary: #1c2230;
   --primary-foreground: #ffffff;
-  --secondary: #efefef;
+  --secondary: #edf0f4;
   --secondary-foreground: var(--foreground);
   --muted: #f1f3f7;
   --muted-foreground: #505b6d;
-  --accent: #ededed;
-  --accent-foreground: #171717;
+  --accent: #e4e8ef;
+  --accent-foreground: var(--foreground);
   --border: #dce1e9;
-  --border-strong: #a8b1bf;
-  --input: #a8b1bf;
-  --ring: #525252;
+  --border-strong: #868fa0;
+  --input: #868fa0;
+  --ring: #4a5468;
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.62 0.17 150);
@@ -249,18 +261,18 @@
   --card-foreground: var(--foreground);
   --popover: #222833;
   --popover-foreground: var(--foreground);
-  --primary: #e5e5e5;
-  --primary-foreground: #171717;
-  --secondary: #303030;
+  --primary: #e6e9f0;
+  --primary-foreground: #171b23;
+  --secondary: #2a3140;
   --secondary-foreground: var(--foreground);
   --muted: #242a36;
   --muted-foreground: #b7c0d1;
-  --accent: #333333;
-  --accent-foreground: #fafafa;
+  --accent: #2e3646;
+  --accent-foreground: var(--foreground);
   --border: #353d4b;
   --border-strong: #697589;
   --input: #697589;
-  --ring: #c2c2c2;
+  --ring: #c2c9d6;
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.76 0.14 150);

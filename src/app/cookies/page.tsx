@@ -55,10 +55,7 @@ export default function CookiesPage() {
             </p>
           )}
           <p>
-            <Link
-              href="/privacy"
-              className="text-foreground underline underline-offset-2 hover:text-primary"
-            >
+            <Link href="/privacy" className="text-link">
               Read the privacy policy
             </Link>
           </p>

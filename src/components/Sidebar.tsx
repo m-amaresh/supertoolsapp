@@ -117,7 +117,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             href="/"
             onClick={onClose}
             aria-current={pathname === "/" ? "page" : undefined}
-            className="mb-5 flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+            className="relative mb-5 flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-r-full aria-[current=page]:before:bg-foreground"
           >
             <FontAwesomeIcon
               icon={faTableCellsLarge}
@@ -158,8 +158,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                             aria-current={isActive ? "page" : undefined}
                             className={`flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                               isActive
-                                ? "bg-accent font-semibold text-accent-foreground"
-                                : "font-medium text-foreground hover:bg-muted"
+                                ? // The bar carries the state: a tint alone is too
+                                  // close to the panel to see (WCAG 1.4.11).
+                                  "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-foreground bg-accent font-semibold text-accent-foreground"
+                                : "font-medium text-foreground hover:bg-accent"
                             }`}
                           >
                             <span
@@ -172,7 +174,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                             {tool.sidebarLabel}
                           </Link>
                         ) : (
-                          <span className="flex min-h-10 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground">
+                          <span className="flex min-h-9 cursor-not-allowed items-center gap-3 rounded-md px-3 py-1.5 text-sm text-muted-foreground">
                             <span className="opacity-65">
                               <ToolIcon icon={tool.icon} className="size-4" />
                             </span>

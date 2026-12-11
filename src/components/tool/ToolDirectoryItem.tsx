@@ -45,7 +45,7 @@ export function ToolDirectoryItem({
         )}
       </span>
       <span className="min-w-0">
-        <span className="block font-semibold leading-snug text-foreground group-hover:text-primary">
+        <span className="block font-semibold leading-snug text-foreground underline-offset-4 group-hover:underline">
           {tool.name}
         </span>
         <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">

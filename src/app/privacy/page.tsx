@@ -124,10 +124,7 @@ export default function PrivacyPage() {
               </>
             )}
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-              <Link
-                href="/cookies"
-                className="text-foreground underline underline-offset-2 hover:text-primary"
-              >
+              <Link href="/cookies" className="text-link">
                 About cookie preferences
               </Link>
             </p>
@@ -205,10 +202,7 @@ export default function PrivacyPage() {
                 ? " and, where analytics is enabled, to Google's measurement endpoints — nothing else"
                 : ""}
               . See the{" "}
-              <Link
-                href="/about"
-                className="text-foreground underline underline-offset-2 hover:text-primary"
-              >
+              <Link href="/about" className="text-link">
                 about page
               </Link>{" "}
               for the project background.

@@ -234,7 +234,7 @@ export default function JwtDecoder() {
         <Link
           prefetch={false}
           href="/tools/encode/jwt-verify"
-          className="inline-flex min-h-6 items-center text-foreground underline underline-offset-2 hover:text-primary"
+          className="inline-flex min-h-6 items-center text-link"
         >
           JWT Verifier &amp; Signer
         </Link>
