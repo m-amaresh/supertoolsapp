@@ -1,13 +1,11 @@
 "use client";
 
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
   ToolEmptyState,
@@ -25,7 +23,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,35 +133,6 @@ export default function TimestampConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {/* Ghost, not the default filled variant: timestamp is a live
-                tool, so nothing here should read as the primary action. This
-                fills the input rather than computing anything. */}
-            <Button type="button" variant="ghost" onClick={handleUseNow}>
-              <FontAwesomeIcon
-                icon={faClock}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Use current time
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {(input || formats) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Timezone" htmlFor="timestamp-timezone">
             <ToolbarSelect
@@ -217,13 +185,12 @@ export default function TimestampConverter() {
           </ToolPresets>
 
           <div className="rounded-lg border border-border bg-muted/40 p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <ToolMeta>Current Time</ToolMeta>
+            <ToolFieldHeader label="Current Time" className="mb-3">
               <div className="flex items-center gap-1.5">
                 <span className="bg-success h-2 w-2 animate-pulse rounded-full" />
                 <span className="text-[12px] text-muted-foreground">Live</span>
               </div>
-            </div>
+            </ToolFieldHeader>
             <p className="mb-3 text-[13px] text-muted-foreground">
               Display timezone:{" "}
               <span className="font-medium">{timezoneLabel}</span>
@@ -260,9 +227,14 @@ export default function TimestampConverter() {
             label="Enter timestamp or date"
             htmlFor="timestamp-input"
           >
-            <ToolAction icon={faPaste} onClick={handlePaste}>
-              Paste
-            </ToolAction>
+            <InputActions
+              onPaste={handlePaste}
+              onClear={input || formats ? handleClear : undefined}
+            >
+              <ToolAction icon={faClock} onClick={handleUseNow}>
+                Use now
+              </ToolAction>
+            </InputActions>
           </ToolFieldHeader>
           <Input
             id="timestamp-input"

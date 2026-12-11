@@ -123,14 +123,13 @@ export default function NumberBaseConverter() {
 
         {hasResult ? (
           <div className="border-t border-border">
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>All Bases</ToolMeta>
+            <ToolFieldHeader label="All Bases" className="mb-0 px-4 py-3">
               <CopyButton
                 text={allBases
                   .map((b) => `${BASE_LABELS[b]}: ${result[b]}`)
                   .join("\n")}
               />
-            </div>
+            </ToolFieldHeader>
             <div className="divide-y divide-border">
               {allBases.map((base) => (
                 <div key={base} className="flex items-center gap-4 px-4 py-3">

@@ -1,20 +1,15 @@
 "use client";
 
 import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faPlus } from "@fortawesome/free-solid-svg-icons/faPlus";
 import { faTrash } from "@fortawesome/free-solid-svg-icons/faTrash";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
-import {
-  ToolAction,
-  ToolEmptyState,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -27,7 +22,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -130,17 +124,6 @@ export default function CidrCalculator() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2"></div>
-          <div className="flex items-center gap-2">
-            {input && (
-              <ToolAction icon={faXmark} onClick={() => setInput("")}>
-                Clear
-              </ToolAction>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Mode">
@@ -183,9 +166,10 @@ export default function CidrCalculator() {
               label={mode === "split" ? "Parent CIDR" : "CIDR or IP Address"}
               htmlFor="cidr-input"
             >
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input ? () => setInput("") : undefined}
+              />
             </ToolFieldHeader>
             <Input
               id="cidr-input"
@@ -369,7 +353,7 @@ function InfoResult({
   if (!info) {
     if (hasError) return null;
     return (
-      <ToolEmptyState icon={faNetworkWired}>
+      <ToolEmptyState icon={faNetworkWired} className="mx-4 mb-4">
         Subnet details appear here as you type
       </ToolEmptyState>
     );
@@ -377,14 +361,18 @@ function InfoResult({
 
   return (
     <div className="border-t border-border">
-      <div className="flex items-center justify-between px-4 py-3">
-        <ToolMeta>
-          IPv{info.version} · /{info.prefix}
-          {info.ipClass ? ` · Class ${info.ipClass}` : ""}
-        </ToolMeta>
+      <ToolFieldHeader
+        label={
+          <>
+            IPv{info.version} · /{info.prefix}{" "}
+            {info.ipClass ? ` · Class ${info.ipClass}` : ""}
+          </>
+        }
+        className="mb-0 px-4 py-3"
+      >
         <FlagList info={info} />
         {copyAll && <CopyButton text={copyAll} />}
-      </div>
+      </ToolFieldHeader>
 
       <div className="divide-y divide-border border-t border-border">
         <InfoRow label="Network" value={info.network} />
@@ -419,7 +407,7 @@ function SplitResult({
 }) {
   if (!hasInput || !result) {
     return (
-      <ToolEmptyState icon={faNetworkWired}>
+      <ToolEmptyState icon={faNetworkWired} className="mx-4 mb-4">
         Enter a parent CIDR and at least one subnet to split
       </ToolEmptyState>
     );

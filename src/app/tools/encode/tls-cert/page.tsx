@@ -224,13 +224,17 @@ export default function TlsCertificateViewer() {
             tabIndex={-1}
             className="border-t border-border outline-none"
           >
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>
-                Parsed {certificates.length} certificate
-                {certificates.length > 1 ? "s" : ""}
-              </ToolMeta>
+            <ToolFieldHeader
+              label={
+                <>
+                  Parsed {certificates.length} certificate{" "}
+                  {certificates.length > 1 ? "s" : ""}
+                </>
+              }
+              className="mb-0 px-4 py-3"
+            >
               {outputJson && <CopyButton text={outputJson} />}
-            </div>
+            </ToolFieldHeader>
 
             <div className="space-y-3 px-4 pb-4">
               {withStableCertificateKeys(certificates).map(({ key, cert }) => (

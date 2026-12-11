@@ -1,18 +1,12 @@
 "use client";
 
 import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox, ToolbarGroup } from "@/components/Toolbar";
-import {
-  ToolAction,
-  ToolEmptyState,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -21,11 +15,9 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -237,21 +229,6 @@ export default function RegexTester() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {(pattern || testString) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Flags">
             <div className="flex items-center gap-4">
@@ -352,9 +329,10 @@ export default function RegexTester() {
 
           <div>
             <ToolFieldHeader label="Test String" htmlFor="regex-test-string">
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={pattern || testString ? handleClear : undefined}
+              />
             </ToolFieldHeader>
             <Textarea
               id="regex-test-string"
@@ -393,13 +371,17 @@ export default function RegexTester() {
 
         {result.matches.length > 0 ? (
           <div className="border-t border-border">
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>
-                {result.matches.length} match
-                {result.matches.length > 1 ? "es" : ""} found
-              </ToolMeta>
+            <ToolFieldHeader
+              label={
+                <>
+                  {result.matches.length} match{" "}
+                  {result.matches.length > 1 ? "es" : ""} found
+                </>
+              }
+              className="mb-0 px-4 py-3"
+            >
               <CopyButton text={matchesText} />
-            </div>
+            </ToolFieldHeader>
             <div className="max-h-64 divide-y divide-border overflow-y-auto">
               {result.matches.map((match: RegexMatch, i: number) => {
                 const matchKey = `m-${match.index}-${match.length}-${match.fullMatch}`;

@@ -155,12 +155,11 @@ export default function ColorConverter() {
               />
             </div>
 
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>All Formats</ToolMeta>
+            <ToolFieldHeader label="All Formats" className="mb-0 px-4 py-3">
               <CopyButton
                 text={`HEX: ${result.hex}\nRGB: ${rgbString}\nHSL: ${hslString}\nOKLCH: ${oklchString}`}
               />
-            </div>
+            </ToolFieldHeader>
             <div className="divide-y divide-border">
               <div className="flex items-center gap-4 px-4 py-3">
                 <ToolMeta className="w-24 shrink-0">HEX</ToolMeta>

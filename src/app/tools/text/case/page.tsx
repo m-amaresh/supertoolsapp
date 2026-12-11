@@ -12,7 +12,6 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
@@ -122,10 +121,9 @@ export default function CaseConverter() {
 
         {input.trim() ? (
           <div className="border-t border-border">
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>All Conversions</ToolMeta>
+            <ToolFieldHeader label="All Conversions" className="mb-0 px-4 py-3">
               {output && <CopyButton text={output} />}
-            </div>
+            </ToolFieldHeader>
             <div className="divide-y divide-border">
               {caseOptions.map((opt) => {
                 const converted = allConversions?.[opt.value] ?? "";

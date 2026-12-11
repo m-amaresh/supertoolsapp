@@ -431,10 +431,9 @@ export default function HashGenerator() {
         {hashes ? (
           <TooltipProvider>
             <div className="border-t border-border">
-              <div className="flex items-center justify-between px-4 py-3">
-                <ToolMeta>Hash Results</ToolMeta>
+              <ToolFieldHeader label="Hash Results" className="mb-0 px-4 py-3">
                 <CopyButton text={allHashesText} />
-              </div>
+              </ToolFieldHeader>
               <div className="divide-y divide-border">
                 {hashAlgorithms.map((alg) => (
                   <div key={alg} className="flex items-start gap-4 px-4 py-3">
@@ -486,10 +485,9 @@ export default function HashGenerator() {
 
         {hmacEnabled && (
           <div className="border-t border-border">
-            <div className="flex items-center justify-between px-4 py-3">
-              <ToolMeta>HMAC Results</ToolMeta>
+            <ToolFieldHeader label="HMAC Results" className="mb-0 px-4 py-3">
               {hmacs && <CopyButton text={allHmacText} />}
-            </div>
+            </ToolFieldHeader>
 
             {hmacs ? (
               <TooltipProvider>

@@ -1,9 +1,6 @@
 "use client";
 
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -12,11 +9,8 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
-import {
-  ToolAction,
-  ToolEmptyState,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -30,7 +24,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -278,22 +271,6 @@ export default function CronParser() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2"></div>
-          <div className="flex items-center gap-2">
-            {input && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="View">
@@ -333,9 +310,10 @@ export default function CronParser() {
                   label="Cron Expression"
                   htmlFor="cron-expression"
                 >
-                  <ToolAction icon={faPaste} onClick={handlePaste}>
-                    Paste
-                  </ToolAction>
+                  <InputActions
+                    onPaste={handlePaste}
+                    onClear={input ? handleClear : undefined}
+                  />
                 </ToolFieldHeader>
                 <Input
                   id="cron-expression"

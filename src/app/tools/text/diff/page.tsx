@@ -2,16 +2,20 @@
 
 import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -22,7 +26,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -130,61 +133,6 @@ export default function TextDiff() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="default"
-              onClick={handleCompare}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={faCodeCompare}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Compare
-              <RunShortcutHint />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleSwap}
-              title="Swap left and right"
-              aria-label="Swap original and modified text"
-            >
-              <FontAwesomeIcon
-                icon={faRightLeft}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">Swap</span>
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {stats && (
-              <span className="hidden tabular-nums text-[12px] text-muted-foreground sm:inline">
-                <span className="text-success">+{stats.added}</span>
-                {" / "}
-                <span className="text-destructive">-{stats.removed}</span>
-                {" / "}
-                {stats.unchanged} unchanged
-              </span>
-            )}
-            {(left || right) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarCheckbox
             checked={options.ignoreWhitespace}
@@ -235,13 +183,14 @@ export default function TextDiff() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolMeta className="w-24 shrink-0">Original</ToolMeta>
-              <ToolAction icon={faPaste} onClick={handlePasteLeft}>
-                Paste
-              </ToolAction>
-            </div>
+            <ToolFieldHeader label="Original" htmlFor="diff-original">
+              <InputActions
+                onPaste={handlePasteLeft}
+                onClear={left || right ? handleClear : undefined}
+              />
+            </ToolFieldHeader>
             <Textarea
+              id="diff-original"
               value={left}
               onChange={(e) => {
                 setLeft(e.target.value);
@@ -257,13 +206,11 @@ export default function TextDiff() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolMeta className="w-24 shrink-0">Modified</ToolMeta>
-              <ToolAction icon={faPaste} onClick={handlePasteRight}>
-                Paste
-              </ToolAction>
-            </div>
+            <ToolFieldHeader label="Modified" htmlFor="diff-modified">
+              <InputActions onPaste={handlePasteRight} />
+            </ToolFieldHeader>
             <Textarea
+              id="diff-modified"
               value={right}
               onChange={(e) => {
                 setRight(e.target.value);
@@ -279,6 +226,32 @@ export default function TextDiff() {
           </section>
         </ToolBody>
 
+        <div className="border-t border-border p-4">
+          <ToolActions>
+            <Button
+              type="button"
+              variant="default"
+              onClick={handleCompare}
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+            >
+              <FontAwesomeIcon
+                icon={faCodeCompare}
+                className="h-3 w-3"
+                aria-hidden="true"
+              />
+              Compare
+              <RunShortcutHint />
+            </Button>
+            <ToolAction
+              icon={faRightLeft}
+              onClick={handleSwap}
+              aria-label="Swap original and modified text"
+            >
+              Swap sides
+            </ToolAction>
+          </ToolActions>
+        </div>
+
         {diff && (
           // tabIndex -1 so focus can be moved here programmatically after
           // Compare without adding the region to the tab order.
@@ -288,15 +261,29 @@ export default function TextDiff() {
             className="border-t border-border outline-none"
           >
             <div className="bg-muted/40 flex items-center justify-between px-4 py-2">
-              <ToolMeta className="w-24 shrink-0">Diff Result</ToolMeta>
-              <CopyButton
-                text={diff
-                  .map(
-                    (l) =>
-                      `${l.type === "added" ? "+" : l.type === "removed" ? "-" : " "} ${l.text}`,
-                  )
-                  .join("\n")}
-              />
+              <ToolFieldHeader label="Diff Result" className="mb-0 w-full">
+                {stats && (
+                  <ToolMeta className="mr-2 tabular-nums">
+                    <span className="text-success-foreground">
+                      +{stats.added}
+                    </span>
+                    {" / "}
+                    <span className="text-error-foreground">
+                      -{stats.removed}
+                    </span>
+                    {" / "}
+                    {stats.unchanged} unchanged
+                  </ToolMeta>
+                )}
+                <CopyButton
+                  text={diff
+                    .map(
+                      (l) =>
+                        `${l.type === "added" ? "+" : l.type === "removed" ? "-" : " "} ${l.text}`,
+                    )
+                    .join("\n")}
+                />
+              </ToolFieldHeader>
             </div>
             <div className="max-h-96 overflow-y-auto font-mono text-[13px] leading-relaxed">
               {diff.length === 0 ? (
