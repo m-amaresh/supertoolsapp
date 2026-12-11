@@ -14,7 +14,7 @@ import { toolCategories, toolDefinitions } from "./tools";
  * Tool pages share one date unless listed in PAGE_LAST_MODIFIED. Bump it for
  * changes that touch every tool page (shared FAQ, schema or layout copy).
  */
-export const TOOL_PAGES_LAST_MODIFIED = "2026-11-07";
+export const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
 
 /**
  * Every non-tool page in the sitemap needs an entry here; a missing one
@@ -22,7 +22,7 @@ export const TOOL_PAGES_LAST_MODIFIED = "2026-11-07";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-10",
+  "/": "2026-12-11",
   "/about": "2026-11-08",
   "/privacy": "2026-09-15",
   "/tools/category/generators": "2026-11-07",
@@ -33,15 +33,8 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/text": "2026-09-05",
   "/tools/category/network": "2026-09-05",
   "/tools/category/time": "2026-11-07",
-  // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED.
-  "/tools/encode/jwt": "2026-11-20",
-  "/tools/encode/jwt-verify": "2026-11-20",
-  "/tools/data/xml": "2026-11-20",
-  "/tools/pdf/compress": "2026-12-10",
-  "/tools/pdf/rotate": "2026-12-10",
-  "/tools/pdf/to-image": "2026-12-10",
-  "/tools/pdf/from-images": "2026-12-10",
-  "/tools/pdf/metadata": "2026-12-10",
+  // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
+  // An entry wins over the shared date, so remove it once that date passes.
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));
