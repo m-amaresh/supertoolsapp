@@ -59,7 +59,7 @@ export default function AboutPage() {
 
         <div className="site-panel space-y-4 rounded-xl border border-border p-5 sm:p-6">
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               What this is
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -73,7 +73,7 @@ export default function AboutPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Why it runs in your browser
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -94,7 +94,7 @@ export default function AboutPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Who builds it
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -126,7 +126,7 @@ export default function AboutPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               How it is built
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -140,7 +140,7 @@ export default function AboutPage() {
         </div>
 
         <nav aria-label="Tool categories" className="mt-8">
-          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Browse the tools
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -149,7 +149,7 @@ export default function AboutPage() {
                 prefetch={false}
                 key={category.slug}
                 href={`/tools/category/${category.slug}`}
-                className="inline-flex min-h-8 items-center rounded-full border border-border bg-background px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                className="inline-flex min-h-8 items-center rounded-full border border-border bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
               >
                 {category.heading}
               </Link>

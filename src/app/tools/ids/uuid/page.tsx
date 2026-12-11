@@ -131,7 +131,7 @@ export default function UuidGenerator() {
                 value={customCount}
                 onChange={(e) => setCustomCount(e.target.value)}
                 aria-label="Custom UUID count"
-                className="h-8 w-20 text-[13px] font-mono"
+                className="h-8 w-20 text-sm font-mono"
                 inputMode="numeric"
                 spellCheck={false}
               />

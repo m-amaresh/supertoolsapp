@@ -188,35 +188,35 @@ export default function TimestampConverter() {
             <ToolFieldHeader label="Current Time" className="mb-3">
               <div className="flex items-center gap-1.5">
                 <span className="bg-success h-2 w-2 animate-pulse rounded-full" />
-                <span className="text-[12px] text-muted-foreground">Live</span>
+                <span className="text-xs text-muted-foreground">Live</span>
               </div>
             </ToolFieldHeader>
-            <p className="mb-3 text-[13px] text-muted-foreground">
+            <p className="mb-3 text-sm text-muted-foreground">
               Display timezone:{" "}
               <span className="font-medium">{timezoneLabel}</span>
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div>
-                <span className="text-[12px] uppercase tracking-[0.06em] text-muted-foreground">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground">
                   Unix
                 </span>
-                <p className="font-mono text-[14px] tabular-nums text-foreground">
+                <p className="font-mono text-sm tabular-nums text-foreground">
                   {liveFormats?.unix ?? "---"}
                 </p>
               </div>
               <div>
-                <span className="text-[12px] uppercase tracking-[0.06em] text-muted-foreground">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground">
                   ISO 8601
                 </span>
-                <p className="truncate font-mono text-[14px] text-foreground">
+                <p className="truncate font-mono text-sm text-foreground">
                   {liveFormats?.iso8601 ?? "---"}
                 </p>
               </div>
               <div>
-                <span className="text-[12px] uppercase tracking-[0.06em] text-muted-foreground">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground">
                   Local
                 </span>
-                <p className="font-mono text-[14px] text-foreground">
+                <p className="font-mono text-sm text-foreground">
                   {liveFormats?.local ?? "---"}
                 </p>
               </div>
@@ -292,10 +292,10 @@ function FormatRow({ label, value }: { label: string; value: string }) {
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2.5">
       <ToolMeta className="w-24 shrink-0 leading-tight">{label}</ToolMeta>
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-        <span className="min-w-0 break-all font-mono text-[14px] text-foreground">
+        <span className="min-w-0 break-all font-mono text-sm text-foreground">
           {value}
         </span>
-        <CopyButton text={value} className="h-7 shrink-0 px-2 text-[12px]" />
+        <CopyButton text={value} className="h-7 shrink-0 px-2 text-xs" />
       </div>
     </div>
   );

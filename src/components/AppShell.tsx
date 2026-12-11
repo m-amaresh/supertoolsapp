@@ -46,7 +46,7 @@ export function AppShell({ children, footer }: AppShellProps) {
     <div className="relative min-h-screen overflow-x-clip bg-shell-bg">
       <a
         href="#main-content"
-        className="fixed left-3 top-2 z-[60] -translate-y-[180%] rounded-lg border border-border-strong bg-surface px-3 py-2 text-[13px] font-semibold text-foreground shadow-lg transition-transform duration-150 focus:translate-y-0"
+        className="fixed left-3 top-2 z-[60] -translate-y-[180%] rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-foreground shadow-lg transition-transform duration-150 focus:translate-y-0"
       >
         Skip to main content
       </a>

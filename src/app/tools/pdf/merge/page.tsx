@@ -403,10 +403,10 @@ export default function PdfMergeTool() {
               </span>
               {errorDetail && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[12px] opacity-80">
+                  <summary className="cursor-pointer text-sm">
                     Engine output
                   </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
+                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
                     {errorDetail}
                   </pre>
                 </details>
@@ -432,11 +432,11 @@ export default function PdfMergeTool() {
                 {skippedFiles.length === 1 ? " was" : "s were"} not added — the
                 list is full at {MAX_MERGE_FILES}
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 Nothing below was merged. Remove some files and add
                 {skippedFiles.length === 1 ? " it" : " them"} again.
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {skippedFiles.map((name) => (
                   <li key={name}>{name}</li>
                 ))}
@@ -449,12 +449,12 @@ export default function PdfMergeTool() {
               <span className="font-medium">
                 Restrictions were removed so these pages could be combined
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 {result.decrypted.length === 1 ? "This file" : "These files"}{" "}
                 opened without a password but restricted printing or editing.
                 The merged PDF carries no such restriction.
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {result.decrypted.map((name) => (
                   <li key={name}>{name}</li>
                 ))}
@@ -467,11 +467,11 @@ export default function PdfMergeTool() {
               <span className="font-medium">
                 qpdf repaired a file while merging it
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 The merged PDF is usable, but at least one input was
                 structurally damaged. Check the result before relying on it.
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {result.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
@@ -584,16 +584,16 @@ export default function PdfMergeTool() {
                             }
                           />
                           <div className="flex w-full min-w-0 flex-col items-center text-center">
-                            <span className="font-mono text-[11px] text-muted-foreground">
+                            <span className="font-mono text-xs text-muted-foreground">
                               {index + 1}
                             </span>
                             <span
-                              className="block w-full truncate font-mono text-[13px] text-foreground"
+                              className="block w-full truncate font-mono text-sm text-foreground"
                               title={queued.file.name}
                             >
                               {queued.file.name}
                             </span>
-                            <ToolMeta className="text-[12px]">
+                            <ToolMeta className="text-xs">
                               {formatBytes(queued.file.size)}
                               {count !== undefined &&
                                 ` · ${count} ${count === 1 ? "page" : "pages"}`}
@@ -648,11 +648,11 @@ export default function PdfMergeTool() {
                   </ol>
 
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
-                    <ToolMeta className="text-[12px]">
+                    <ToolMeta className="text-xs">
                       {files.length} file{files.length === 1 ? "" : "s"} ·{" "}
                       {formatBytes(totalBytes)}
                     </ToolMeta>
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       Drop more here, or{" "}
                       <button
                         type="button"
@@ -707,7 +707,7 @@ export default function PdfMergeTool() {
             {result ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-mono text-[13px] text-foreground">
+                  <span className="truncate font-mono text-sm text-foreground">
                     {result.name}
                   </span>
                   <ToolMeta>
@@ -731,7 +731,7 @@ export default function PdfMergeTool() {
               </div>
             ) : (
               <div className="rounded-md border border-border bg-muted/25 px-4 py-3">
-                <ToolMeta className="text-[13px] font-normal">
+                <ToolMeta className="text-sm font-normal">
                   Add {MIN_MERGE_FILES} or more PDFs, then click Merge PDFs to
                   combine them into one document.
                 </ToolMeta>

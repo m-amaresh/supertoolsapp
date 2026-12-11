@@ -113,7 +113,7 @@ export default function ColorConverter() {
             </ToolFieldHeader>
             <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
               <label className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Picker
                 </span>
                 <input
@@ -131,7 +131,7 @@ export default function ColorConverter() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="#ff6600"
                 aria-label="Color value"
-                className="h-10 flex-1 text-[13px] font-mono"
+                className="h-10 flex-1 text-sm font-mono"
                 spellCheck={false}
                 aria-describedby="color-format-hint"
               />
@@ -163,7 +163,7 @@ export default function ColorConverter() {
             <div className="divide-y divide-border">
               <div className="flex items-center gap-4 px-4 py-3">
                 <ToolMeta className="w-24 shrink-0">HEX</ToolMeta>
-                <code className="flex-1 font-mono text-[13px] text-foreground">
+                <code className="flex-1 font-mono text-sm text-foreground">
                   {result.hex}
                 </code>
                 <CopyButton text={result.hex} />
@@ -171,7 +171,7 @@ export default function ColorConverter() {
 
               <div className="flex items-center gap-4 px-4 py-3">
                 <ToolMeta className="w-24 shrink-0">RGB</ToolMeta>
-                <code className="flex-1 font-mono text-[13px] text-foreground">
+                <code className="flex-1 font-mono text-sm text-foreground">
                   {rgbString}
                 </code>
                 <CopyButton text={rgbString} />
@@ -179,7 +179,7 @@ export default function ColorConverter() {
 
               <div className="flex items-center gap-4 px-4 py-3">
                 <ToolMeta className="w-24 shrink-0">HSL</ToolMeta>
-                <code className="flex-1 font-mono text-[13px] text-foreground">
+                <code className="flex-1 font-mono text-sm text-foreground">
                   {hslString}
                 </code>
                 <CopyButton text={hslString} />
@@ -187,7 +187,7 @@ export default function ColorConverter() {
 
               <div className="flex items-center gap-4 px-4 py-3">
                 <ToolMeta className="w-24 shrink-0">OKLCH</ToolMeta>
-                <code className="flex-1 font-mono text-[13px] text-foreground">
+                <code className="flex-1 font-mono text-sm text-foreground">
                   {oklchString}
                 </code>
                 <CopyButton text={oklchString} />
@@ -209,7 +209,7 @@ export default function ColorConverter() {
                         style={{ backgroundColor: color }}
                         title={color}
                       />
-                      <span className="mt-1 block truncate text-center font-mono text-[12px] text-muted-foreground">
+                      <span className="mt-1 block truncate text-center font-mono text-xs text-muted-foreground">
                         {color}
                       </span>
                     </div>

@@ -172,7 +172,7 @@ export default function UrlEncoderDecoder() {
           </ToolbarGroup>
 
           {currentModeInfo && (
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {currentModeInfo.description}
             </span>
           )}

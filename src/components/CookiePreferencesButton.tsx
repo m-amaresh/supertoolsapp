@@ -31,7 +31,7 @@ export function CookiePreferencesButton({ className }: { className?: string }) {
         aria-disabled={!usable}
         aria-busy={status === "loading"}
         aria-describedby={message ? messageId : undefined}
-        className={`${className ?? ""} inline-flex min-h-6 items-center text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}
+        className={`${className ?? ""} inline-flex min-h-6 items-center text-left text-sm text-muted-foreground transition-colors hover:text-foreground aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}
         onClick={(event) => {
           if (usable) openConsentPreferences(event.currentTarget);
         }}

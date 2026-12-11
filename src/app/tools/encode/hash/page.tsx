@@ -421,7 +421,7 @@ export default function HashGenerator() {
                 placeholder="Enter secret key..."
                 aria-label="HMAC secret key"
                 autoComplete="off"
-                className="h-9 text-[13px] font-mono"
+                className="h-9 text-sm font-mono"
                 spellCheck={false}
               />
             </section>
@@ -455,7 +455,7 @@ export default function HashGenerator() {
                               <Badge
                                 variant="outline"
                                 aria-hidden="true"
-                                className="h-4 px-1 text-[9px] text-warn-foreground border-warn dark:text-warn-foreground dark:border-warn"
+                                className="h-5 px-1.5 text-xs text-warn-foreground border-warn"
                               >
                                 Weak
                               </Badge>
@@ -468,7 +468,7 @@ export default function HashGenerator() {
                         </Tooltip>
                       )}
                     </ToolMeta>
-                    <code className="flex-1 break-all font-mono text-[13px] leading-relaxed text-foreground">
+                    <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
                       {formatHash(hashes[alg])}
                     </code>
                     <CopyButton text={formatHash(hashes[alg])} />
@@ -515,7 +515,7 @@ export default function HashGenerator() {
                                 <Badge
                                   variant="outline"
                                   aria-hidden="true"
-                                  className="h-4 px-1 text-[9px] text-warn-foreground border-warn dark:text-warn-foreground dark:border-warn"
+                                  className="h-5 px-1.5 text-xs text-warn-foreground border-warn"
                                 >
                                   Weak
                                 </Badge>
@@ -527,7 +527,7 @@ export default function HashGenerator() {
                           </Tooltip>
                         )}
                       </ToolMeta>
-                      <code className="flex-1 break-all font-mono text-[13px] leading-relaxed text-foreground">
+                      <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
                         {formatHash(hmacs[alg])}
                       </code>
                       <CopyButton text={formatHash(hmacs[alg])} />
@@ -537,7 +537,7 @@ export default function HashGenerator() {
               </TooltipProvider>
             ) : (
               <div className="px-4 pb-4">
-                <p className="text-[12px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Enter an HMAC key to generate keyed hashes.
                 </p>
               </div>

@@ -134,7 +134,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     screen reader's heading outline. */}
                 <div
                   id={`nav-group-${slugForCategory(category.name)}`}
-                  className="mb-1 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-foreground"
+                  className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-foreground"
                 >
                   {category.name}
                 </div>
@@ -172,7 +172,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                             {tool.sidebarLabel}
                           </Link>
                         ) : (
-                          <span className="flex min-h-10 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground">
+                          <span className="flex min-h-10 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground">
                             <span className="opacity-65">
                               <ToolIcon icon={tool.icon} className="size-4" />
                             </span>

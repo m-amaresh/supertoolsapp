@@ -194,7 +194,7 @@ export default function PasswordGenerator() {
                 value={customCount}
                 onChange={(e) => setCustomCount(e.target.value)}
                 aria-label="Custom password count"
-                className="h-8 w-20 text-[13px] font-mono"
+                className="h-8 w-20 text-sm font-mono"
                 inputMode="numeric"
                 spellCheck={false}
               />
@@ -294,7 +294,7 @@ export default function PasswordGenerator() {
               }
               placeholder="e.g. @%#"
               aria-label="Characters to exclude"
-              className="h-9 text-[13px] font-mono"
+              className="h-9 text-sm font-mono"
               spellCheck={false}
             />
           </div>

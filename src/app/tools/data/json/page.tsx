@@ -193,7 +193,7 @@ export default function JsonFormatter() {
                   ? ` at line ${error.line}, column ${error.column}`
                   : ""}
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 {error.message}
               </span>
             </AlertBox>

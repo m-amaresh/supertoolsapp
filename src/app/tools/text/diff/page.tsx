@@ -285,9 +285,9 @@ export default function TextDiff() {
                 />
               </ToolFieldHeader>
             </div>
-            <div className="max-h-96 overflow-y-auto font-mono text-[13px] leading-relaxed">
+            <div className="max-h-96 overflow-y-auto font-mono text-sm leading-relaxed">
               {diff.length === 0 ? (
-                <div className="py-8 text-center text-[13px] text-muted-foreground">
+                <div className="py-8 text-center text-sm text-muted-foreground">
                   Both texts are empty
                 </div>
               ) : stats && stats.added === 0 && stats.removed === 0 ? (
@@ -299,7 +299,7 @@ export default function TextDiff() {
                       aria-hidden="true"
                     />
                   </div>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Texts are identical
                   </p>
                 </div>
@@ -317,10 +317,10 @@ export default function TextDiff() {
                               : ""
                         }`}
                       >
-                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-[12px] text-muted-foreground">
+                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-xs text-muted-foreground">
                           {line.leftNum ?? ""}
                         </span>
-                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-[12px] text-muted-foreground">
+                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-xs text-muted-foreground">
                           {line.rightNum ?? ""}
                         </span>
                         <span

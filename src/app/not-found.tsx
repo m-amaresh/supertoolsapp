@@ -22,7 +22,7 @@ export default function NotFound() {
     <div className="p-1 lg:p-2">
       <div className="mx-auto w-full max-w-[960px]">
         <section className="site-panel rounded-2xl p-6 sm:p-8">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
               className="h-3.5 w-3.5"
@@ -34,7 +34,7 @@ export default function NotFound() {
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             This route does not exist
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
             The link may be outdated, mistyped, or moved. Return to the tool
             gallery to continue.
           </p>

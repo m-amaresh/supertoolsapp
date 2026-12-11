@@ -437,7 +437,7 @@ export default function JwtVerifyPage() {
                     </AlertBox>
                   )}
                   {!error && !verified && (
-                    <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+                    <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
                       Click Verify to check the signature
                     </p>
                   )}

@@ -16,7 +16,7 @@ export function Footer() {
       <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-7 xl:px-10">
         <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
           <div className="max-w-sm">
-            <p className="text-[14px] font-semibold tracking-tight text-foreground">
+            <p className="text-sm font-semibold tracking-tight text-foreground">
               SuperTools
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -27,7 +27,7 @@ export function Footer() {
           </div>
 
           <nav aria-label="Tool categories">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Categories
             </h2>
             <ul className="mt-3 grid grid-cols-2 gap-x-8 gap-y-1.5">
@@ -46,7 +46,7 @@ export function Footer() {
           </nav>
 
           <nav aria-label="About this site">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Project
             </h2>
             <ul className="mt-3 space-y-1.5">
@@ -93,7 +93,7 @@ export function Footer() {
           </nav>
         </div>
 
-        <p className="mt-8 border-t border-border pt-5 text-[12px] text-muted-foreground">
+        <p className="mt-8 border-t border-border pt-5 text-sm text-muted-foreground">
           © {new Date().getFullYear()} SuperTools. Built by{" "}
           <a
             href={AUTHOR_URL}

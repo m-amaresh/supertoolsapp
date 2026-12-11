@@ -177,7 +177,7 @@ export default function XmlFormatter() {
               <span className="font-medium">
                 Invalid XML at line {error.line}, column {error.column}
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 {error.message}
               </span>
             </AlertBox>
@@ -189,7 +189,7 @@ export default function XmlFormatter() {
                   ? "Well-formed XML, but no output was produced"
                   : "The document could not be checked"}
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 {outputError}
               </span>
             </AlertBox>

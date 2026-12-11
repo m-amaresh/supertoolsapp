@@ -252,7 +252,7 @@ export default function TlsCertificateViewer() {
                     <CopyButton text={JSON.stringify(cert, null, 2)} />
                   </ToolFieldHeader>
 
-                  <div className="space-y-1.5 text-[12px]">
+                  <div className="space-y-1.5 text-sm">
                     <Row label="Subject" value={cert.subject || "(empty)"} />
                     <Row label="Issuer" value={cert.issuer || "(empty)"} />
                     <Row label="Version" value={`v${cert.version}`} />
@@ -298,7 +298,7 @@ export default function TlsCertificateViewer() {
                         {withStableKeys(cert.subjectAltNames).map((san) => (
                           <span
                             key={san.key}
-                            className="rounded border border-border bg-background px-2 py-0.5 font-mono text-[12px] text-foreground"
+                            className="rounded border border-border bg-background px-2 py-0.5 font-mono text-xs text-foreground"
                           >
                             {san.value}
                           </span>

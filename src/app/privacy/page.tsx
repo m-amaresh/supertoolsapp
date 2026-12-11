@@ -50,7 +50,7 @@ export default function PrivacyPage() {
 
         <div className="site-panel space-y-5 rounded-xl border border-border p-5 sm:p-6">
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               The core promise
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               What the promise does not mean
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Analytics
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -134,7 +134,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               The PDF password remover
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -171,7 +171,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Browser storage
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
@@ -193,7 +193,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Verifying any of this
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">

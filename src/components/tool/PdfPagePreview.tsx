@@ -82,15 +82,13 @@ export function PdfPagePreview({
   return (
     <div className={className}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[13px] font-semibold tracking-wide text-muted-foreground">
+        <span className="text-sm font-semibold tracking-wide text-muted-foreground">
           {status === "loading"
             ? "Reading pages…"
             : `${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
         </span>
         {status === "ready" && dimmed && (
-          <span className="text-[12px] text-muted-foreground">
-            {selectionHint}
-          </span>
+          <span className="text-xs text-muted-foreground">{selectionHint}</span>
         )}
       </div>
 
@@ -150,7 +148,7 @@ export function PdfPagePreview({
                   </button>
                   <span
                     className={cn(
-                      "text-[11px] tabular-nums",
+                      "text-xs tabular-nums",
                       isSelected
                         ? "font-semibold text-foreground"
                         : "text-muted-foreground",
@@ -163,7 +161,7 @@ export function PdfPagePreview({
             })}
           </ul>
           {notice && (
-            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {notice}
             </p>
           )}

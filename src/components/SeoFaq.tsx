@@ -74,7 +74,7 @@ export function SeoFaq({
         <div className="mt-3 space-y-3">
           {items.map((item) => (
             <div key={item.question}>
-              <h3 className="text-[14px] font-medium text-foreground">
+              <h3 className="text-sm font-medium text-foreground">
                 {item.question}
               </h3>
               <p className="mt-1 max-w-prose text-base leading-relaxed text-muted-foreground">

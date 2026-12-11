@@ -180,13 +180,13 @@ export default function JwtDecoder() {
             {mounted && (result.issuedAt || result.notBefore) && (
               <div className="flex flex-wrap gap-4 px-4 pt-3">
                 {result.issuedAt && (
-                  <div className="text-[12px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     <span className="font-medium">Issued:</span>{" "}
                     {formatDate(result.issuedAt)}
                   </div>
                 )}
                 {result.notBefore && (
-                  <div className="text-[12px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     <span className="font-medium">Not before:</span>{" "}
                     {formatDate(result.notBefore)}
                   </div>

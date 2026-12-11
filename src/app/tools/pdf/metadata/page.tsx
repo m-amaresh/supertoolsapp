@@ -243,10 +243,10 @@ export default function PdfMetadataTool() {
               <span>{shownError}</span>
               {shownDetail && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[12px] opacity-80">
+                  <summary className="cursor-pointer text-sm">
                     Engine output
                   </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
+                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
                     {shownDetail}
                   </pre>
                 </details>
@@ -265,7 +265,7 @@ export default function PdfMetadataTool() {
               <span className="font-medium">
                 qpdf repaired this file while cleaning it
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {result.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
@@ -309,7 +309,7 @@ export default function PdfMetadataTool() {
               >
                 {file && (
                   <>
-                    <span className="font-mono text-[13px] text-foreground">
+                    <span className="font-mono text-sm text-foreground">
                       {file.name}
                     </span>
                     <ToolMeta>{formatBytes(file.size)}</ToolMeta>
@@ -322,21 +322,21 @@ export default function PdfMetadataTool() {
               <div>
                 <ToolLabel>Metadata in this file</ToolLabel>
                 {reading || fields === null ? (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Reading the document…
                   </p>
                 ) : fields.length === 0 ? (
-                  <p className="rounded-md border border-border bg-muted/20 px-4 py-3 text-[13px] text-muted-foreground">
+                  <p className="rounded-md border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
                     No document metadata found. There is no title, author,
                     software or date recorded at the document level.
                   </p>
                 ) : (
                   <div className="overflow-x-auto rounded-md border border-border">
                     <table
-                      className="w-full text-left text-[13px]"
+                      className="w-full text-left text-sm"
                       data-slot="pdf-metadata-fields"
                     >
-                      <thead className="bg-muted/40 text-[12px] text-muted-foreground">
+                      <thead className="bg-muted/40 text-xs text-muted-foreground">
                         <tr>
                           <th scope="col" className="px-3 py-2 font-medium">
                             Field
@@ -396,7 +396,7 @@ export default function PdfMetadataTool() {
               <ToolLabel>Cleaned PDF</ToolLabel>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
                 <div className="flex flex-col">
-                  <span className="font-mono text-[13px] text-foreground">
+                  <span className="font-mono text-sm text-foreground">
                     {result.name}
                   </span>
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>

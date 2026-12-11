@@ -287,7 +287,7 @@ export default function RegexTester() {
           <div>
             <ToolLabel htmlFor="regex-pattern">Pattern</ToolLabel>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[15px] text-muted-foreground">
+              <span className="font-mono text-base text-muted-foreground">
                 /
               </span>
               <Input
@@ -297,10 +297,10 @@ export default function RegexTester() {
                 onChange={(e) => setPattern(e.target.value)}
                 placeholder="Enter regex pattern..."
                 aria-label="Regex pattern"
-                className="h-9 flex-1 text-[13px] font-mono"
+                className="h-9 flex-1 text-sm font-mono"
                 spellCheck={false}
               />
-              <span className="font-mono text-[15px] text-muted-foreground">
+              <span className="font-mono text-base text-muted-foreground">
                 /{flags}
               </span>
             </div>
@@ -349,7 +349,7 @@ export default function RegexTester() {
           {highlightedHtml && (
             <div>
               <ToolLabel>Highlighted Matches</ToolLabel>
-              <div className="bg-muted/40 whitespace-pre-wrap break-all rounded-md border border-border p-3 font-mono text-[13px] leading-relaxed">
+              <div className="bg-muted/40 whitespace-pre-wrap break-all rounded-md border border-border p-3 font-mono text-sm leading-relaxed">
                 {highlightedHtml.map((part) =>
                   part.highlight ? (
                     <mark
@@ -401,13 +401,13 @@ export default function RegexTester() {
                 return (
                   <div key={matchKey} className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
-                      <span className="w-6 flex-shrink-0 text-right text-[12px] font-medium tabular-nums text-muted-foreground">
+                      <span className="w-6 flex-shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
                         {i + 1}
                       </span>
-                      <code className="flex-1 break-all font-mono text-[13px] text-foreground">
+                      <code className="flex-1 break-all font-mono text-sm text-foreground">
                         {match.fullMatch}
                       </code>
-                      <span className="flex-shrink-0 text-[12px] tabular-nums text-muted-foreground">
+                      <span className="flex-shrink-0 text-xs tabular-nums text-muted-foreground">
                         idx {match.index}
                       </span>
                       <CopyButton text={match.fullMatch} />
@@ -418,7 +418,7 @@ export default function RegexTester() {
                         {captureGroups.map((group) => (
                           <span
                             key={group.key}
-                            className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-0.5 font-mono text-[12px]"
+                            className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs"
                           >
                             <span className="text-muted-foreground">
                               {group.label}
@@ -437,7 +437,7 @@ export default function RegexTester() {
                           ([name, value]) => (
                             <span
                               key={`ng-${match.index}-${name}`}
-                              className="inline-flex items-center gap-1 rounded border border-border bg-accent px-2 py-0.5 font-mono text-[12px]"
+                              className="inline-flex items-center gap-1 rounded border border-border bg-accent px-2 py-0.5 font-mono text-xs"
                             >
                               <span className="text-muted-foreground">
                                 {name}
@@ -460,9 +460,7 @@ export default function RegexTester() {
           testString &&
           !result.error && (
             <div className="border-t border-border py-8 text-center">
-              <p className="text-[13px] text-muted-foreground">
-                No matches found
-              </p>
+              <p className="text-sm text-muted-foreground">No matches found</p>
             </div>
           )
         )}

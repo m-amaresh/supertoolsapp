@@ -573,10 +573,10 @@ export default function PdfSplitTool() {
               <span>{error}</span>
               {errorDetail && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[12px] opacity-80">
+                  <summary className="cursor-pointer text-sm">
                     Engine output
                   </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
+                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
                     {errorDetail}
                   </pre>
                 </details>
@@ -598,11 +598,11 @@ export default function PdfSplitTool() {
               <span className="font-medium">
                 qpdf repaired this file while splitting it
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 The pieces are usable, but the original was structurally
                 damaged. Check them before relying on them.
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {result.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
@@ -701,10 +701,10 @@ export default function PdfSplitTool() {
                       way. Folded away, and laid out as rows rather than prose
                       so it can be scanned rather than read. */}
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-[12px] text-muted-foreground transition-colors hover:text-foreground">
+                    <summary className="cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground">
                       Other ways to choose pages
                     </summary>
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm leading-relaxed text-muted-foreground">
                       <dt className="font-mono text-foreground">4-z</dt>
                       <dd>
                         <code>z</code> is the last page, so this takes page four
@@ -761,7 +761,7 @@ export default function PdfSplitTool() {
                   cannot disagree with the result. */}
               {preview.message && (
                 <p
-                  className={`mt-3 text-[13px] ${preview.ok ? "text-muted-foreground" : "text-destructive"}`}
+                  className={`mt-3 text-sm ${preview.ok ? "text-muted-foreground" : "text-destructive"}`}
                 >
                   {preview.ok ? `Produces ${preview.message}` : preview.message}
                 </p>
@@ -818,7 +818,7 @@ export default function PdfSplitTool() {
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-mono text-[13px] text-foreground">
+                      <span className="truncate font-mono text-sm text-foreground">
                         {piece.name}
                       </span>
                       <ToolMeta>{formatBytes(piece.size)}</ToolMeta>

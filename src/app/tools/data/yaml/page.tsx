@@ -256,7 +256,7 @@ export default function YamlConverter() {
                     at line {error.line}, column {error.column}
                   </span>
                 )}
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {error.message}
                 </p>
               </div>
@@ -279,7 +279,7 @@ export default function YamlConverter() {
                           {yamlValidation.error.column}
                         </span>
                       )}
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    <p className="mt-0.5 text-sm text-muted-foreground">
                       {yamlValidation.error?.message}
                     </p>
                   </>

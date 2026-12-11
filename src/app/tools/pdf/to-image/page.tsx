@@ -434,7 +434,7 @@ export default function PdfToImageTool() {
               <span className="font-medium">
                 Some pages were drawn below {dpi} DPI
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 Page {result.reducedPages.join(", ")}{" "}
                 {result.reducedPages.length === 1 ? "is" : "are"} too large to
                 draw at that resolution in a browser, so{" "}
@@ -480,7 +480,7 @@ export default function PdfToImageTool() {
               >
                 {file && (
                   <>
-                    <span className="font-mono text-[13px] text-foreground">
+                    <span className="font-mono text-sm text-foreground">
                       {file.name}
                     </span>
                     <ToolMeta>{formatBytes(file.size)}</ToolMeta>
@@ -577,10 +577,10 @@ export default function PdfToImageTool() {
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
                   >
                     <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-mono text-[13px] text-foreground">
+                      <span className="truncate font-mono text-sm text-foreground">
                         {image.name}
                       </span>
-                      <ToolMeta className="text-[12px]">
+                      <ToolMeta className="text-xs">
                         {describeImage(image.width, image.height)} ·{" "}
                         {formatBytes(image.blob.size)}
                       </ToolMeta>

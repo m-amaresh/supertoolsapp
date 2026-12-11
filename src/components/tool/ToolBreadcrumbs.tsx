@@ -41,7 +41,7 @@ export function ToolBreadcrumbs({ path }: ToolBreadcrumbsProps) {
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
       {/* Crumb links carry `min-h-6` so the tap target clears the WCAG 2.5.8
           24px minimum; the 12px text alone left them 15px tall. */}
-      <ol className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
         <li>
           <Link
             href="/"

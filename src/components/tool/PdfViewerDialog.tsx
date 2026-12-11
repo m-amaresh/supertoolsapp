@@ -173,7 +173,7 @@ export function PdfViewerDialog({
               className="flex h-full w-full items-start justify-center"
             />
           ) : (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {status === "failed"
                 ? "This PDF could not be displayed."
                 : "Opening…"}
@@ -200,7 +200,7 @@ export function PdfViewerDialog({
             {/* Announced as a unit, so moving between pages reads as one
                 sentence rather than a bare number changing. */}
             <span
-              className="text-[13px] tabular-nums text-muted-foreground"
+              className="text-sm tabular-nums text-muted-foreground"
               aria-live="polite"
             >
               Page {page} of {pageCount}

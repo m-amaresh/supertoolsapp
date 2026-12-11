@@ -115,7 +115,7 @@ export default function NumberBaseConverter() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Enter a ${BASE_LABELS[fromBase].toLowerCase()} number...`}
               aria-label="Number input"
-              className="h-10 text-[14px] font-mono"
+              className="h-10 text-sm font-mono"
               spellCheck={false}
             />
           </section>
@@ -136,7 +136,7 @@ export default function NumberBaseConverter() {
                   <ToolMeta className="w-24 shrink-0">
                     {BASE_LABELS[base]}
                   </ToolMeta>
-                  <code className="flex-1 break-all font-mono text-[13px] leading-relaxed text-foreground">
+                  <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
                     {base === "hex" ? result[base].toUpperCase() : result[base]}
                   </code>
                   <CopyButton text={result[base]} />

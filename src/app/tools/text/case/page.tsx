@@ -150,7 +150,7 @@ export default function CaseConverter() {
                     >
                       {opt.label}
                     </Button>
-                    <code className="flex-1 truncate font-mono text-[13px] text-foreground">
+                    <code className="flex-1 truncate font-mono text-sm text-foreground">
                       {converted}
                     </code>
                     <CopyButton text={converted} />

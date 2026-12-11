@@ -178,7 +178,7 @@ export default function CidrCalculator() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="192.168.1.0/24"
               aria-label="CIDR or IP address input"
-              className="h-10 text-[14px] font-mono"
+              className="h-10 text-sm font-mono"
               spellCheck={false}
               autoComplete="off"
               aria-describedby="cidr-format-hint"
@@ -293,7 +293,7 @@ function RequestRow({
   const ABSOLUTE_MAX_PREFIX = 128;
   return (
     <div className="flex items-center gap-2">
-      <span className="w-6 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">
+      <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
         {index + 1}
       </span>
       <Input
@@ -302,11 +302,11 @@ function RequestRow({
         onChange={(e) => onNameChange(e.target.value)}
         placeholder="Name (optional)"
         aria-label={`Subnet ${index + 1} name`}
-        className="h-9 flex-1 text-[13px]"
+        className="h-9 flex-1 text-sm"
         spellCheck={false}
       />
       <div className="flex items-center gap-1">
-        <span className="text-[13px] font-mono text-muted-foreground">/</span>
+        <span className="text-sm font-mono text-muted-foreground">/</span>
         <Input
           type="text"
           inputMode="numeric"
@@ -318,7 +318,7 @@ function RequestRow({
             }
           }}
           aria-label={`Subnet ${index + 1} prefix`}
-          className="h-9 w-16 text-[13px] font-mono"
+          className="h-9 w-16 text-sm font-mono"
           spellCheck={false}
         />
       </div>
@@ -416,7 +416,7 @@ function SplitResult({
   if (result.allocated.length === 0 && !result.error) {
     return (
       <div className="border-t border-border py-12 text-center">
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Add a subnet to start allocating
         </p>
       </div>
@@ -457,7 +457,7 @@ function SplitResult({
 function SubnetHeaderRow({ label }: { label: string }) {
   return (
     <div className="bg-muted/40 px-4 py-2">
-      <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
     </div>
@@ -477,16 +477,16 @@ function SubnetRow({
         muted ? "bg-muted/20" : ""
       }`}
     >
-      <code className="min-w-[180px] font-mono text-[13px] text-foreground">
+      <code className="min-w-[180px] font-mono text-sm text-foreground">
         {subnet.cidr}
       </code>
       {subnet.name && (
-        <span className="text-[12px] text-muted-foreground">{subnet.name}</span>
+        <span className="text-xs text-muted-foreground">{subnet.name}</span>
       )}
-      <span className="flex-1 font-mono text-[12px] text-muted-foreground">
+      <span className="flex-1 font-mono text-xs text-muted-foreground">
         {subnet.rangeStart} – {subnet.rangeEnd}
       </span>
-      <span className="tabular-nums text-[12px] text-muted-foreground">
+      <span className="tabular-nums text-xs text-muted-foreground">
         {subnet.hostCount} addrs
       </span>
       <CopyButton text={subnet.cidr} />
@@ -498,7 +498,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center gap-4 px-4 py-3">
       <ToolMeta className="w-36 shrink-0">{label}</ToolMeta>
-      <code className="flex-1 break-all font-mono text-[13px] leading-relaxed text-foreground">
+      <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
         {value}
       </code>
       <CopyButton text={value} />
@@ -519,7 +519,7 @@ function FlagList({ info }: { info: CidrInfo }) {
       {flags.map((flag) => (
         <span
           key={flag}
-          className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground"
+          className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground"
         >
           {flag}
         </span>

@@ -323,7 +323,7 @@ export default function CronParser() {
                   placeholder="* * * * *"
                   aria-label="Cron expression"
                   aria-describedby="cron-format-hint"
-                  className="h-10 text-[14px] tracking-wider font-mono"
+                  className="h-10 text-sm tracking-wider font-mono"
                   spellCheck={false}
                 />
                 <ToolHint id="cron-format-hint">
@@ -334,13 +334,13 @@ export default function CronParser() {
                   <div className="mt-3 grid grid-cols-5 gap-2">
                     {FIELD_LABELS.map((label, i) => (
                       <div key={label} className="text-center">
-                        <code className="block font-mono text-[13px] font-medium text-foreground">
+                        <code className="block font-mono text-sm font-medium text-foreground">
                           {fields[i]}
                         </code>
-                        <span className="mt-0.5 block text-[12px] text-muted-foreground">
+                        <span className="mt-0.5 block text-sm text-muted-foreground">
                           {label}
                         </span>
-                        <span className="block text-[11px] text-muted-foreground">
+                        <span className="block text-xs text-muted-foreground">
                           {FIELD_RANGES[i]}
                         </span>
                       </div>
@@ -371,7 +371,7 @@ export default function CronParser() {
             <div className="space-y-4">
               <div className="rounded-lg border border-border bg-muted/35 p-3">
                 <ToolMeta>Builder flow</ToolMeta>
-                <p className="mt-1 text-[13px] text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   1) Pick a template, 2) adjust fields, 3) apply to parser for
                   final validation.
                 </p>
@@ -497,10 +497,10 @@ export default function CronParser() {
                     </Button>
                   </div>
                 </ToolFieldHeader>
-                <code className="block rounded-md border border-border bg-background px-2 py-2 font-mono text-[13px] text-foreground">
+                <code className="block rounded-md border border-border bg-background px-2 py-2 font-mono text-sm text-foreground">
                   {builderExpression}
                 </code>
-                <p className="mt-1 text-[13px] text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Use parser mode to inspect field breakdown and test presets.
                 </p>
               </div>
@@ -514,7 +514,7 @@ export default function CronParser() {
               <ToolFieldHeader label="Description">
                 <CopyButton text={result.description} />
               </ToolFieldHeader>
-              <p className="text-[15px] font-medium text-foreground">
+              <p className="text-base font-medium text-foreground">
                 {result.description}
               </p>
             </div>
@@ -532,10 +532,10 @@ export default function CronParser() {
                   key={`run-${date.getTime()}`}
                   className="flex items-center gap-3 px-4 py-2.5"
                 >
-                  <span className="w-6 flex-shrink-0 text-right font-medium text-[12px] tabular-nums text-muted-foreground">
+                  <span className="w-6 flex-shrink-0 text-right font-medium text-xs tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
-                  <code className="font-mono text-[13px] text-foreground">
+                  <code className="font-mono text-sm text-foreground">
                     {formatDate(date)}
                   </code>
                 </div>
@@ -548,7 +548,7 @@ export default function CronParser() {
           <div className="border-t border-border">
             <div className="px-4 py-4">
               <ToolLabel>Builder Preview</ToolLabel>
-              <p className="text-[15px] font-medium text-foreground">
+              <p className="text-base font-medium text-foreground">
                 {builderResult.description}
               </p>
             </div>
@@ -568,10 +568,10 @@ export default function CronParser() {
                   key={`builder-run-${date.getTime()}`}
                   className="flex items-center gap-3 px-4 py-2.5"
                 >
-                  <span className="w-6 flex-shrink-0 text-right font-medium text-[12px] tabular-nums text-muted-foreground">
+                  <span className="w-6 flex-shrink-0 text-right font-medium text-xs tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
-                  <code className="font-mono text-[13px] text-foreground">
+                  <code className="font-mono text-sm text-foreground">
                     {formatDate(date)}
                   </code>
                 </div>

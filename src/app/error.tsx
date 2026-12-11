@@ -16,10 +16,10 @@ export default function AppError({
   return (
     <div className="p-6 lg:p-8">
       <div className="max-w-2xl rounded-lg border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Something went wrong
         </h2>
-        <p className="mt-2 text-[14px] text-muted-foreground">
+        <p className="mt-2 text-sm text-muted-foreground">
           The page hit an unexpected error. You can retry safely.
         </p>
         <Button size="sm" onClick={reset} className="mt-4">

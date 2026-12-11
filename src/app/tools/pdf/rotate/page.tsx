@@ -266,10 +266,10 @@ export default function PdfRotateTool() {
               <span>{shownError}</span>
               {shownDetail && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[12px] opacity-80">
+                  <summary className="cursor-pointer text-sm">
                     Engine output
                   </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] whitespace-pre-wrap">
+                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
                     {shownDetail}
                   </pre>
                 </details>
@@ -288,11 +288,11 @@ export default function PdfRotateTool() {
               <span className="font-medium">
                 qpdf repaired this file while rotating it
               </span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 The rotated PDF is usable, but the original was structurally
                 damaged. Check it before relying on it.
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
                 {result.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
@@ -336,7 +336,7 @@ export default function PdfRotateTool() {
               >
                 {file && (
                   <>
-                    <span className="font-mono text-[13px] text-foreground">
+                    <span className="font-mono text-sm text-foreground">
                       {file.name}
                     </span>
                     <ToolMeta>{formatBytes(file.size)}</ToolMeta>
@@ -412,7 +412,7 @@ export default function PdfRotateTool() {
               <ToolLabel>Rotated PDF</ToolLabel>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
                 <div className="flex flex-col">
-                  <span className="font-mono text-[13px] text-foreground">
+                  <span className="font-mono text-sm text-foreground">
                     {result.name}
                   </span>
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>

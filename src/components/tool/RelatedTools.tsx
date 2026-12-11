@@ -45,10 +45,10 @@ export function RelatedTools({ path }: RelatedToolsProps) {
                 href={t.href}
                 className="block rounded-lg border border-border p-3 transition-colors hover:border-primary/50 hover:bg-foreground/[0.03]"
               >
-                <span className="text-[14px] font-medium text-foreground">
+                <span className="text-sm font-medium text-foreground">
                   {t.name}
                 </span>
-                <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                <span className="mt-0.5 block text-sm text-muted-foreground">
                   {t.description}
                 </span>
               </Link>

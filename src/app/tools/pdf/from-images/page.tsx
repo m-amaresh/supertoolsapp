@@ -516,7 +516,7 @@ export default function ImagesToPdfTool() {
           {result && result.reduced.length > 0 && (
             <AlertBox variant="warn" role="presentation">
               <span className="font-medium">Some images were scaled down</span>
-              <span className="mt-0.5 text-[12px] text-muted-foreground">
+              <span className="mt-0.5 text-sm text-muted-foreground">
                 {result.reduced.join(", ")}{" "}
                 {result.reduced.length === 1 ? "was" : "were"} larger than a
                 browser can draw (about 16 megapixels), so{" "}
@@ -577,16 +577,16 @@ export default function ImagesToPdfTool() {
                         <ImageThumbnail file={image.file} />
                       </div>
                       <div className="flex w-full min-w-0 flex-col items-center text-center">
-                        <span className="font-mono text-[11px] text-muted-foreground">
+                        <span className="font-mono text-xs text-muted-foreground">
                           Page {index + 1}
                         </span>
                         <span
-                          className="block w-full truncate font-mono text-[12px] text-foreground"
+                          className="block w-full truncate font-mono text-xs text-foreground"
                           title={image.file.name}
                         >
                           {image.file.name}
                         </span>
-                        <ToolMeta className="text-[11px]">
+                        <ToolMeta className="text-xs">
                           {formatBytes(image.file.size)}
                         </ToolMeta>
                       </div>
@@ -638,7 +638,7 @@ export default function ImagesToPdfTool() {
                 </ol>
               )}
               {images.length > 0 && (
-                <ToolMeta className="mt-2 block text-[12px]">
+                <ToolMeta className="mt-2 block text-xs">
                   {images.length} {images.length === 1 ? "image" : "images"} ·{" "}
                   {formatBytes(totalBytes)}
                 </ToolMeta>
@@ -668,7 +668,7 @@ export default function ImagesToPdfTool() {
               <ToolLabel>Your PDF</ToolLabel>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
                 <div className="flex flex-col">
-                  <span className="font-mono text-[13px] text-foreground">
+                  <span className="font-mono text-sm text-foreground">
                     {result.name}
                   </span>
                   <ToolMeta>

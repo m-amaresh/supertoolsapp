@@ -117,7 +117,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           </ul>
         </section>
         <nav aria-label="Other categories" className="mt-8">
-          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Browse other categories
           </h2>
           <div className="flex flex-wrap gap-2">
