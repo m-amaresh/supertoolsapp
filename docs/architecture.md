@@ -116,7 +116,7 @@ _Conforming._ Every tool listed above.
 
 A `Copy` away from its field does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
 
-_Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state.test.ts` fails the build if two `Copy` buttons appear in one row.
+_Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state-desktop.test.ts` fails the build if two `Copy` buttons appear in one row.
 
 ### 3a. When a result goes stale
 
@@ -162,7 +162,7 @@ These are settled and enforced; do not regress them.
 - Interactive targets are at least 24×24 CSS pixels, counting hit-area overlays. Measure the target, not the border box.
 - `tests/e2e/toolbar-overflow.test.ts` asserts no control is clipped by its card at 375 px, with the folded options opened, across every available tool.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
-- `tests/e2e/filled-state.test.ts` drives each tool to a **real result** first, then asserts: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
+- `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
 - Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight.
 
 ## Shared Product Decisions
