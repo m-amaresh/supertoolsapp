@@ -1,10 +1,11 @@
 "use client";
 
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons/faTriangleExclamation";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
-import { useRef } from "react";
+import { createContext, useContext, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ToolLabel } from "./ToolScaffold";
@@ -19,6 +20,23 @@ import { ToolLabel } from "./ToolScaffold";
  * Actions that change the input live in the input's header; actions on the
  * result live in the output's header. Nothing floats in a bar of its own.
  */
+
+/** The `id` of the field a header labels, for the actions inside it. */
+const FieldIdContext = createContext<string | undefined>(undefined);
+
+/**
+ * Moves focus to the header's field. Call after an action that removes the
+ * button being pressed, such as Clear, or focus falls back to the page body
+ * and the user has to find the field again before pasting.
+ */
+export function useFocusField() {
+  const id = useContext(FieldIdContext);
+  return () => {
+    if (!id) return;
+    // After React commits: the field may be re-enabled by the same update.
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
+}
 
 interface ToolFieldHeaderProps {
   label: React.ReactNode;
@@ -36,26 +54,28 @@ export function ToolFieldHeader({
   className,
 }: ToolFieldHeaderProps) {
   return (
-    <div
-      data-slot="field-header"
-      className={cn(
-        "mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1",
-        className,
-      )}
-    >
-      {htmlFor ? (
-        <ToolLabel htmlFor={htmlFor} className="mb-0">
-          {label}
-        </ToolLabel>
-      ) : (
-        <span className="text-sm font-semibold text-foreground">{label}</span>
-      )}
-      {children && (
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          {children}
-        </div>
-      )}
-    </div>
+    <FieldIdContext.Provider value={htmlFor}>
+      <div
+        data-slot="field-header"
+        className={cn(
+          "mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1",
+          className,
+        )}
+      >
+        {htmlFor ? (
+          <ToolLabel htmlFor={htmlFor} className="mb-0">
+            {label}
+          </ToolLabel>
+        ) : (
+          <span className="text-sm font-semibold text-foreground">{label}</span>
+        )}
+        {children && (
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            {children}
+          </div>
+        )}
+      </div>
+    </FieldIdContext.Provider>
   );
 }
 
@@ -180,5 +200,31 @@ export function ToolEmptyState({
       </span>
       <p className="max-w-sm text-sm text-muted-foreground">{children}</p>
     </div>
+  );
+}
+
+interface ToolOutdatedNoteProps {
+  /** What to do about it, e.g. "Generate again to apply them." */
+  children: React.ReactNode;
+}
+
+/**
+ * Marks a result the current inputs or settings no longer produce. Tools that
+ * keep the previous result, so it can still be copied, show this under the
+ * result's header instead of silently pairing old output with new settings.
+ */
+export function ToolOutdatedNote({ children }: ToolOutdatedNoteProps) {
+  return (
+    <p
+      role="status"
+      className="mb-2 flex items-start gap-1.5 text-sm text-warn-foreground"
+    >
+      <FontAwesomeIcon
+        icon={faTriangleExclamation}
+        className="mt-0.5 size-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{children}</span>
+    </p>
   );
 }

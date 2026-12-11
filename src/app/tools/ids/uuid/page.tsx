@@ -18,6 +18,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -77,10 +78,15 @@ export default function UuidGenerator() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
+  const settingsKey = JSON.stringify([options, countInput]);
+  const [generatedWith, setGeneratedWith] = useState("");
+  const outdated = uuids.length > 0 && generatedWith !== settingsKey;
+
   const generate = useCallback(() => {
     if (parsedCustomCount === null || countError) return;
     const newUuids = generateBulkUuids(parsedCustomCount, options);
     setUuids(newUuids);
+    setGeneratedWith(settingsKey);
     focusResultOnNextRender();
     announce(
       `${newUuids.length} UUID${newUuids.length === 1 ? "" : "s"} generated.`,
@@ -91,6 +97,7 @@ export default function UuidGenerator() {
     focusResultOnNextRender,
     options,
     parsedCustomCount,
+    settingsKey,
   ]);
 
   useRunShortcut(generate, !countError);
@@ -201,6 +208,12 @@ export default function UuidGenerator() {
                 </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
+              {outdated && (
+                <ToolOutdatedNote>
+                  Settings changed after this was generated. Generate again to
+                  apply them.
+                </ToolOutdatedNote>
+              )}
               <Textarea
                 id="uuid-output"
                 readOnly

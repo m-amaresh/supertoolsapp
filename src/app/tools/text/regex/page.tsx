@@ -139,16 +139,6 @@ export default function RegexTester() {
     };
   }, [flags, oversized, pattern, testString]);
 
-  const handleClear = useCallback(() => {
-    setPattern("");
-    setTestString("");
-    setFlagG(true);
-    setFlagI(false);
-    setFlagM(false);
-    setFlagS(false);
-    setFlagU(false);
-  }, []);
-
   const handlePreset = useCallback((preset: (typeof regexPresets)[number]) => {
     const flagState = regexFlagStateFromFlags(preset.flags);
     setPattern(preset.pattern);
@@ -285,7 +275,11 @@ export default function RegexTester() {
 
         <ToolBody>
           <div>
-            <ToolLabel htmlFor="regex-pattern">Pattern</ToolLabel>
+            <ToolFieldHeader label="Pattern" htmlFor="regex-pattern">
+              <InputActions
+                onClear={pattern ? () => setPattern("") : undefined}
+              />
+            </ToolFieldHeader>
             <div className="flex items-center gap-2">
               <span className="font-mono text-base text-muted-foreground">
                 /
@@ -297,7 +291,7 @@ export default function RegexTester() {
                 onChange={(e) => setPattern(e.target.value)}
                 placeholder="Enter regex pattern..."
                 aria-label="Regex pattern"
-                className="h-9 flex-1 text-sm font-mono"
+                className="h-10 flex-1 font-mono"
                 spellCheck={false}
               />
               <span className="font-mono text-base text-muted-foreground">
@@ -331,7 +325,7 @@ export default function RegexTester() {
             <ToolFieldHeader label="Test String" htmlFor="regex-test-string">
               <InputActions
                 onPaste={handlePaste}
-                onClear={pattern || testString ? handleClear : undefined}
+                onClear={testString ? () => setTestString("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -374,7 +368,7 @@ export default function RegexTester() {
             <ToolFieldHeader
               label={
                 <>
-                  {result.matches.length} match{" "}
+                  {result.matches.length} match
                   {result.matches.length > 1 ? "es" : ""} found
                 </>
               }

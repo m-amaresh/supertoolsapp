@@ -10,6 +10,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
   UploadAction,
 } from "@/components/tool/ToolFields";
 import {
@@ -75,7 +76,11 @@ export default function TlsCertificateViewer() {
 
   const [resultRef, focusResultOnNextRender] = useFocusResult<HTMLDivElement>();
 
+  // The text the certificates on screen were parsed from.
+  const [ranWith, setRanWith] = useState("");
+
   const handleAnalyze = useCallback(async () => {
+    setRanWith(input);
     setError(null);
     setCertificates([]);
     announce("");
@@ -227,7 +232,7 @@ export default function TlsCertificateViewer() {
             <ToolFieldHeader
               label={
                 <>
-                  Parsed {certificates.length} certificate{" "}
+                  Parsed {certificates.length} certificate
                   {certificates.length > 1 ? "s" : ""}
                 </>
               }
@@ -237,6 +242,12 @@ export default function TlsCertificateViewer() {
             </ToolFieldHeader>
 
             <div className="space-y-3 px-4 pb-4">
+              {ranWith !== input && (
+                <ToolOutdatedNote>
+                  The certificate text changed after this was parsed. Analyze
+                  again to update it.
+                </ToolOutdatedNote>
+              )}
               {withStableCertificateKeys(certificates).map(({ key, cert }) => (
                 <section
                   key={key}

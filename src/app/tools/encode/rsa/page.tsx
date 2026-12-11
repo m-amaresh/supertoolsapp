@@ -12,14 +12,17 @@ import {
 } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolActions, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolActions,
+  ToolFieldHeader,
+  ToolOutdatedNote,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolHint,
-  ToolLabel,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
@@ -82,13 +85,24 @@ export default function RsaSignVerifyPage() {
   const signatureLabel =
     mode === "sign" ? "Signature Output" : "Signature to Verify";
 
-  const handleClear = useCallback(() => {
-    setMessage("");
-    setKeyPem("");
-    setSignature("");
+  // Each Clear empties its own field and the result computed from it. In
+  // sign mode the signature is that result; in verify mode it is an input
+  // with its own field, so it stays.
+  const clearResult = useCallback(() => {
+    if (mode === "sign") setSignature("");
     setSuccess(null);
     setError(null);
-  }, [setError]);
+  }, [mode, setError]);
+
+  const clearMessage = useCallback(() => {
+    setMessage("");
+    clearResult();
+  }, [clearResult]);
+
+  const clearKey = useCallback(() => {
+    setKeyPem("");
+    clearResult();
+  }, [clearResult]);
 
   const handlePasteMessage = useCallback(async () => {
     const text = await readText();
@@ -103,7 +117,21 @@ export default function RsaSignVerifyPage() {
   // message, and leaves that same textarea as an input the user typed into.
   const [resultRef, focusResultOnNextRender] = useFocusResult<HTMLElement>();
 
+  // What the result on screen was computed from. A verdict on other inputs is
+  // hidden rather than left to vouch for text it never checked.
+  const inputKey = JSON.stringify([
+    mode,
+    message,
+    keyPem,
+    mode === "verify" ? signature : "",
+    messageEncoding,
+    signatureEncoding,
+  ]);
+  const [ranWith, setRanWith] = useState("");
+  const resultIsCurrent = ranWith === inputKey;
+
   const handleExecute = useCallback(async () => {
+    setRanWith(inputKey);
     setSuccess(null);
     setError(null);
 
@@ -171,6 +199,7 @@ export default function RsaSignVerifyPage() {
       setIsProcessing(false);
     }
   }, [
+    inputKey,
     announce,
     focusResultOnNextRender,
     keyPem,
@@ -263,7 +292,7 @@ export default function RsaSignVerifyPage() {
               </span>
             </AlertBox>
           )}
-          {mode === "verify" && (success || error) && (
+          {mode === "verify" && resultIsCurrent && (success || error) && (
             <div
               ref={resultRef as React.RefObject<HTMLDivElement>}
               tabIndex={-1}
@@ -282,13 +311,13 @@ export default function RsaSignVerifyPage() {
             </div>
           )}
 
-          {mode === "sign" && success && (
+          {mode === "sign" && success && resultIsCurrent && (
             <AlertBox variant="success" role="presentation">
               <span>{success}</span>
             </AlertBox>
           )}
 
-          {mode === "sign" && error && (
+          {mode === "sign" && error && resultIsCurrent && (
             <AlertBox variant="error">
               <span>{error}</span>
             </AlertBox>
@@ -300,9 +329,7 @@ export default function RsaSignVerifyPage() {
             <ToolFieldHeader label={messageLabel} htmlFor="rsa-message">
               <InputActions
                 onPaste={handlePasteMessage}
-                onClear={
-                  message || keyPem || signature ? handleClear : undefined
-                }
+                onClear={message ? clearMessage : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -317,7 +344,9 @@ export default function RsaSignVerifyPage() {
           </section>
 
           <section>
-            <ToolLabel htmlFor="rsa-key">{keyLabel}</ToolLabel>
+            <ToolFieldHeader label={keyLabel} htmlFor="rsa-key">
+              <InputActions onClear={keyPem ? clearKey : undefined} />
+            </ToolFieldHeader>
             <Textarea
               id="rsa-key"
               value={keyPem}
@@ -339,6 +368,12 @@ export default function RsaSignVerifyPage() {
             <ToolFieldHeader label={signatureLabel} htmlFor="rsa-signature">
               {mode === "sign" && signature && <CopyButton text={signature} />}
             </ToolFieldHeader>
+            {mode === "sign" && signature && !resultIsCurrent && (
+              <ToolOutdatedNote>
+                The message, key or encoding changed after this was signed. Sign
+                again to update it.
+              </ToolOutdatedNote>
+            )}
             <Textarea
               id="rsa-signature"
               ref={

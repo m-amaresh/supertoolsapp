@@ -3,6 +3,7 @@
 import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
+import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
@@ -98,13 +99,25 @@ export default function TextDiff() {
 
   useRunShortcut(handleCompare);
 
-  const handleClear = useCallback(() => {
-    setLeft("");
-    setRight("");
+  // Every change to either text goes through here, typed or pasted, so a
+  // comparison of the old texts never stays on screen beside new ones.
+  const editLeft = useCallback((text: string) => {
+    setLeft(text);
     setDiff(null);
     setLineWarning(null);
+  }, []);
+
+  const editRight = useCallback((text: string) => {
+    setRight(text);
+    setDiff(null);
+    setLineWarning(null);
+  }, []);
+
+  const handleClearBoth = useCallback(() => {
+    editLeft("");
+    editRight("");
     announce("");
-  }, [announce]);
+  }, [announce, editLeft, editRight]);
 
   const handleSwap = useCallback(() => {
     setLeft(right);
@@ -115,13 +128,13 @@ export default function TextDiff() {
 
   const handlePasteLeft = useCallback(async () => {
     const text = await readText();
-    if (text !== null) setLeft(text);
-  }, [readText]);
+    if (text !== null) editLeft(text);
+  }, [editLeft, readText]);
 
   const handlePasteRight = useCallback(async () => {
     const text = await readText();
-    if (text !== null) setRight(text);
-  }, [readText]);
+    if (text !== null) editRight(text);
+  }, [editRight, readText]);
 
   const stats = useMemo(() => (diff ? getDiffStats(diff) : null), [diff]);
 
@@ -186,17 +199,13 @@ export default function TextDiff() {
             <ToolFieldHeader label="Original" htmlFor="diff-original">
               <InputActions
                 onPaste={handlePasteLeft}
-                onClear={left || right ? handleClear : undefined}
+                onClear={left ? () => editLeft("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea
               id="diff-original"
               value={left}
-              onChange={(e) => {
-                setLeft(e.target.value);
-                setDiff(null);
-                setLineWarning(null);
-              }}
+              onChange={(e) => editLeft(e.target.value)}
               placeholder="Paste original text..."
               rows={12}
               aria-label="Original text"
@@ -207,16 +216,15 @@ export default function TextDiff() {
 
           <section className="p-4">
             <ToolFieldHeader label="Modified" htmlFor="diff-modified">
-              <InputActions onPaste={handlePasteRight} />
+              <InputActions
+                onPaste={handlePasteRight}
+                onClear={right ? () => editRight("") : undefined}
+              />
             </ToolFieldHeader>
             <Textarea
               id="diff-modified"
               value={right}
-              onChange={(e) => {
-                setRight(e.target.value);
-                setDiff(null);
-                setLineWarning(null);
-              }}
+              onChange={(e) => editRight(e.target.value)}
               placeholder="Paste modified text..."
               rows={12}
               aria-label="Modified text"
@@ -249,6 +257,11 @@ export default function TextDiff() {
             >
               Swap sides
             </ToolAction>
+            {left && right && (
+              <ToolAction icon={faXmark} onClick={handleClearBoth}>
+                Clear both
+              </ToolAction>
+            )}
           </ToolActions>
         </div>
 

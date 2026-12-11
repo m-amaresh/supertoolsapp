@@ -180,7 +180,6 @@ export default function HashGenerator() {
     setFileBytes(null);
     setHashes(null);
     setHmacs(null);
-    setHmacKey("");
     setIsReadingFile(false);
     setFileReadProgress(0);
   }, [setInput]);

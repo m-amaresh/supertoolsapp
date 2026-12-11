@@ -1,0 +1,106 @@
+import type { Browser, Page } from "playwright-core";
+import { chromium } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { resolveChromiumPath } from "./chromium";
+import { type RunningServer, startProductionServer } from "./server";
+
+/**
+ * A field's actions act on that field, and results stay tied to the inputs
+ * that produced them.
+ *
+ * Each case is a defect found in review: Clear beside one field emptied its
+ * neighbours, Clear dropped focus to the page body, Paste bypassed the update
+ * that discards an outdated comparison, and a generator relabelled an old batch
+ * with the strength of new settings.
+ */
+describe("field actions", () => {
+  let server: RunningServer;
+  let browser: Browser;
+  let page: Page;
+
+  beforeAll(async () => {
+    server = await startProductionServer();
+    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+    });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    page = await context.newPage();
+  }, 120_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.stop();
+  });
+
+  async function open(route: string) {
+    await page.goto(`${server.baseUrl}${route}`, { waitUntil: "networkidle" });
+  }
+
+  function header(label: string) {
+    return page.locator('[data-slot="field-header"]', { hasText: label });
+  }
+
+  it("returns focus to the field after Clear", async () => {
+    await open("/tools/data/json");
+    await page.locator("#json-input").fill('{"a":1}');
+    await header("Input JSON").getByRole("button", { name: "Clear" }).click();
+
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.id))
+      .toBe("json-input");
+    expect(await page.locator("#json-input").inputValue()).toBe("");
+  });
+
+  it("clears only the Diff side the button sits beside", async () => {
+    await open("/tools/text/diff");
+    await page.locator("#diff-original").fill("a");
+    await page.locator("#diff-modified").fill("b");
+    await header("Original").getByRole("button", { name: "Clear" }).click();
+
+    expect(await page.locator("#diff-original").inputValue()).toBe("");
+    expect(await page.locator("#diff-modified").inputValue()).toBe("b");
+  });
+
+  it("discards a Diff comparison when a side is pasted over", async () => {
+    await open("/tools/text/diff");
+    await page.locator("#diff-original").fill("a");
+    await page.locator("#diff-modified").fill("b");
+    await page.getByRole("button", { name: /^Compare/ }).click();
+    await expect.poll(() => page.getByText("Diff Result").count()).toBe(1);
+
+    await page.evaluate(() => navigator.clipboard.writeText("c"));
+    await header("Modified").getByRole("button", { name: "Paste" }).click();
+
+    await expect
+      .poll(() => page.locator("#diff-modified").inputValue())
+      .toBe("c");
+    expect(await page.getByText("Diff Result").count()).toBe(0);
+  });
+
+  it("keeps the Regex pattern when the test string is cleared", async () => {
+    await open("/tools/text/regex");
+    await page.locator("#regex-pattern").fill("a+");
+    await page.locator("#regex-test-string").fill("aaa");
+    await header("Test String").getByRole("button", { name: "Clear" }).click();
+
+    expect(await page.locator("#regex-test-string").inputValue()).toBe("");
+    expect(await page.locator("#regex-pattern").inputValue()).toBe("a+");
+  });
+
+  it("keeps a generated batch's strength and flags changed settings", async () => {
+    await open("/tools/ids/password");
+    await page.getByRole("button", { name: /^Generate/ }).click();
+    const result = header("Generated Passwords");
+    const before = await result.textContent();
+    expect(await page.getByText(/Settings changed/).count()).toBe(0);
+
+    await page.getByRole("combobox", { name: "Length" }).click();
+    await page.getByRole("option", { name: "64", exact: true }).click();
+
+    // The batch on screen still reports the strength it was made with.
+    expect(await result.textContent()).toBe(before);
+    await expect.poll(() => page.getByText(/Settings changed/).count()).toBe(1);
+  });
+});

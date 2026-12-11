@@ -18,6 +18,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -80,10 +81,15 @@ export default function LoremIpsumGenerator() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
+  const settingsKey = JSON.stringify([countInput, unit, startWithLorem]);
+  const [generatedWith, setGeneratedWith] = useState("");
+  const outdated = Boolean(output) && generatedWith !== settingsKey;
+
   const generate = useCallback(() => {
     if (parsedCustomCount === null || countError) return;
     const result = generateLorem(parsedCustomCount, unit, startWithLorem);
     setOutput(result);
+    setGeneratedWith(settingsKey);
     focusResultOnNextRender();
     announce(
       `${parsedCustomCount} ${unit} generated, ${result.split(/\s+/).filter(Boolean).length} words.`,
@@ -93,6 +99,7 @@ export default function LoremIpsumGenerator() {
     countError,
     focusResultOnNextRender,
     parsedCustomCount,
+    settingsKey,
     startWithLorem,
     unit,
   ]);
@@ -196,6 +203,12 @@ export default function LoremIpsumGenerator() {
                 </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
+              {outdated && (
+                <ToolOutdatedNote>
+                  Settings changed after this was generated. Generate again to
+                  apply them.
+                </ToolOutdatedNote>
+              )}
               <Textarea
                 id="lorem-output"
                 readOnly

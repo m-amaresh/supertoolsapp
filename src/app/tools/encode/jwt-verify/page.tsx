@@ -24,7 +24,6 @@ import {
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -138,14 +137,6 @@ export default function JwtVerifyPage() {
       ? "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
       : "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n\nor a JWK / JWK Set as JSON";
 
-  const handleClear = useCallback(() => {
-    setToken("");
-    setHeader(DEFAULT_HEADER);
-    setPayload("");
-    setKey("");
-    invalidate();
-  }, [invalidate]);
-
   const handlePasteToken = useCallback(async () => {
     const text = await readText();
     if (text !== null) {
@@ -241,8 +232,6 @@ export default function JwtVerifyPage() {
   useRunShortcut(handleRun, !isProcessing);
 
   const actionLabel = mode === "verify" ? "Verify" : "Sign";
-  const hasInput =
-    token || payload || key || (header !== DEFAULT_HEADER && header);
 
   const runActions = (
     <ToolActions>
@@ -349,7 +338,7 @@ export default function JwtVerifyPage() {
                 >
                   <InputActions
                     onPaste={handlePasteToken}
-                    onClear={hasInput ? handleClear : undefined}
+                    onClear={token ? () => edit(setToken)("") : undefined}
                   >
                     <ToolAction icon={faFlask} onClick={handleSample}>
                       Load sample
@@ -373,7 +362,11 @@ export default function JwtVerifyPage() {
               </section>
 
               <section>
-                <ToolLabel htmlFor="jwt-verify-key">{keyLabel}</ToolLabel>
+                <ToolFieldHeader label={keyLabel} htmlFor="jwt-verify-key">
+                  <InputActions
+                    onClear={key ? () => edit(setKey)("") : undefined}
+                  />
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-key"
                   value={key}
@@ -451,7 +444,13 @@ export default function JwtVerifyPage() {
                   label="Header Fields"
                   htmlFor="jwt-verify-header"
                 >
-                  <InputActions onClear={hasInput ? handleClear : undefined}>
+                  <InputActions
+                    onClear={
+                      header !== DEFAULT_HEADER
+                        ? () => edit(setHeader)(DEFAULT_HEADER)
+                        : undefined
+                    }
+                  >
                     <ToolAction icon={faFlask} onClick={handleSample}>
                       Load sample
                     </ToolAction>
@@ -473,9 +472,14 @@ export default function JwtVerifyPage() {
               </section>
 
               <section>
-                <ToolLabel htmlFor="jwt-verify-payload">
-                  Payload to Sign
-                </ToolLabel>
+                <ToolFieldHeader
+                  label="Payload to Sign"
+                  htmlFor="jwt-verify-payload"
+                >
+                  <InputActions
+                    onClear={payload ? () => edit(setPayload)("") : undefined}
+                  />
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-payload"
                   value={payload}
@@ -488,7 +492,11 @@ export default function JwtVerifyPage() {
               </section>
 
               <section>
-                <ToolLabel htmlFor="jwt-verify-key">{keyLabel}</ToolLabel>
+                <ToolFieldHeader label={keyLabel} htmlFor="jwt-verify-key">
+                  <InputActions
+                    onClear={key ? () => edit(setKey)("") : undefined}
+                  />
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-key"
                   value={key}

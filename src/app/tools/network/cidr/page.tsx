@@ -364,7 +364,7 @@ function InfoResult({
       <ToolFieldHeader
         label={
           <>
-            IPv{info.version} · /{info.prefix}{" "}
+            IPv{info.version} · /{info.prefix}
             {info.ipClass ? ` · Class ${info.ipClass}` : ""}
           </>
         }

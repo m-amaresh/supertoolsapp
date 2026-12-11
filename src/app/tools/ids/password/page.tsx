@@ -18,6 +18,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -26,6 +27,7 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
+  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -86,6 +88,10 @@ export default function PasswordGenerator() {
   });
   const [announcement, announce] = useAnnouncer();
   const [passwords, setPasswords] = useState<string[]>([]);
+  // The batch on screen keeps the strength and settings it was made with, so
+  // changing a setting afterwards cannot relabel passwords it did not make.
+  const [batchEntropy, setBatchEntropy] = useState(0);
+  const [generatedWith, setGeneratedWith] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const fullOptions: PasswordOptions = useMemo(
@@ -111,6 +117,9 @@ export default function PasswordGenerator() {
         ? `Count must be between ${MIN_PASSWORD_COUNT} and ${MAX_PASSWORD_COUNT}.`
         : null;
 
+  const settingsKey = JSON.stringify([fullOptions, countInput]);
+  const outdated = passwords.length > 0 && generatedWith !== settingsKey;
+
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
@@ -124,6 +133,8 @@ export default function PasswordGenerator() {
     try {
       const generated = generatePasswords(fullOptions, parsedCustomCount);
       setPasswords(generated);
+      setBatchEntropy(entropy);
+      setGeneratedWith(settingsKey);
       focusResultOnNextRender();
       announce(
         `${generated.length} password${generated.length === 1 ? "" : "s"} generated, ${entropy.toFixed(0)} bits each.`,
@@ -139,6 +150,7 @@ export default function PasswordGenerator() {
     focusResultOnNextRender,
     fullOptions,
     parsedCustomCount,
+    settingsKey,
   ]);
 
   const hasNoCharset =
@@ -294,7 +306,7 @@ export default function PasswordGenerator() {
               }
               placeholder="e.g. @%#"
               aria-label="Characters to exclude"
-              className="h-9 text-sm font-mono"
+              className="h-10 font-mono"
               spellCheck={false}
             />
           </div>
@@ -302,11 +314,7 @@ export default function PasswordGenerator() {
 
         <ToolBody>
           <ToolActions
-            hint={
-              passwords.length > 0
-                ? `${entropy.toFixed(1)} bits, ${getStrengthLabel(entropy)}`
-                : `≈${entropy.toFixed(0)} bits with these settings`
-            }
+            hint={`≈${entropy.toFixed(0)} bits, ${getStrengthLabel(entropy)}, with these settings`}
           >
             <Button
               type="button"
@@ -329,11 +337,21 @@ export default function PasswordGenerator() {
                 label="Generated Passwords"
                 htmlFor="password-output"
               >
+                <ToolMeta className="mr-1">
+                  {batchEntropy.toFixed(1)} bits each,{" "}
+                  {getStrengthLabel(batchEntropy)}
+                </ToolMeta>
                 <ToolAction icon={faXmark} onClick={clear}>
                   Clear
                 </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
+              {outdated && (
+                <ToolOutdatedNote>
+                  Settings changed after these were generated. Generate again to
+                  apply them.
+                </ToolOutdatedNote>
+              )}
               <Textarea
                 id="password-output"
                 readOnly

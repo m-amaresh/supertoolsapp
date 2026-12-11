@@ -18,6 +18,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
   UploadAction,
 } from "@/components/tool/ToolFields";
 import {
@@ -111,7 +112,6 @@ export default function AesGcmTool() {
   const handleClear = useCallback(() => {
     setInput("");
     setOutput("");
-    setPassphrase("");
     setFileName("");
     setFileMime("");
     setFileBytes(null);
@@ -208,7 +208,21 @@ export default function AesGcmTool() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
+  // What the result on screen was computed from, to flag it once that changes.
+  const inputKey = JSON.stringify([
+    mode,
+    sourceMode,
+    textEncoding,
+    iterations,
+    passphrase,
+    input,
+    fileName,
+    fileBytes?.length,
+  ]);
+  const [ranWith, setRanWith] = useState("");
+
   const handleExecute = useCallback(async () => {
+    setRanWith(inputKey);
     setError(null);
     setSuccess(null);
     setOutput("");
@@ -304,6 +318,7 @@ export default function AesGcmTool() {
       setIsProcessing(false);
     }
   }, [
+    inputKey,
     announce,
     downloadUrl,
     fileBytes,
@@ -504,6 +519,12 @@ export default function AesGcmTool() {
               )}
               <CopyButton text={output} />
             </ToolFieldHeader>
+            {ranWith !== inputKey && (
+              <ToolOutdatedNote>
+                The input, passphrase or settings changed after this ran.{" "}
+                {mode === "encrypt" ? "Encrypt" : "Decrypt"} again to update it.
+              </ToolOutdatedNote>
+            )}
 
             <Textarea
               id="aes-output"
