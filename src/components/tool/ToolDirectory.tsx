@@ -3,9 +3,11 @@
 import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons/faMagnifyingGlass";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
 import { ToolAction } from "@/components/tool/ToolFields";
+import { searchTools } from "@/lib/tool-search";
 import { homeTools, toolCategories } from "@/lib/tools";
 
 const tools = homeTools
@@ -21,25 +23,41 @@ const quickTools = shortcuts.flatMap((href) =>
 );
 
 export function ToolDirectory() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const matches = tools.filter((tool) => {
-    const text = [
-      tool.name,
-      tool.description,
-      tool.sidebarCategory,
-      tool.sidebarLabel,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return (
-      (!category || category === tool.sidebarCategory) &&
-      words.every((word) => text.includes(word))
-    );
-  });
+  const restored = useRef(false);
+  const matches = searchTools(
+    category
+      ? tools.filter((tool) => tool.sidebarCategory === category)
+      : tools,
+    query,
+  );
   const filtered = Boolean(query.trim() || category);
+
+  // The search lives in the URL, so Back from a tool returns to the same
+  // results instead of an empty library. Read once on mount (the page is
+  // static, so the server cannot), then keep the URL in step without adding
+  // a history entry per keystroke.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setQuery(params.get("q") ?? "");
+    setCategory(params.get("category") ?? "");
+    restored.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!restored.current) return;
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (category) params.set("category", category);
+    const search = params.toString();
+    const url = `${window.location.pathname}${search ? `?${search}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, [query, category]);
 
   function clearFilters() {
     setQuery("");
@@ -75,6 +93,13 @@ export function ToolDirectory() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // With one result left, Enter is the obvious next step.
+              if (event.key === "Enter" && matches.length === 1) {
+                router.push(matches[0].href);
+              }
+            }}
+            aria-describedby="directory-search-hint"
             placeholder="Search tools by name or task"
             className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
           />
@@ -123,10 +148,12 @@ export function ToolDirectory() {
             {filtered ? "Search results" : "All tools"}
           </h2>
           <span
+            id="directory-search-hint"
             role="status"
-            className="font-mono text-sm text-muted-foreground"
+            className="text-sm text-muted-foreground"
           >
             {matches.length} {matches.length === 1 ? "tool" : "tools"}
+            {matches.length === 1 && query.trim() && " · press Enter to open"}
           </span>
           {filtered && (
             <ToolAction

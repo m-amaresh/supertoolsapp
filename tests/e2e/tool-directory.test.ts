@@ -53,3 +53,38 @@ it("combines search with category filters and restores the directory when cleare
     await server.stop();
   }
 }, 60_000);
+
+it("opens a lone result with Enter and restores the search on Back", async () => {
+  const server = await startProductionServer();
+  try {
+    const browser = await chromium.launch({
+      executablePath: resolveChromiumPath(),
+    });
+    try {
+      const page = await browser.newPage();
+      await page.route("**/*.googletagmanager.com/**", (route) =>
+        route.abort(),
+      );
+      await page.goto(server.baseUrl);
+      const banner = page.locator("#stcm-banner .stcm-reject-all");
+      await banner
+        .waitFor({ state: "visible", timeout: 3000 })
+        .then(() => banner.click())
+        .catch(() => {});
+
+      const search = page.getByRole("searchbox", { name: "Search tools" });
+      await search.fill("sha256");
+      await expect.poll(() => page.locator("#all-tools li").count()).toBe(1);
+      await search.press("Enter");
+      await page.waitForURL("**/tools/encode/hash");
+
+      await page.goBack();
+      await expect.poll(() => search.inputValue()).toBe("sha256");
+      expect(await page.locator("#all-tools li").count()).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.stop();
+  }
+}, 60_000);

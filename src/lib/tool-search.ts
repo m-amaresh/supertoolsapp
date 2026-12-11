@@ -1,0 +1,158 @@
+import type { ToolDefinition } from "./tools";
+
+/**
+ * The words developers type for a task, keyed by tool route. A tool's name and
+ * description say what it is; these say what people search for: an algorithm
+ * (`sha256`), an action (`unlock`), or another tool's name for the same job.
+ */
+const ALIASES: Record<string, string[]> = {
+  "/tools/ids/uuid": ["guid", "uuid v4", "unique id", "random id"],
+  "/tools/ids/password": ["random password", "passphrase", "secure password"],
+  "/tools/text/lorem": ["placeholder text", "dummy text", "filler"],
+  "/tools/ids/qrcode": ["qr", "barcode", "wifi qr"],
+  "/tools/encode/base64": ["b64", "atob", "btoa", "base64 decode"],
+  "/tools/encode/base32": ["rfc 4648", "totp secret"],
+  "/tools/encode/base58": ["bitcoin", "base58check"],
+  "/tools/encode/hex": ["hexadecimal", "hex dump", "bytes to hex"],
+  "/tools/encode/url": [
+    "url decode",
+    "url encode",
+    "urlencode",
+    "urldecode",
+    "percent encoding",
+    "encodeuricomponent",
+  ],
+  "/tools/encode/url-parser": ["query string", "query params", "parse url"],
+  "/tools/encode/escape": ["html entities", "unescape", "json string"],
+  "/tools/encode/jwt": ["jwt decode", "bearer token", "id token"],
+  "/tools/encode/hash": [
+    "md5",
+    "sha1",
+    "sha256",
+    "sha384",
+    "sha512",
+    "sha3",
+    "hmac",
+    "digest",
+    "checksum",
+  ],
+  "/tools/encode/crc32": ["crc", "checksum"],
+  "/tools/encode/aes": ["aes gcm", "encrypt text", "decrypt text"],
+  "/tools/encode/rsa": ["rsa signature", "pem key", "sign message"],
+  "/tools/encode/jwt-verify": [
+    "jwt verify",
+    "jwt sign",
+    "jwks",
+    "hs256",
+    "rs256",
+    "es256",
+  ],
+  "/tools/encode/tls-cert": ["x509", "pem", "ssl certificate", "certificate"],
+  "/tools/pdf/unlock": [
+    "pdf unlock",
+    "unlock",
+    "decrypt pdf",
+    "remove pdf password",
+  ],
+  "/tools/pdf/encrypt": ["protect pdf", "lock pdf", "pdf password"],
+  "/tools/pdf/merge": ["combine pdf", "join pdf", "merge"],
+  "/tools/pdf/split": ["extract pages", "split"],
+  "/tools/pdf/compress": ["shrink pdf", "reduce pdf size", "optimize pdf"],
+  "/tools/pdf/rotate": ["rotate", "turn pages"],
+  "/tools/pdf/to-image": ["pdf to png", "pdf to jpg"],
+  "/tools/pdf/from-images": ["jpg to pdf", "png to pdf", "images to pdf"],
+  "/tools/pdf/metadata": ["strip metadata", "pdf metadata"],
+  "/tools/data/json": ["prettify", "beautify", "json lint", "minify json"],
+  "/tools/data/yaml": ["yml", "json to yaml"],
+  "/tools/data/xml": ["xml lint", "prettify xml"],
+  "/tools/data/csv": ["tsv", "json to csv"],
+  "/tools/data/baseconv": ["binary", "octal", "decimal", "radix"],
+  "/tools/data/color": ["colour", "rgb", "hsl", "oklch", "hex color"],
+  "/tools/text/diff": ["compare text", "text compare"],
+  "/tools/text/case": ["camelcase", "snake case", "kebab case", "uppercase"],
+  "/tools/text/regex": ["regexp", "regular expression"],
+  "/tools/network/cidr": ["subnet", "netmask", "ip range", "ipv4", "ipv6"],
+  "/tools/time/timestamp": ["epoch", "unix time", "date"],
+  "/tools/time/cron": ["crontab", "schedule"],
+};
+
+/**
+ * Lowercases and strips punctuation and accents, then joins a word to a number
+ * that follows it, so `SHA-256`, `sha 256` and `sha256` all read `sha256`, and
+ * `base 64` reads `base64`.
+ */
+export function normalizeSearchText(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/([a-z])\s+(?=\d)/g, "$1")
+    .trim();
+}
+
+interface Indexed {
+  tool: ToolDefinition;
+  name: string;
+  aliases: string[];
+  rest: string;
+}
+
+function index(tool: ToolDefinition): Indexed {
+  return {
+    tool,
+    name: normalizeSearchText(`${tool.name} ${tool.sidebarLabel}`),
+    aliases: (ALIASES[tool.href] ?? []).map(normalizeSearchText),
+    rest: normalizeSearchText(`${tool.sidebarCategory} ${tool.description}`),
+  };
+}
+
+function wordScore(entry: Indexed, word: string): number {
+  const nameWords = entry.name.split(" ");
+  if (nameWords.includes(word)) return 10;
+  if (nameWords.some((w) => w.startsWith(word))) return 8;
+  if (entry.aliases.some((a) => a.split(" ").includes(word))) return 7;
+  if (entry.aliases.some((a) => a.includes(word))) return 5;
+  if (entry.name.includes(word)) return 4;
+  if (entry.rest.includes(word)) return 1;
+  return 0;
+}
+
+/**
+ * Tools matching every word of the query, best first. A match in the name
+ * outranks one in an alias, which outranks one in the description; a query
+ * that is itself an alias or begins the name ranks highest.
+ */
+export function searchTools(
+  tools: readonly ToolDefinition[],
+  query: string,
+): ToolDefinition[] {
+  const q = normalizeSearchText(query);
+  if (!q) return [...tools];
+  const words = q.split(" ");
+
+  const scored: { tool: ToolDefinition; score: number }[] = [];
+  for (const entry of tools.map(index)) {
+    let score = 0;
+    let missed = false;
+    for (const word of words) {
+      const s = wordScore(entry, word);
+      if (s === 0) {
+        missed = true;
+        break;
+      }
+      score += s;
+    }
+    if (missed) continue;
+    if (entry.aliases.includes(q)) score += 20;
+    if (entry.name.startsWith(q)) score += 15;
+    else if (entry.name.includes(q)) score += 10;
+    scored.push({ tool: entry.tool, score });
+  }
+
+  // Stable: equal scores keep the order the caller passed in.
+  return scored.sort((a, b) => b.score - a.score).map((s) => s.tool);
+}
+
+/** Exposed for tests: every alias must key a real route. */
+export const aliasRoutes = Object.keys(ALIASES);

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { aliasRoutes, normalizeSearchText, searchTools } from "./tool-search";
+import { homeTools } from "./tools";
+
+const tools = homeTools.filter((tool) => tool.available);
+const top = (query: string) => searchTools(tools, query)[0]?.href;
+
+describe("normalizeSearchText", () => {
+  it("treats spelling and punctuation variants as one term", () => {
+    expect(normalizeSearchText("SHA-256")).toBe("sha256");
+    expect(normalizeSearchText("sha 256")).toBe("sha256");
+    expect(normalizeSearchText("Base 64")).toBe("base64");
+    expect(normalizeSearchText("  url_decode ")).toBe("url decode");
+    expect(normalizeSearchText("Colòur")).toBe("colour");
+  });
+});
+
+describe("searchTools", () => {
+  // Each of these returned nothing, or the wrong tool first, in review.
+  it.each([
+    ["sha256", "/tools/encode/hash"],
+    ["SHA-256", "/tools/encode/hash"],
+    ["pdf unlock", "/tools/pdf/unlock"],
+    ["base 64", "/tools/encode/base64"],
+    ["url decode", "/tools/encode/url"],
+    ["urlencode", "/tools/encode/url"],
+    ["md5", "/tools/encode/hash"],
+    ["epoch", "/tools/time/timestamp"],
+    ["subnet", "/tools/network/cidr"],
+    ["guid", "/tools/ids/uuid"],
+    ["json", "/tools/data/json"],
+    ["merge pdf", "/tools/pdf/merge"],
+    ["x509", "/tools/encode/tls-cert"],
+  ])("ranks %s to %s first", (query, href) => {
+    expect(top(query)).toBe(href);
+  });
+
+  it("requires every word to match", () => {
+    expect(searchTools(tools, "pdf sha256")).toEqual([]);
+  });
+
+  it("returns every tool for an empty query", () => {
+    expect(searchTools(tools, "  ")).toHaveLength(tools.length);
+  });
+
+  it("only keys aliases to real routes", () => {
+    const hrefs = new Set(tools.map((tool) => tool.href));
+    for (const route of aliasRoutes) expect(hrefs).toContain(route);
+  });
+});
