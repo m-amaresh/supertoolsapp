@@ -258,3 +258,40 @@ export function ToolCodeBlock({ children, className }: ToolCodeBlockProps) {
     </pre>
   );
 }
+
+interface ToolSplitBodyProps extends React.PropsWithChildren, ClassNameProps {}
+
+/**
+ * Input and output side by side from `md`, stacked below. The two panes share
+ * their rows (CSS subgrid), so a field header that wraps on one side moves
+ * both editors down together and they stay level.
+ */
+export function ToolSplitBody({ children, className }: ToolSplitBodyProps) {
+  return (
+    <ToolBody
+      className={cn(
+        "grid divide-y divide-border p-0 md:grid-cols-2 md:grid-rows-[auto_1fr] md:divide-x md:divide-y-0",
+        className,
+      )}
+    >
+      {children}
+    </ToolBody>
+  );
+}
+
+interface ToolPaneProps extends React.PropsWithChildren, ClassNameProps {}
+
+/** One side of a `ToolSplitBody`: exactly a `ToolFieldHeader` and its field. */
+export function ToolPane({ children, className }: ToolPaneProps) {
+  return (
+    <section
+      className={cn(
+        // Headers sit on the editor, not centred in a row the other side made tall.
+        "p-4 md:row-span-2 md:grid md:grid-rows-subgrid md:[&>[data-slot=field-header]]:self-end",
+        className,
+      )}
+    >
+      {children}
+    </section>
+  );
+}

@@ -18,13 +18,14 @@ import {
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
-  ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
+  ToolPane,
+  ToolSplitBody,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
@@ -210,8 +211,8 @@ export default function JsonFormatter() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
-          <section className="p-4">
+        <ToolSplitBody>
+          <ToolPane>
             <ToolFieldHeader label="Input JSON" htmlFor="json-input">
               <InputActions
                 onPaste={handlePaste}
@@ -228,9 +229,9 @@ export default function JsonFormatter() {
               className={`font-mono min-h-40 md:min-h-72 ${error ? "border-destructive" : ""}`}
               spellCheck={false}
             />
-          </section>
+          </ToolPane>
 
-          <section className="p-4">
+          <ToolPane>
             <ToolFieldHeader label="Output" htmlFor="json-output">
               {output && (
                 <>
@@ -259,8 +260,8 @@ export default function JsonFormatter() {
                 </ToolEmptyState>
               )}
             </div>
-          </section>
-        </ToolBody>
+          </ToolPane>
+        </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>
 

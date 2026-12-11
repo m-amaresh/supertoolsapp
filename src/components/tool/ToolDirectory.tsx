@@ -3,8 +3,8 @@
 import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons/faMagnifyingGlass";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
 import { ToolAction } from "@/components/tool/ToolFields";
 import { searchTools } from "@/lib/tool-search";
@@ -22,12 +22,54 @@ const quickTools = shortcuts.flatMap((href) =>
   tools.filter((tool) => tool.href === href),
 );
 
+const categoryNames = new Set<string>(toolCategories.map((item) => item.name));
+
+/** A category the select can show, or "" for all. */
+function readCategory(value: string | null): string {
+  return value && categoryNames.has(value) ? value : "";
+}
+
+/**
+ * The library, with its search held in the URL so Back from a tool returns to
+ * the same results. The page is prerendered, so the URL is only known in the
+ * browser: the unfiltered library is the fallback, which keeps the full tool
+ * list in the static HTML.
+ */
 export function ToolDirectory() {
+  return (
+    <Suspense fallback={<Directory urlQuery="" urlCategory="" />}>
+      <DirectoryFromUrl />
+    </Suspense>
+  );
+}
+
+function DirectoryFromUrl() {
+  const params = useSearchParams();
+  return (
+    <Directory
+      urlQuery={params.get("q") ?? ""}
+      urlCategory={readCategory(params.get("category"))}
+      syncUrl
+    />
+  );
+}
+
+interface DirectoryProps {
+  urlQuery: string;
+  urlCategory: string;
+  /** Write the search back to the URL. Off for the prerendered fallback. */
+  syncUrl?: boolean;
+}
+
+function Directory({ urlQuery, urlCategory, syncUrl = false }: DirectoryProps) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState(urlQuery);
+  const [category, setCategory] = useState(urlCategory);
   const search = useRef<HTMLInputElement>(null);
-  const restored = useRef(false);
+  // URLs this component wrote itself. Their echo through useSearchParams can
+  // arrive after the user has typed further, so it must not be read back.
+  const written = useRef(new Set<string>());
+  const [seenUrl, setSeenUrl] = useState(`${urlQuery}\u0000${urlCategory}`);
   const matches = searchTools(
     category
       ? tools.filter((tool) => tool.sidebarCategory === category)
@@ -36,28 +78,36 @@ export function ToolDirectory() {
   );
   const filtered = Boolean(query.trim() || category);
 
-  // The search lives in the URL, so Back from a tool returns to the same
-  // results instead of an empty library. Read once on mount (the page is
-  // static, so the server cannot), then keep the URL in step without adding
-  // a history entry per keystroke.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setQuery(params.get("q") ?? "");
-    setCategory(params.get("category") ?? "");
-    restored.current = true;
-  }, []);
+  // Follow URL changes the page did not make: the logo link to a bare "/",
+  // or Back and Forward between two searches.
+  const urlKey = `${urlQuery}\u0000${urlCategory}`;
+  if (urlKey !== seenUrl) {
+    setSeenUrl(urlKey);
+    if (written.current.has(urlKey)) {
+      written.current.delete(urlKey);
+    } else {
+      setQuery(urlQuery);
+      setCategory(urlCategory);
+    }
+  }
 
+  // Keep the URL in step without adding a history entry per keystroke. An
+  // unknown category was already dropped by readCategory, so this also
+  // removes it from the address bar.
   useEffect(() => {
-    if (!restored.current) return;
+    if (!syncUrl) return;
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (category) params.set("category", category);
-    const search = params.toString();
-    const url = `${window.location.pathname}${search ? `?${search}` : ""}`;
+    const qs = params.toString();
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
     if (url !== `${window.location.pathname}${window.location.search}`) {
+      // Only a write that changes what the page reads comes back as an echo.
+      const key = `${query}\u0000${category}`;
+      if (key !== urlKey) written.current.add(key);
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [query, category]);
+  }, [query, category, syncUrl, urlKey]);
 
   function clearFilters() {
     setQuery("");

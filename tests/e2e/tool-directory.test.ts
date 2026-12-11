@@ -88,3 +88,39 @@ it("opens a lone result with Enter and restores the search on Back", async () =>
     await server.stop();
   }
 }, 60_000);
+
+it("follows same-page URL changes and drops an unknown category", async () => {
+  const server = await startProductionServer();
+  try {
+    const browser = await chromium.launch({
+      executablePath: resolveChromiumPath(),
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 900 },
+      });
+      await page.goto(`${server.baseUrl}/?q=json&category=Data`);
+      const search = page.getByRole("searchbox", { name: "Search tools" });
+      const select = page.getByRole("combobox", { name: "Filter by category" });
+      await expect.poll(() => search.inputValue()).toBe("json");
+      expect(await select.inputValue()).toBe("Data");
+
+      // The logo links to a bare "/": the filters must follow the URL.
+      await page.getByRole("link", { name: "SuperTools" }).first().click();
+      await expect.poll(() => search.inputValue()).toBe("");
+      expect(await select.inputValue()).toBe("");
+      expect(new URL(page.url()).search).toBe("");
+
+      await page.goto(`${server.baseUrl}/?category=Bogus`);
+      await expect
+        .poll(() => page.locator("#all-tools li").count())
+        .toBeGreaterThan(0);
+      expect(await select.inputValue()).toBe("");
+      await expect.poll(() => new URL(page.url()).search).toBe("");
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.stop();
+  }
+}, 60_000);

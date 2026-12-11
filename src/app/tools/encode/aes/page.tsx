@@ -155,6 +155,7 @@ export default function AesGcmTool() {
       setError(null);
       setSuccess(null);
       setSourceMode("file");
+      setUploadId((n) => n + 1);
       setIsReadingFile(true);
       setFileReadProgress(0);
       setFileName(file.name);
@@ -208,6 +209,9 @@ export default function AesGcmTool() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
+  // Each upload is a new input, even with the same name and size: a file
+  // name says nothing about the bytes inside it.
+  const [uploadId, setUploadId] = useState(0);
   // What the result on screen was computed from, to flag it once that changes.
   const inputKey = JSON.stringify([
     mode,
@@ -216,8 +220,7 @@ export default function AesGcmTool() {
     iterations,
     passphrase,
     input,
-    fileName,
-    fileBytes?.length,
+    uploadId,
   ]);
   const [ranWith, setRanWith] = useState("");
 

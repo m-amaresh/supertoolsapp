@@ -19,13 +19,14 @@ import {
   UploadAction,
 } from "@/components/tool/ToolFields";
 import {
-  ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
+  ToolPane,
+  ToolSplitBody,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
@@ -224,8 +225,8 @@ export default function HexTool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
-          <section className="p-4">
+        <ToolSplitBody>
+          <ToolPane>
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "Hex to Decode"}
               htmlFor="hex-input"
@@ -246,9 +247,9 @@ export default function HexTool() {
               className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
-          </section>
+          </ToolPane>
 
-          <section className="p-4">
+          <ToolPane>
             <ToolFieldHeader
               label={mode === "encode" ? "Hex Output" : "Decoded Text"}
               htmlFor="hex-output"
@@ -278,8 +279,8 @@ export default function HexTool() {
                 </ToolEmptyState>
               )}
             </div>
-          </section>
-        </ToolBody>
+          </ToolPane>
+        </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>
 

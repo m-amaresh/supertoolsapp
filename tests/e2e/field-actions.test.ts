@@ -103,4 +103,54 @@ describe("field actions", () => {
     expect(await result.textContent()).toBe(before);
     await expect.poll(() => page.getByText(/Settings changed/).count()).toBe(1);
   });
+
+  it("returns focus to Original after Clear both", async () => {
+    await open("/tools/text/diff");
+    await page.locator("#diff-original").fill("a");
+    await page.locator("#diff-modified").fill("b");
+    await page.getByRole("button", { name: "Clear both" }).focus();
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.id))
+      .toBe("diff-original");
+  });
+
+  it("flags AES output once a new file replaces one of the same name and size", async () => {
+    await open("/tools/encode/aes");
+    await page.locator("#aes-passphrase").fill("correct horse battery");
+    const upload = page.locator('input[type="file"]');
+    await upload.setInputFiles({
+      name: "test.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("aaaa"),
+    });
+    await page.getByRole("button", { name: /^Encrypt/ }).click();
+    await expect.poll(() => page.locator("#aes-output").count()).toBe(1);
+    expect(await page.getByText(/changed after this ran/).count()).toBe(0);
+
+    await upload.setInputFiles({
+      name: "test.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("bbbb"),
+    });
+    await expect
+      .poll(() => page.getByText(/changed after this ran/).count())
+      .toBe(1);
+  });
+
+  it("keeps split editors level when one header wraps", async () => {
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open("/tools/encode/base64");
+      await page.locator("#base64-input").fill("hello");
+      const input = await page.locator("#base64-input").boundingBox();
+      const output = await page.locator("#base64-output").boundingBox();
+      expect(
+        Math.round(input?.y ?? 0),
+        `${width}px: editors start at different heights`,
+      ).toBe(Math.round(output?.y ?? -1));
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
 });

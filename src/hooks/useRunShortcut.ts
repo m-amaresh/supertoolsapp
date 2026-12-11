@@ -2,12 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Binds ⌘/Ctrl+Enter anywhere on the page; `enabled` should match the action button. */
+/**
+ * Binds ⌘/Ctrl+Enter anywhere on the page, except while the page is inert
+ * behind the mobile drawer; `enabled` should match the action button.
+ */
 export function useRunShortcut(run: () => void, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        // The mobile drawer makes the page inert while it covers it. This
+        // listener is on the document, so it has to check: a tool must not
+        // run behind an overlay the user is looking at.
+        if (document.getElementById("main-content")?.inert) return;
         event.preventDefault();
         run();
       }

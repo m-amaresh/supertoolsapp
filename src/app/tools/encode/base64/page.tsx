@@ -18,13 +18,14 @@ import {
   UploadAction,
 } from "@/components/tool/ToolFields";
 import {
-  ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
+  ToolPane,
+  ToolSplitBody,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
@@ -283,8 +284,8 @@ export default function Base64Tool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
-          <section className="p-4">
+        <ToolSplitBody>
+          <ToolPane>
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "Base64 to Decode"}
               htmlFor="base64-input"
@@ -315,9 +316,9 @@ export default function Base64Tool() {
               spellCheck={false}
               className="font-mono min-h-40 md:min-h-56"
             />
-          </section>
+          </ToolPane>
 
-          <section className="p-4">
+          <ToolPane>
             <ToolFieldHeader
               label={mode === "encode" ? "Base64 Output" : "Decoded Text"}
               htmlFor="base64-output"
@@ -350,8 +351,8 @@ export default function Base64Tool() {
                 </ToolEmptyState>
               )}
             </div>
-          </section>
-        </ToolBody>
+          </ToolPane>
+        </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>
 

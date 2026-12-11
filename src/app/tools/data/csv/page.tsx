@@ -13,7 +13,6 @@ import {
 import { InputActions } from "@/components/tool/InputActions";
 import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
-  ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
@@ -21,6 +20,8 @@ import {
   ToolMeta,
   ToolOptionsBar,
   ToolPage,
+  ToolPane,
+  ToolSplitBody,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
@@ -215,8 +216,8 @@ export default function CsvJsonConverter() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
-          <section className="p-4">
+        <ToolSplitBody>
+          <ToolPane>
             <ToolFieldHeader
               label={
                 mode === "delimited-to-json"
@@ -247,9 +248,9 @@ export default function CsvJsonConverter() {
                   : '[{"name":"Alice","email":"alice@example.com"}]'
               }
             />
-          </section>
+          </ToolPane>
 
-          <section className="p-4">
+          <ToolPane>
             <ToolFieldHeader
               label={
                 mode === "delimited-to-json"
@@ -278,8 +279,8 @@ export default function CsvJsonConverter() {
               className="font-mono min-h-40 md:min-h-72 max-h-[32rem]"
               placeholder="Converted output will appear here..."
             />
-          </section>
-        </ToolBody>
+          </ToolPane>
+        </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>
 

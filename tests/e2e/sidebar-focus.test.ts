@@ -56,6 +56,31 @@ it("keeps keyboard focus inside the open mobile drawer", async () => {
       }
       expect(visited.has("page"), "Tab reached the page behind").toBe(false);
 
+      // The run shortcut listens on the document; it must not fire on the
+      // page the drawer covers. JSON is live, so check a manual tool too.
+      await page.goto(`${server.baseUrl}/tools/ids/uuid`, {
+        waitUntil: "networkidle",
+      });
+      await page.locator("#sidebar-toggle").focus();
+      await page.keyboard.press("Enter");
+      await expect.poll(where).toBe("drawer");
+      // Sent to the document listener directly: pressed on a focused drawer
+      // link, Ctrl+Enter is the browser's own "open in new tab" instead.
+      await page.evaluate(() =>
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            ctrlKey: true,
+            bubbles: true,
+          }),
+        ),
+      );
+      await page.waitForTimeout(300);
+      expect(
+        await page.locator("#uuid-output").count(),
+        "Ctrl+Enter ran the tool behind the drawer",
+      ).toBe(0);
+
       await page.keyboard.press("Escape");
       await expect.poll(where).toBe("toggle");
       expect(

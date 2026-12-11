@@ -18,7 +18,6 @@ import {
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
-  ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
@@ -26,6 +25,8 @@ import {
   ToolMeta,
   ToolOptionsBar,
   ToolPage,
+  ToolPane,
+  ToolSplitBody,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
@@ -117,6 +118,11 @@ export default function TextDiff() {
     editLeft("");
     editRight("");
     announce("");
+    // The button disappears with the text it cleared; continue where the
+    // next comparison starts, not on the page body.
+    requestAnimationFrame(() =>
+      document.getElementById("diff-original")?.focus(),
+    );
   }, [announce, editLeft, editRight]);
 
   const handleSwap = useCallback(() => {
@@ -194,8 +200,8 @@ export default function TextDiff() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
-          <section className="p-4">
+        <ToolSplitBody>
+          <ToolPane>
             <ToolFieldHeader label="Original" htmlFor="diff-original">
               <InputActions
                 onPaste={handlePasteLeft}
@@ -212,9 +218,9 @@ export default function TextDiff() {
               className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
             />
-          </section>
+          </ToolPane>
 
-          <section className="p-4">
+          <ToolPane>
             <ToolFieldHeader label="Modified" htmlFor="diff-modified">
               <InputActions
                 onPaste={handlePasteRight}
@@ -231,8 +237,8 @@ export default function TextDiff() {
               className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
             />
-          </section>
-        </ToolBody>
+          </ToolPane>
+        </ToolSplitBody>
 
         <div className="border-t border-border p-4">
           <ToolActions>
