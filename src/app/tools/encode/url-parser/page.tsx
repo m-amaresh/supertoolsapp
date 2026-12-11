@@ -1,14 +1,14 @@
 "use client";
 
 import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faPlus } from "@fortawesome/free-solid-svg-icons/faPlus";
 import { faTrash } from "@fortawesome/free-solid-svg-icons/faTrash";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
+import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
   ToolEmptyState,
@@ -21,10 +21,8 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -297,21 +295,6 @@ export default function UrlParserBuilder() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleFullClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolStatusStack>
           {pasteError && (
             <AlertBox variant="error">
@@ -327,25 +310,13 @@ export default function UrlParserBuilder() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader label="Input URL" htmlFor="url-parser-input">
-              {output && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setInput(output);
-                    setParseError(null);
-                  }}
-                >
-                  Use built URL as input
-                </Button>
-              )}
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleFullClear : undefined}
+              />
             </ToolFieldHeader>
             <Textarea
               id="url-parser-input"
@@ -424,8 +395,7 @@ export default function UrlParserBuilder() {
           </section>
 
           <section className="rounded-lg border border-border bg-muted/15 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolMeta>Query Parameters</ToolMeta>
+            <ToolFieldHeader label="Query Parameters">
               <Button
                 type="button"
                 size="sm"
@@ -442,7 +412,7 @@ export default function UrlParserBuilder() {
                 />
                 Add param
               </Button>
-            </div>
+            </ToolFieldHeader>
 
             <div className="max-h-72 space-y-2 overflow-y-auto">
               {params.map((param, index) => (
@@ -492,6 +462,15 @@ export default function UrlParserBuilder() {
           {output && (
             <section>
               <ToolFieldHeader label="Built URL" htmlFor="url-parser-output">
+                <ToolAction
+                  icon={faTurnDown}
+                  onClick={() => {
+                    setInput(output);
+                    setParseError(null);
+                  }}
+                >
+                  Use as input
+                </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
               <Textarea

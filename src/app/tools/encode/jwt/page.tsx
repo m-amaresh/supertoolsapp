@@ -2,29 +2,29 @@
 
 import { faFlask } from "@fortawesome/free-solid-svg-icons/faFlask";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import { InputActions } from "@/components/tool/InputActions";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolCodeBlock,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
+  ToolHint,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -103,30 +103,6 @@ export default function JwtDecoder() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="ml-auto flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={handleSample}>
-              <FontAwesomeIcon
-                icon={faFlask}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Load sample
-            </Button>
-
-            {input && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolStatusStack>
           {pasteError && (
             <AlertBox variant="error">
@@ -166,33 +142,36 @@ export default function JwtDecoder() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
-          <ToolMeta>
-            <FontAwesomeIcon
-              icon={faShieldHalved}
-              className="h-2.5 w-2.5 mr-1.5"
-              aria-hidden="true"
-            />
-            Decoding only — signature is not verified
-          </ToolMeta>
-
+        <ToolBody>
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="jwt-input">JWT Token</ToolLabel>
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
-            </div>
+            <ToolFieldHeader label="JWT Token" htmlFor="jwt-input">
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input ? handleClear : undefined}
+              >
+                <ToolAction icon={faFlask} onClick={handleSample}>
+                  Load sample
+                </ToolAction>
+              </InputActions>
+            </ToolFieldHeader>
             <Textarea
               id="jwt-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Paste a JWT token here (eyJhbGciOi...)..."
               rows={4}
-              aria-label="JWT token input"
               className="font-mono min-h-40"
               spellCheck={false}
+              aria-describedby="jwt-input-hint"
             />
+            <ToolHint id="jwt-input-hint">
+              <FontAwesomeIcon
+                icon={faShieldHalved}
+                className="mr-1.5 size-3"
+                aria-hidden="true"
+              />
+              Decoding only — the signature is not verified.
+            </ToolHint>
           </section>
         </ToolBody>
 
@@ -216,26 +195,23 @@ export default function JwtDecoder() {
             )}
 
             <div className="p-4 pb-0">
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Header</ToolMeta>
+              <ToolFieldHeader label="Header">
                 <CopyButton text={result.decoded.headerRaw} />
-              </div>
+              </ToolFieldHeader>
               <ToolCodeBlock>{result.decoded.headerRaw}</ToolCodeBlock>
             </div>
 
             <div className="p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Payload</ToolMeta>
+              <ToolFieldHeader label="Payload">
                 <CopyButton text={result.decoded.payloadRaw} />
-              </div>
+              </ToolFieldHeader>
               <ToolCodeBlock>{result.decoded.payloadRaw}</ToolCodeBlock>
             </div>
 
             <div className="px-4 pb-4">
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Signature</ToolMeta>
+              <ToolFieldHeader label="Signature">
                 <CopyButton text={result.decoded.signature} />
-              </div>
+              </ToolFieldHeader>
               <ToolCodeBlock className="break-all whitespace-pre-wrap">
                 {result.decoded.signature}
               </ToolCodeBlock>

@@ -507,8 +507,7 @@ export default function CronParser() {
               </div>
 
               <div className="rounded-lg border border-border bg-muted/20 p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <ToolLabel className="mb-0">Builder Expression</ToolLabel>
+                <ToolFieldHeader label="Builder Expression">
                   <div className="flex items-center gap-2">
                     <CopyButton text={builderExpression} />
                     <Button
@@ -519,7 +518,7 @@ export default function CronParser() {
                       Apply to parser
                     </Button>
                   </div>
-                </div>
+                </ToolFieldHeader>
                 <code className="block rounded-md border border-border bg-background px-2 py-2 font-mono text-[13px] text-foreground">
                   {builderExpression}
                 </code>
@@ -534,10 +533,9 @@ export default function CronParser() {
         {viewMode === "parser" && result.description && (
           <div className="border-t border-border">
             <div className="px-4 py-4">
-              <div className="mb-2 flex items-center justify-between">
-                <ToolLabel className="mb-0">Description</ToolLabel>
+              <ToolFieldHeader label="Description">
                 <CopyButton text={result.description} />
-              </div>
+              </ToolFieldHeader>
               <p className="text-[15px] font-medium text-foreground">
                 {result.description}
               </p>

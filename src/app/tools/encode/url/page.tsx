@@ -1,10 +1,7 @@
 "use client";
 
 import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -13,6 +10,7 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
   ToolEmptyState,
@@ -24,13 +22,10 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -152,33 +147,6 @@ export default function UrlEncoderDecoder() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {output && (
-              <ToolAction
-                icon={faRightLeft}
-                onClick={handleSwap}
-                title="Swap input and output"
-                aria-label="Swap input and output"
-              >
-                Swap
-              </ToolAction>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Operation">
@@ -225,15 +193,16 @@ export default function UrlEncoderDecoder() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "URL to Decode"}
               htmlFor="url-input"
             >
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleClear : undefined}
+              />
             </ToolFieldHeader>
             <Textarea
               id="url-input"
@@ -255,13 +224,17 @@ export default function UrlEncoderDecoder() {
 
           {output ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>
-                  {mode === "encode" ? "Encoded Output" : "Decoded Output"}
-                </ToolMeta>
+              <ToolFieldHeader
+                label={mode === "encode" ? "Encoded Output" : "Decoded Output"}
+                htmlFor="url-output"
+              >
+                <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  Swap
+                </ToolAction>
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="url-output"
                 readOnly
                 value={output}
                 rows={8}

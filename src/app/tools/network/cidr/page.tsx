@@ -22,7 +22,6 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolHint,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -227,8 +226,7 @@ export default function CidrCalculator() {
 
           {mode === "split" && (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolLabel>Required Subnets</ToolLabel>
+              <ToolFieldHeader label="Required Subnets">
                 <Button
                   type="button"
                   variant="secondary"
@@ -242,7 +240,7 @@ export default function CidrCalculator() {
                   />
                   Add subnet
                 </Button>
-              </div>
+              </ToolFieldHeader>
               <div className="space-y-2">
                 {requests.map((req, index) => (
                   <RequestRow

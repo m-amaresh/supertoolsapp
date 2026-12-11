@@ -14,7 +14,7 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import { ToolAction } from "@/components/tool/ToolFields";
+import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -548,8 +548,7 @@ export default function PdfToImageTool() {
 
           {result && (
             <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <ToolLabel className="mb-0">Images</ToolLabel>
+              <ToolFieldHeader label="Images">
                 {result.images.length > 1 && (
                   <Button
                     type="button"
@@ -566,7 +565,7 @@ export default function PdfToImageTool() {
                     {isZipping ? "Building ZIP..." : "Download all as ZIP"}
                   </Button>
                 )}
-              </div>
+              </ToolFieldHeader>
               <ul
                 className="max-h-[420px] divide-y divide-border overflow-y-auto rounded-md border border-border bg-muted/25"
                 data-slot="pdf-image-results"

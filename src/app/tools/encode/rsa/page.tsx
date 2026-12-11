@@ -314,19 +314,18 @@ export default function RsaSignVerifyPage() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <ToolMeta>
             Supports PKCS#8 private keys and SPKI public keys in PEM format.
             Hash algorithm is fixed to SHA-256.
           </ToolMeta>
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="rsa-message">{messageLabel}</ToolLabel>
+            <ToolFieldHeader label={messageLabel} htmlFor="rsa-message">
               <ToolAction icon={faPaste} onClick={handlePasteMessage}>
                 Paste Message
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="rsa-message"
               value={message}

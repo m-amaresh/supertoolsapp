@@ -100,7 +100,7 @@ export default function NumberBaseConverter() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader label="Input Number" htmlFor="baseconv-input">
               <InputActions

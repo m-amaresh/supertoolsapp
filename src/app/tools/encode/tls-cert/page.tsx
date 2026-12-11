@@ -227,7 +227,7 @@ export default function TlsCertificateViewer() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader
               label="PEM Certificate Input (supports multiple cert blocks)"
@@ -271,12 +271,15 @@ export default function TlsCertificateViewer() {
                   key={key}
                   className="rounded-lg border border-border bg-muted/15 p-3"
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <ToolMeta>
-                      {cert.subject || "Certificate"} ({cert.pemLabel})
-                    </ToolMeta>
+                  <ToolFieldHeader
+                    label={
+                      <>
+                        {cert.subject || "Certificate"} ({cert.pemLabel})
+                      </>
+                    }
+                  >
                     <CopyButton text={JSON.stringify(cert, null, 2)} />
-                  </div>
+                  </ToolFieldHeader>
 
                   <div className="space-y-1.5 text-[12px]">
                     <Row label="Subject" value={cert.subject || "(empty)"} />

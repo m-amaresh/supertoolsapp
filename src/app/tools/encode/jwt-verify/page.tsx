@@ -358,7 +358,7 @@ export default function JwtVerifyPage() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           {mode === "verify" ? (
             <>
               <section>

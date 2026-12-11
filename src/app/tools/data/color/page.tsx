@@ -103,7 +103,7 @@ export default function ColorConverter() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader label="Color Input" htmlFor="color-input">
               <InputActions
@@ -197,10 +197,9 @@ export default function ColorConverter() {
 
             {palette.length > 0 && (
               <div className="border-t px-4 pb-4 pt-4 border-border">
-                <div className="mb-2 flex items-center justify-between">
-                  <ToolMeta>Palette (evenly spaced hues)</ToolMeta>
+                <ToolFieldHeader label="Palette (evenly spaced hues)">
                   <CopyButton text={palette.join(", ")} />
-                </div>
+                </ToolFieldHeader>
                 {/* Wraps and gives each swatch a floor: six fixed swatches
                     overflowed the card at 375px. */}
                 <div className="flex flex-wrap gap-1.5">

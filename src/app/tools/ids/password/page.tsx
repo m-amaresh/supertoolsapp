@@ -13,7 +13,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolEmptyState } from "@/components/tool/ToolFields";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -337,11 +337,14 @@ export default function PasswordGenerator() {
         <ToolBody>
           {passwords.length > 0 ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Generated Passwords</ToolMeta>
+              <ToolFieldHeader
+                label="Generated Passwords"
+                htmlFor="password-output"
+              >
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="password-output"
                 readOnly
                 ref={resultRef}
                 value={output}

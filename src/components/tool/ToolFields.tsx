@@ -42,9 +42,13 @@ export function ToolFieldHeader({
         className,
       )}
     >
-      <ToolLabel htmlFor={htmlFor} className="mb-0">
-        {label}
-      </ToolLabel>
+      {htmlFor ? (
+        <ToolLabel htmlFor={htmlFor} className="mb-0">
+          {label}
+        </ToolLabel>
+      ) : (
+        <span className="text-sm font-semibold text-foreground">{label}</span>
+      )}
       {children && (
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {children}

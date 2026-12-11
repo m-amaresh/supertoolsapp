@@ -8,14 +8,17 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -212,12 +215,11 @@ export default function QrCodeGenerator() {
 
         <ToolBody className="pt-4">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="qr-input">Text or URL</ToolLabel>
+            <ToolFieldHeader label="Text or URL" htmlFor="qr-input">
               <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="qr-input"
               value={input}

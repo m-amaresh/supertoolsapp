@@ -13,14 +13,13 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolEmptyState } from "@/components/tool/ToolFields";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -201,14 +200,14 @@ export default function LoremIpsumGenerator() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           {output ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Generated Text</ToolMeta>
+              <ToolFieldHeader label="Generated Text" htmlFor="lorem-output">
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="lorem-output"
                 readOnly
                 ref={resultRef}
                 value={output}

@@ -13,7 +13,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolEmptyState } from "@/components/tool/ToolFields";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -208,11 +208,11 @@ export default function UuidGenerator() {
         <ToolBody>
           {uuids.length > 0 ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>Generated UUIDs</ToolMeta>
+              <ToolFieldHeader label="Generated UUIDs" htmlFor="uuid-output">
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="uuid-output"
                 readOnly
                 ref={resultRef}
                 value={output}

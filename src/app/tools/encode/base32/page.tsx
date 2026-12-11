@@ -1,11 +1,7 @@
 "use client";
 
 import { faCube } from "@fortawesome/free-solid-svg-icons/faCube";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -15,10 +11,12 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
   ToolEmptyState,
   ToolFieldHeader,
+  UploadAction,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -26,13 +24,10 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -158,49 +153,6 @@ export default function Base32Tool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {output && (
-              <Button type="button" variant="ghost" onClick={handleSwap}>
-                <FontAwesomeIcon
-                  icon={faRightLeft}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Swap
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <label htmlFor="base32-upload" className="cursor-pointer">
-                <FontAwesomeIcon
-                  icon={faUpload}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Upload
-              </label>
-            </Button>
-            <input
-              id="base32-upload"
-              type="file"
-              className="hidden"
-              onChange={handleUpload}
-            />
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Operation">
@@ -274,15 +226,18 @@ export default function Base32Tool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "Base32 to Decode"}
               htmlFor="base32-input"
             >
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleClear : undefined}
+              >
+                <UploadAction onChange={handleUpload} />
+              </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="base32-input"
@@ -299,13 +254,17 @@ export default function Base32Tool() {
 
           {output ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>
-                  {mode === "encode" ? "Base32 Output" : "Decoded Text"}
-                </ToolMeta>
+              <ToolFieldHeader
+                label={mode === "encode" ? "Base32 Output" : "Decoded Text"}
+                htmlFor="base32-output"
+              >
+                <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  Swap
+                </ToolAction>
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="base32-output"
                 value={output}
                 readOnly
                 rows={8}

@@ -16,7 +16,11 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -24,7 +28,6 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -464,7 +467,7 @@ export default function AesGcmTool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
             <ToolLabel htmlFor="aes-passphrase">Passphrase</ToolLabel>
             <Input
@@ -481,12 +484,11 @@ export default function AesGcmTool() {
           </section>
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="aes-input">{effectiveInputLabel}</ToolLabel>
+            <ToolFieldHeader label={effectiveInputLabel} htmlFor="aes-input">
               <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="aes-input"
               value={inputValue}
@@ -519,12 +521,13 @@ export default function AesGcmTool() {
 
         {output ? (
           <div className="border-t px-4 pb-4 pt-4 border-border">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolMeta>
-                {mode === "encrypt" ? "Encrypted Payload" : "Decrypted Output"}
-              </ToolMeta>
+            <ToolFieldHeader
+              label={
+                mode === "encrypt" ? "Encrypted Payload" : "Decrypted Output"
+              }
+            >
               <CopyButton text={output} />
-            </div>
+            </ToolFieldHeader>
 
             <Textarea
               readOnly

@@ -101,7 +101,7 @@ export default function CaseConverter() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <ToolFieldHeader label="Input Text" htmlFor="case-input">
             <InputActions
               onPaste={handlePaste}

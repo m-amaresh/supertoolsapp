@@ -9,15 +9,17 @@ import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -268,14 +270,13 @@ export default function Crc32Tool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="crc32-input">Text to Checksum</ToolLabel>
+            <ToolFieldHeader label="Text to Checksum" htmlFor="crc32-input">
               <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="crc32-input"
               value={input}
@@ -294,11 +295,11 @@ export default function Crc32Tool() {
 
           {result ? (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolMeta>CRC32 Result</ToolMeta>
+              <ToolFieldHeader label="CRC32 Result" htmlFor="crc32-output">
                 <CopyButton text={result} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
+                id="crc32-output"
                 readOnly
                 value={result}
                 rows={4}

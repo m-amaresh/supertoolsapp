@@ -12,6 +12,7 @@ import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
+import { ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -849,12 +850,15 @@ export default function PdfSplitTool() {
 
           {result && (
             <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <ToolLabel className="mb-0">
-                  {result.pieces.length === 1
-                    ? "Result"
-                    : `Result — ${result.pieces.length} files`}
-                </ToolLabel>
+              <ToolFieldHeader
+                label={
+                  <>
+                    {result.pieces.length === 1
+                      ? "Result"
+                      : `Result — ${result.pieces.length} files`}
+                  </>
+                }
+              >
                 {result.pieces.length > 1 && (
                   <Button
                     type="button"
@@ -871,7 +875,7 @@ export default function PdfSplitTool() {
                     {isZipping ? "Preparing..." : "Download all (.zip)"}
                   </Button>
                 )}
-              </div>
+              </ToolFieldHeader>
 
               <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-muted/25">
                 {result.pieces.map((piece) => (

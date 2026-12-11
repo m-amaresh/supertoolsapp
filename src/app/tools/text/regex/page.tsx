@@ -8,7 +8,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox, ToolbarGroup } from "@/components/Toolbar";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -302,7 +306,7 @@ export default function RegexTester() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <div>
             <ToolLabel htmlFor="regex-pattern">Pattern</ToolLabel>
             <div className="flex items-center gap-2">
@@ -347,12 +351,11 @@ export default function RegexTester() {
           </ToolPresets>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="regex-test-string">Test String</ToolLabel>
+            <ToolFieldHeader label="Test String" htmlFor="regex-test-string">
               <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="regex-test-string"
               value={testString}

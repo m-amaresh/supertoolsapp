@@ -13,7 +13,11 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
-import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -426,14 +430,13 @@ export default function HashGenerator() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-0">
+        <ToolBody>
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="hash-input-text">Text to Hash</ToolLabel>
+            <ToolFieldHeader label="Text to Hash" htmlFor="hash-input-text">
               <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
               </ToolAction>
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="hash-input-text"
               value={input}
