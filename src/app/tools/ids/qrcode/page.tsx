@@ -1,18 +1,13 @@
 "use client";
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
-import {
-  ToolAction,
-  ToolEmptyState,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -24,7 +19,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -141,48 +135,6 @@ export default function QrCodeGenerator() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {matrix && (
-              <>
-                <Button type="button" onClick={downloadSvg}>
-                  <FontAwesomeIcon
-                    icon={faDownload}
-                    className="h-3 w-3"
-                    aria-hidden="true"
-                  />
-                  SVG
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={downloadPng}
-                  disabled={isExportingPng}
-                >
-                  <FontAwesomeIcon
-                    icon={faDownload}
-                    className="h-3 w-3"
-                    aria-hidden="true"
-                  />
-                  {isExportingPng ? "Rendering…" : "PNG"}
-                </Button>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {input && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup
             label="Error Correction"
@@ -216,9 +168,10 @@ export default function QrCodeGenerator() {
         <ToolBody className="pt-4">
           <section>
             <ToolFieldHeader label="Text or URL" htmlFor="qr-input">
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input ? handleClear : undefined}
+              />
             </ToolFieldHeader>
             <Textarea
               id="qr-input"
@@ -250,16 +203,29 @@ export default function QrCodeGenerator() {
 
         {matrix ? (
           <div className="border-t border-border">
-            <div className="flex items-center justify-between px-4 py-3">
+            <ToolFieldHeader label="QR code" className="mb-0 px-4 py-3">
+              <Button type="button" variant="secondary" onClick={downloadSvg}>
+                <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
+                SVG
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={downloadPng}
+                disabled={isExportingPng}
+              >
+                <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
+                {isExportingPng ? "Rendering…" : "PNG"}
+              </Button>
+            </ToolFieldHeader>
+            <div className="flex flex-col items-center justify-center gap-3 bg-muted/40 p-6">
+              <div className="rounded-lg border border-border bg-white p-4 shadow-sm">
+                <QrPreview matrix={matrix} />
+              </div>
               <ToolMeta>
                 {matrix.size}×{matrix.size} modules · level{" "}
                 {matrix.errorCorrection} · {matrix.byteLength} bytes
               </ToolMeta>
-            </div>
-            <div className="flex items-center justify-center bg-muted/40 p-6">
-              <div className="rounded-lg border border-border bg-white p-4 shadow-sm">
-                <QrPreview matrix={matrix} />
-              </div>
             </div>
           </div>
         ) : (

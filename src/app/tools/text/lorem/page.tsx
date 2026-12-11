@@ -13,17 +13,22 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
+  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,44 +115,6 @@ export default function LoremIpsumGenerator() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="default"
-              onClick={generate}
-              disabled={Boolean(countError)}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={faArrowsRotate}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Generate
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {output && (
-              <span className="tabular-nums text-[13px] text-muted-foreground">
-                {wordCount} words, {charCount} chars
-              </span>
-            )}
-            {output && (
-              <Button type="button" variant="ghost" onClick={clear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Count" htmlFor="lorem-count">
             <ToolbarSelect
@@ -201,9 +168,32 @@ export default function LoremIpsumGenerator() {
         </ToolStatusStack>
 
         <ToolBody>
+          <ToolActions>
+            <Button
+              type="button"
+              variant="default"
+              onClick={generate}
+              disabled={Boolean(countError)}
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+            >
+              <FontAwesomeIcon
+                icon={faArrowsRotate}
+                className="h-3 w-3"
+                aria-hidden="true"
+              />
+              Generate
+              <RunShortcutHint />
+            </Button>
+          </ToolActions>
           {output ? (
             <section>
               <ToolFieldHeader label="Generated Text" htmlFor="lorem-output">
+                <ToolMeta className="tabular-nums">
+                  {wordCount} words, {charCount} chars
+                </ToolMeta>
+                <ToolAction icon={faXmark} onClick={clear}>
+                  Clear
+                </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
               <Textarea

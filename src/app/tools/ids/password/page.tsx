@@ -13,7 +13,12 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -21,11 +26,9 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,43 +165,6 @@ export default function PasswordGenerator() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              onClick={generate}
-              disabled={Boolean(countError) || hasNoCharset}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={faShieldHalved}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Generate
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <ToolMeta>
-              {passwords.length > 0
-                ? `${entropy.toFixed(1)} bits, ${getStrengthLabel(entropy)}`
-                : `≈${entropy.toFixed(0)} bits with these settings`}
-            </ToolMeta>
-            {passwords.length > 0 && (
-              <Button type="button" variant="ghost" onClick={clear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Length" htmlFor="password-length">
             <ToolbarSelect
@@ -335,12 +301,37 @@ export default function PasswordGenerator() {
         </ToolBody>
 
         <ToolBody>
+          <ToolActions
+            hint={
+              passwords.length > 0
+                ? `${entropy.toFixed(1)} bits, ${getStrengthLabel(entropy)}`
+                : `≈${entropy.toFixed(0)} bits with these settings`
+            }
+          >
+            <Button
+              type="button"
+              onClick={generate}
+              disabled={Boolean(countError) || hasNoCharset}
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+            >
+              <FontAwesomeIcon
+                icon={faShieldHalved}
+                className="h-3 w-3"
+                aria-hidden="true"
+              />
+              Generate
+              <RunShortcutHint />
+            </Button>
+          </ToolActions>
           {passwords.length > 0 ? (
             <section>
               <ToolFieldHeader
                 label="Generated Passwords"
                 htmlFor="password-output"
               >
+                <ToolAction icon={faXmark} onClick={clear}>
+                  Clear
+                </ToolAction>
                 <CopyButton text={output} />
               </ToolFieldHeader>
               <Textarea
