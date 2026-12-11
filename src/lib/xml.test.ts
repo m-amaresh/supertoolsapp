@@ -634,8 +634,12 @@ describe("fourth review findings", () => {
     const result = parseXml(
       `<!DOCTYPE r [<!ENTITY e "${entity}">]><r>${scopes}</r>`,
     );
-    expect(performance.now() - started).toBeLessThan(5_000);
+    // Takes ~2s locally but over 5s on a busy CI runner. Without the
+    // MAX_ENTITY_CHECK_CHARS budget it runs past a minute, so 15s still
+    // catches a lost bound without flaking on slow hardware.
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.message).toMatch(/entity-expansion/);
-  });
+    // Vitest's default 5s timeout also fails a synchronous test that runs long.
+  }, 20_000);
 });
