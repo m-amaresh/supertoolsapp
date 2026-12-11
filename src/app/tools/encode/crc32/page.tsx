@@ -1,18 +1,15 @@
 "use client";
 
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
-  ToolAction,
   ToolEmptyState,
   ToolFieldHeader,
+  UploadAction,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -23,9 +20,7 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -162,39 +157,6 @@ export default function Crc32Tool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <label htmlFor="crc-file" className="cursor-pointer">
-                <FontAwesomeIcon
-                  icon={faUpload}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Upload
-              </label>
-            </Button>
-
-            <input
-              id="crc-file"
-              type="file"
-              className="hidden"
-              onChange={handleFile}
-            />
-
-            {(input || fileName || result) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Input Encoding" htmlFor="crc32-input-encoding">
             <ToolbarSelect
@@ -273,9 +235,12 @@ export default function Crc32Tool() {
         <ToolBody>
           <section>
             <ToolFieldHeader label="Text to Checksum" htmlFor="crc32-input">
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || fileName || result ? handleClear : undefined}
+              >
+                <UploadAction onChange={handleFile} />
+              </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="crc32-input"

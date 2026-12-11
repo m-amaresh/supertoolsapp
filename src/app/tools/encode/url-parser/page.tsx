@@ -485,7 +485,7 @@ export default function UrlParserBuilder() {
         </ToolBody>
 
         {!output && (
-          <ToolEmptyState icon={faLink}>
+          <ToolEmptyState icon={faLink} className="mx-4 mb-4">
             URL components appear here as you type
           </ToolEmptyState>
         )}

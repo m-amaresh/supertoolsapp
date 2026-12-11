@@ -1,18 +1,16 @@
 "use client";
 
 import { faCertificate } from "@fortawesome/free-solid-svg-icons/faCertificate";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
+import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
-  ToolAction,
+  ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  UploadAction,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -23,7 +21,6 @@ import {
   ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -155,56 +152,6 @@ export default function TlsCertificateViewer() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              onClick={handleAnalyze}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              {isProcessing ? "Analyzing..." : "Analyze"}
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <label htmlFor="tls-cert-upload" className="cursor-pointer">
-                <FontAwesomeIcon
-                  icon={faUpload}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Upload
-              </label>
-            </Button>
-            <input
-              id="tls-cert-upload"
-              type="file"
-              className="hidden"
-              onChange={handleUpload}
-            />
-
-            {(input || certificates.length > 0) && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  handleClear();
-                  setCertificates([]);
-                }}
-              >
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolStatusStack>
           {pasteError && (
             <AlertBox variant="error">
@@ -233,9 +180,19 @@ export default function TlsCertificateViewer() {
               label="PEM Certificate Input (supports multiple cert blocks)"
               htmlFor="tls-cert-input"
             >
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={
+                  input || certificates.length > 0
+                    ? () => {
+                        handleClear();
+                        setCertificates([]);
+                      }
+                    : undefined
+                }
+              >
+                <UploadAction onChange={handleUpload} />
+              </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="tls-cert-input"
@@ -247,6 +204,16 @@ export default function TlsCertificateViewer() {
               placeholder="-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
             />
           </section>
+          <ToolActions>
+            <Button
+              type="button"
+              onClick={handleAnalyze}
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+            >
+              {isProcessing ? "Analyzing..." : "Analyze"}
+              <RunShortcutHint />
+            </Button>
+          </ToolActions>
         </ToolBody>
 
         {certificates.length > 0 ? (
@@ -340,7 +307,7 @@ export default function TlsCertificateViewer() {
             </div>
           </div>
         ) : (
-          <ToolEmptyState icon={faCertificate}>
+          <ToolEmptyState icon={faCertificate} className="mx-4 mb-4">
             Paste a certificate block and click Analyze
           </ToolEmptyState>
         )}

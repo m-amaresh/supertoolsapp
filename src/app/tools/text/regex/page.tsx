@@ -486,7 +486,7 @@ export default function RegexTester() {
         )}
 
         {!pattern && !testString && (
-          <ToolEmptyState icon={faAsterisk}>
+          <ToolEmptyState icon={faAsterisk} className="mx-4 mb-4">
             Matches appear here as you type
           </ToolEmptyState>
         )}

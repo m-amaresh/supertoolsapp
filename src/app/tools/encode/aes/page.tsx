@@ -2,10 +2,7 @@
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
@@ -15,11 +12,13 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
-  ToolAction,
+  ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  UploadAction,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -31,7 +30,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -332,60 +330,6 @@ export default function AesGcmTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="default"
-              onClick={handleExecute}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={faPlay}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              {isProcessing
-                ? "Working..."
-                : mode === "encrypt"
-                  ? "Encrypt"
-                  : "Decrypt"}
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <label htmlFor="aes-upload" className="cursor-pointer">
-                <FontAwesomeIcon
-                  icon={faUpload}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Upload
-              </label>
-            </Button>
-
-            <input
-              id="aes-upload"
-              type="file"
-              className="hidden"
-              onChange={handleUpload}
-            />
-
-            {(input || output || fileBytes) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Operation">
@@ -485,9 +429,12 @@ export default function AesGcmTool() {
 
           <section>
             <ToolFieldHeader label={effectiveInputLabel} htmlFor="aes-input">
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output || fileBytes ? handleClear : undefined}
+              >
+                <UploadAction onChange={handleUpload} />
+              </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="aes-input"
@@ -517,6 +464,26 @@ export default function AesGcmTool() {
               spellCheck={false}
             />
           </section>
+          <ToolActions>
+            <Button
+              type="button"
+              variant="default"
+              onClick={handleExecute}
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+            >
+              <FontAwesomeIcon
+                icon={faPlay}
+                className="h-3 w-3"
+                aria-hidden="true"
+              />
+              {isProcessing
+                ? "Working..."
+                : mode === "encrypt"
+                  ? "Encrypt"
+                  : "Decrypt"}
+              <RunShortcutHint />
+            </Button>
+          </ToolActions>
         </ToolBody>
 
         {output ? (
@@ -525,35 +492,30 @@ export default function AesGcmTool() {
               label={
                 mode === "encrypt" ? "Encrypted Payload" : "Decrypted Output"
               }
+              htmlFor="aes-output"
             >
+              {downloadUrl && (
+                <Button variant="ghost" size="sm" asChild>
+                  <a href={downloadUrl} download={downloadName}>
+                    <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
+                    Download
+                  </a>
+                </Button>
+              )}
               <CopyButton text={output} />
             </ToolFieldHeader>
 
             <Textarea
+              id="aes-output"
               readOnly
               ref={resultRef}
               value={output}
               rows={8}
               className="field-sizing-content font-mono min-h-24 max-h-[32rem]"
             />
-
-            {downloadUrl && (
-              <div className="mt-3">
-                <Button variant="secondary" asChild>
-                  <a href={downloadUrl} download={downloadName}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download {downloadName}
-                  </a>
-                </Button>
-              </div>
-            )}
           </div>
         ) : (
-          <ToolEmptyState icon={faLock}>
+          <ToolEmptyState icon={faLock} className="mx-4 mb-4">
             Enter input, passphrase, and click{" "}
             {mode === "encrypt" ? "Encrypt" : "Decrypt"}
           </ToolEmptyState>

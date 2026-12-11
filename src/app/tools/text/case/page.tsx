@@ -162,7 +162,7 @@ export default function CaseConverter() {
             </div>
           </div>
         ) : (
-          <ToolEmptyState icon={faFont}>
+          <ToolEmptyState icon={faFont} className="mx-4 mb-4">
             Case conversions appear here as you type
           </ToolEmptyState>
         )}

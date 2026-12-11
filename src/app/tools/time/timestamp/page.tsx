@@ -298,7 +298,7 @@ export default function TimestampConverter() {
             </div>
           </div>
         ) : (
-          <ToolEmptyState icon={faClock}>
+          <ToolEmptyState icon={faClock} className="mx-4 mb-4">
             Converted formats appear here as you type
           </ToolEmptyState>
         )}

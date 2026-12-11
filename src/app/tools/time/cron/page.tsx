@@ -604,7 +604,7 @@ export default function CronParser() {
           viewMode === "parser" &&
           !result.description &&
           !result.error && (
-            <ToolEmptyState icon={faClock}>
+            <ToolEmptyState icon={faClock} className="mx-4 mb-4">
               The schedule appears here as you type
             </ToolEmptyState>
           )

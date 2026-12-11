@@ -264,7 +264,7 @@ export default function QrCodeGenerator() {
           </div>
         ) : (
           !error && (
-            <ToolEmptyState icon={faQrcode}>
+            <ToolEmptyState icon={faQrcode} className="mx-4 mb-4">
               The QR code appears here as you type
             </ToolEmptyState>
           )

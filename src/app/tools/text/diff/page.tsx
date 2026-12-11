@@ -384,7 +384,7 @@ export default function TextDiff() {
         )}
 
         {!diff && !left && !right && (
-          <ToolEmptyState icon={faCodeCompare}>
+          <ToolEmptyState icon={faCodeCompare} className="mx-4 mb-4">
             Paste text in both panels and click Compare
           </ToolEmptyState>
         )}

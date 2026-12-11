@@ -220,7 +220,7 @@ export default function JwtDecoder() {
         ) : (
           !result?.error &&
           !input && (
-            <ToolEmptyState icon={faKey}>
+            <ToolEmptyState icon={faKey} className="mx-4 mb-4">
               The decoded token appears here as you type
             </ToolEmptyState>
           )

@@ -1,8 +1,6 @@
 "use client";
 
 import { faFilePen } from "@fortawesome/free-solid-svg-icons/faFilePen";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
@@ -12,20 +10,20 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
+import { ToolActions, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
+  ToolHint,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -186,6 +184,24 @@ export default function RsaSignVerifyPage() {
 
   useRunShortcut(handleExecute, !isProcessing);
 
+  const runActions = (
+    <ToolActions>
+      <Button
+        type="button"
+        onClick={handleExecute}
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+      >
+        <FontAwesomeIcon
+          icon={faFilePen}
+          className="h-3 w-3"
+          aria-hidden="true"
+        />
+        {isProcessing ? "Working..." : mode === "sign" ? "Sign" : "Verify"}
+        <RunShortcutHint />
+      </Button>
+    </ToolActions>
+  );
+
   return (
     <ToolPage>
       <ToolHeader
@@ -194,41 +210,6 @@ export default function RsaSignVerifyPage() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              onClick={handleExecute}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={faFilePen}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              {isProcessing
-                ? "Working..."
-                : mode === "sign"
-                  ? "Sign"
-                  : "Verify"}
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {(message || keyPem || signature) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Operation">
@@ -315,16 +296,14 @@ export default function RsaSignVerifyPage() {
         </ToolStatusStack>
 
         <ToolBody>
-          <ToolMeta>
-            Supports PKCS#8 private keys and SPKI public keys in PEM format.
-            Hash algorithm is fixed to SHA-256.
-          </ToolMeta>
-
           <section>
             <ToolFieldHeader label={messageLabel} htmlFor="rsa-message">
-              <ToolAction icon={faPaste} onClick={handlePasteMessage}>
-                Paste Message
-              </ToolAction>
+              <InputActions
+                onPaste={handlePasteMessage}
+                onClear={
+                  message || keyPem || signature ? handleClear : undefined
+                }
+              />
             </ToolFieldHeader>
             <Textarea
               id="rsa-message"
@@ -347,9 +326,15 @@ export default function RsaSignVerifyPage() {
               rows={8}
               className="font-mono min-h-56"
               spellCheck={false}
+              aria-describedby="rsa-key-hint"
             />
+            <ToolHint id="rsa-key-hint">
+              PKCS#8 private keys and SPKI public keys in PEM format. The hash
+              is always SHA-256.
+            </ToolHint>
           </section>
 
+          {mode === "sign" && runActions}
           <section>
             <ToolFieldHeader label={signatureLabel} htmlFor="rsa-signature">
               {mode === "sign" && signature && <CopyButton text={signature} />}
@@ -374,6 +359,7 @@ export default function RsaSignVerifyPage() {
               spellCheck={false}
             />
           </section>
+          {mode === "verify" && runActions}
         </ToolBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>

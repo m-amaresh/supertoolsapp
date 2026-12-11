@@ -1,10 +1,8 @@
 "use client";
 
 import { faFlask } from "@fortawesome/free-solid-svg-icons/faFlask";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
@@ -14,8 +12,13 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
-import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -27,7 +30,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -242,6 +244,25 @@ export default function JwtVerifyPage() {
   const hasInput =
     token || payload || key || (header !== DEFAULT_HEADER && header);
 
+  const runActions = (
+    <ToolActions>
+      <Button
+        type="button"
+        onClick={handleRun}
+        disabled={isProcessing}
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+      >
+        <FontAwesomeIcon
+          icon={mode === "verify" ? faShieldHalved : faSignature}
+          className="h-3 w-3"
+          aria-hidden="true"
+        />
+        {isProcessing ? "Working..." : actionLabel}
+        <RunShortcutHint />
+      </Button>
+    </ToolActions>
+  );
+
   return (
     <ToolPage>
       <ToolHeader
@@ -250,46 +271,6 @@ export default function JwtVerifyPage() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              onClick={handleRun}
-              disabled={isProcessing}
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-            >
-              <FontAwesomeIcon
-                icon={mode === "verify" ? faShieldHalved : faSignature}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              {isProcessing ? "Working..." : actionLabel}
-              <RunShortcutHint />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={handleSample}>
-              <FontAwesomeIcon
-                icon={faFlask}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Load sample
-            </Button>
-            {hasInput && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Operation">
@@ -366,9 +347,14 @@ export default function JwtVerifyPage() {
                   label="Token to Verify"
                   htmlFor="jwt-verify-token"
                 >
-                  <ToolAction icon={faPaste} onClick={handlePasteToken}>
-                    Paste
-                  </ToolAction>
+                  <InputActions
+                    onPaste={handlePasteToken}
+                    onClear={hasInput ? handleClear : undefined}
+                  >
+                    <ToolAction icon={faFlask} onClick={handleSample}>
+                      Load sample
+                    </ToolAction>
+                  </InputActions>
                 </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-token"
@@ -400,8 +386,9 @@ export default function JwtVerifyPage() {
                 />
               </section>
 
+              {runActions}
               <section>
-                <ToolMeta className="mb-2 block">Result</ToolMeta>
+                <ToolFieldHeader label="Result" />
                 <div
                   ref={resultRef as React.RefObject<HTMLDivElement>}
                   tabIndex={-1}
@@ -460,7 +447,16 @@ export default function JwtVerifyPage() {
           ) : (
             <>
               <section>
-                <ToolLabel htmlFor="jwt-verify-header">Header Fields</ToolLabel>
+                <ToolFieldHeader
+                  label="Header Fields"
+                  htmlFor="jwt-verify-header"
+                >
+                  <InputActions onClear={hasInput ? handleClear : undefined}>
+                    <ToolAction icon={faFlask} onClick={handleSample}>
+                      Load sample
+                    </ToolAction>
+                  </InputActions>
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-header"
                   value={header}
@@ -505,6 +501,7 @@ export default function JwtVerifyPage() {
                 />
               </section>
 
+              {runActions}
               <section>
                 <ToolFieldHeader label="Signed JWT" htmlFor="jwt-verify-output">
                   {signed && <CopyButton text={signed} />}

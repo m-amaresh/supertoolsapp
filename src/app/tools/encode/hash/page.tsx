@@ -1,10 +1,6 @@
 "use client";
 
 import { faFingerprint } from "@fortawesome/free-solid-svg-icons/faFingerprint";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -13,10 +9,11 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
-  ToolAction,
   ToolEmptyState,
   ToolFieldHeader,
+  UploadAction,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -29,10 +26,8 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -288,58 +283,6 @@ export default function HashGenerator() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {isReadingFile && (
-              <span className="text-[13px] text-muted-foreground">
-                Reading file... {fileReadProgress.toFixed(0)}%
-              </span>
-            )}
-            {isProcessing && (
-              <span className="text-[13px] text-muted-foreground">
-                Computing...
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              onChange={handleFileSelect}
-              id="hash-file-input"
-            />
-
-            <Button variant="ghost" asChild disabled={isReadingFile}>
-              <label
-                htmlFor="hash-file-input"
-                className={
-                  isReadingFile ? "cursor-not-allowed" : "cursor-pointer"
-                }
-              >
-                <FontAwesomeIcon
-                  icon={faUpload}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Upload
-              </label>
-            </Button>
-
-            {(input || fileBytes) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup
             label="Input Encoding"
@@ -433,9 +376,22 @@ export default function HashGenerator() {
         <ToolBody>
           <section>
             <ToolFieldHeader label="Text to Hash" htmlFor="hash-input-text">
-              <ToolAction icon={faPaste} onClick={handlePaste}>
-                Paste
-              </ToolAction>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || fileBytes ? handleClear : undefined}
+              >
+                {isReadingFile && (
+                  <ToolMeta>
+                    Reading file… {fileReadProgress.toFixed(0)}%
+                  </ToolMeta>
+                )}
+                {isProcessing && <ToolMeta>Computing…</ToolMeta>}
+                <UploadAction
+                  onChange={handleFileSelect}
+                  inputRef={fileInputRef}
+                  disabled={isReadingFile}
+                />
+              </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="hash-input-text"
@@ -523,7 +479,7 @@ export default function HashGenerator() {
             </div>
           </TooltipProvider>
         ) : (
-          <ToolEmptyState icon={faFingerprint}>
+          <ToolEmptyState icon={faFingerprint} className="mx-4 mb-4">
             Digests appear here as you type
           </ToolEmptyState>
         )}
