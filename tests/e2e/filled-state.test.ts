@@ -77,8 +77,11 @@ describe("filled-state guards", () => {
           .filter((b) => /^(Copy|Copied)$/.test(b.textContent?.trim() ?? ""))
           .map((b) => {
             // Identify the region a Copy belongs to by its row, so two Copies
-            // for two different outputs stay legal.
-            const row = b.parentElement;
+            // for two different outputs stay legal. A field header keeps its
+            // actions in their own wrapper, so its row is the whole header,
+            // label included.
+            const row =
+              b.closest('[data-slot="field-header"]') ?? b.parentElement;
             return (row?.textContent ?? "").replace(/\s+/g, " ").trim();
           }),
       );

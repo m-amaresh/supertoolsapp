@@ -172,7 +172,7 @@ Most regression coverage lives next to the pure logic in [`src/lib`](../src/lib)
 When a user-facing bug comes from parsing, conversion, validation, or flag handling, start by writing a small lib-level regression test.
 
 Browser tests in [`tests/e2e`](../tests/e2e) cover what unit tests cannot:
-toolbar overflow at 375 px, colour contrast in both themes, live-region
+control clipping at 375 px, colour contrast in both themes, live-region
 announcements, focus, consent ordering, reduced motion, and the PDF tools end
 to end — including comparisons of the page-selection parser against real qpdf
 output. They drive Chromium through `playwright-core` against the production

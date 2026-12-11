@@ -24,7 +24,7 @@ That means the project balances:
 
 - speed — instant local processing, no round-trips
 - privacy — payloads stay in the browser
-- consistency — shared scaffold, toolbar, and interaction patterns across every tool
+- consistency — shared scaffold, field actions, and interaction patterns across every tool
 - honesty — clear failure states, explicit limits, no silent data loss
 - accessibility — keyboard navigation, focus management, reduced-motion support
 

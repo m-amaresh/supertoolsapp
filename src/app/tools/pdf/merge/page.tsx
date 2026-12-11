@@ -15,17 +15,20 @@ import { PdfCoverThumbnail } from "@/components/tool/PdfCoverThumbnail";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolHint,
   ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
@@ -378,43 +381,6 @@ export default function PdfMergeTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={openFilePicker}>
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Add PDFs
-            </Button>
-
-            {/* Driven entirely by `openFilePicker`; kept out of the tab
-                order because the buttons above are the real controls. */}
-            <input
-              id="pdf-merge-upload"
-              ref={fileInputRef}
-              tabIndex={-1}
-              type="file"
-              accept="application/pdf,.pdf"
-              multiple
-              className="hidden"
-              onChange={handleFileInput}
-            />
-
-            {(files.length > 0 || result || error) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
@@ -516,11 +482,34 @@ export default function PdfMergeTool() {
 
         <ToolBody>
           <div>
-            <ToolLabel>PDFs to Merge</ToolLabel>
+            <ToolFieldHeader label="PDFs to Merge">
+              {files.length > 0 && (
+                <ToolAction icon={faUpload} onClick={openFilePicker}>
+                  Add more
+                </ToolAction>
+              )}
+              {(files.length > 0 || result || error) && (
+                <ToolAction icon={faXmark} onClick={handleClear}>
+                  Clear
+                </ToolAction>
+              )}
+            </ToolFieldHeader>
+            {/* Driven entirely by `openFilePicker`; kept out of the tab
+                order because the buttons above are the real controls. */}
+            <input
+              id="pdf-merge-upload"
+              ref={fileInputRef}
+              tabIndex={-1}
+              type="file"
+              accept="application/pdf,.pdf"
+              multiple
+              className="hidden"
+              onChange={handleFileInput}
+            />
 
             {/** biome-ignore lint/a11y/noStaticElementInteractions: drop zone
-             * duplicates the always-available "Add PDFs" button and the
-             * keyboard-reachable label inside it. */}
+             * duplicates the "Add more" action and the
+             * keyboard-reachable button inside it. */}
             <div
               onDragOver={(event) => {
                 event.preventDefault();
@@ -530,8 +519,8 @@ export default function PdfMergeTool() {
               onDrop={handleDrop}
               className={`rounded-md border border-dashed transition-colors ${
                 isDragging
-                  ? "border-ring bg-muted/50"
-                  : "border-border bg-muted/20"
+                  ? "border-ring bg-accent"
+                  : "border-input bg-muted/20"
               }`}
             >
               {files.length === 0 ? (
@@ -541,12 +530,12 @@ export default function PdfMergeTool() {
                     className="h-6 w-6 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <span className="text-[13px] text-foreground">
+                  <span className="text-base text-foreground">
                     Drop PDFs here, or{" "}
                     <button
                       type="button"
                       onClick={openFilePicker}
-                      className="cursor-pointer underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="min-h-8 cursor-pointer font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       choose files
                     </button>
@@ -680,11 +669,19 @@ export default function PdfMergeTool() {
           </div>
 
           {/* The action sits at the end of the input flow, after the list it
-              acts on, rather than above it in the toolbar. */}
-          <div className="rounded-md border border-border bg-muted/25 p-4">
+              acts on, rather than above it. */}
+          <ToolActions
+            hint={
+              <>
+                Pages are combined top to bottom in the order above. Use the
+                arrows to reorder, and keep the total under{" "}
+                {formatBytes(MAX_TOTAL_MERGE_BYTES)}.
+              </>
+            }
+            hintId="pdf-merge-hint"
+          >
             <Button
               type="button"
-              size="lg"
               // Once a result exists the Download button is the thing to reach
               // for, so this steps back rather than competing with it. It
               // returns to primary as soon as the list changes, since that
@@ -694,7 +691,6 @@ export default function PdfMergeTool() {
               onClick={runMerge}
               aria-keyshortcuts="Meta+Enter Control+Enter"
               aria-describedby="pdf-merge-hint"
-              className="w-full sm:w-auto"
             >
               <FontAwesomeIcon
                 icon={faLayerGroup}
@@ -704,12 +700,7 @@ export default function PdfMergeTool() {
               {isWorking ? "Merging..." : "Merge PDFs"}
               <RunShortcutHint />
             </Button>
-            <ToolHint id="pdf-merge-hint">
-              Pages are combined top to bottom in the order above. Use the
-              arrows to reorder, and keep the total under{" "}
-              {formatBytes(MAX_TOTAL_MERGE_BYTES)}.
-            </ToolHint>
-          </div>
+          </ToolActions>
 
           <div>
             <ToolLabel>Merged PDF</ToolLabel>

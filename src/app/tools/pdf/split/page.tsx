@@ -10,9 +10,14 @@ import JSZip from "jszip";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
+import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import { ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -25,7 +30,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,7 +93,7 @@ export default function PdfSplitTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string>("");
   const [result, setResult] = useState<SplitResult | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+
   /** Page open in the reader, or null when it is closed. */
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
@@ -336,23 +340,6 @@ export default function PdfSplitTool() {
     fileInputRef.current?.click();
   }, []);
 
-  const handleFileInput = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      void selectFile(event.target.files?.[0] ?? null);
-    },
-    [selectFile],
-  );
-
-  const handleDrop = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      const dropped = event.dataTransfer.files?.[0];
-      if (dropped) void selectFile(dropped);
-    },
-    [selectFile],
-  );
-
   /**
    * What the current settings would produce, worked out before anything runs.
    *
@@ -562,42 +549,6 @@ export default function PdfSplitTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={openFilePicker}>
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Choose PDF
-            </Button>
-
-            {/* Driven entirely by `openFilePicker`; kept out of the tab
-                order because the buttons above are the real controls. */}
-            <input
-              id="pdf-upload"
-              ref={fileInputRef}
-              tabIndex={-1}
-              type="file"
-              accept="application/pdf,.pdf"
-              className="hidden"
-              onChange={handleFileInput}
-            />
-
-            {(file || result || error) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Mode">
@@ -666,31 +617,30 @@ export default function PdfSplitTool() {
               end of the flow instead of above the inputs that gate it. */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <ToolLabel>PDF to split</ToolLabel>
-              {/** biome-ignore lint/a11y/noStaticElementInteractions: drop zone
-               * duplicates the always-available "Choose PDF" button and the
-               * keyboard-reachable label inside it. */}
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors ${
-                  isDragging
-                    ? "border-ring bg-muted/50"
-                    : "border-border bg-muted/20"
-                }`}
+              <ToolFieldHeader label="PDF to split">
+                {file && (
+                  <ToolAction icon={faUpload} onClick={openFilePicker}>
+                    Replace
+                  </ToolAction>
+                )}
+                {(file || result || error) && (
+                  <ToolAction icon={faXmark} onClick={handleClear}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
+              <FileDropZone
+                inputRef={fileInputRef}
+                accept="application/pdf,.pdf"
+                onFiles={(files) => void selectFile(files[0])}
+                icon={faFilePdf}
+                prompt="Drop a PDF here, or"
+                linkText="choose a file"
+                meta={<>Up to {formatBytes(MAX_PDF_BYTES)}</>}
               >
-                <FontAwesomeIcon
-                  icon={faFilePdf}
-                  className="h-6 w-6 text-muted-foreground"
-                  aria-hidden="true"
-                />
                 {file ? (
                   <>
-                    <span className="font-mono text-[13px] text-foreground">
+                    <span className="font-mono text-sm text-foreground">
                       {file.name}
                     </span>
                     <ToolMeta>
@@ -700,22 +650,8 @@ export default function PdfSplitTool() {
                         ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
                     </ToolMeta>
                   </>
-                ) : (
-                  <>
-                    <span className="text-[13px] text-foreground">
-                      Drop a PDF here, or{" "}
-                      <button
-                        type="button"
-                        onClick={openFilePicker}
-                        className="cursor-pointer underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        choose a file
-                      </button>
-                    </span>
-                    <ToolMeta>Up to {formatBytes(MAX_PDF_BYTES)}</ToolMeta>
-                  </>
-                )}
-              </div>
+                ) : undefined}
+              </FileDropZone>
 
               {/* Answers "is this range what I meant?" without decoding the
                   grammar. Highlighting is one-way: a set of clicked pages
@@ -830,13 +766,13 @@ export default function PdfSplitTool() {
                   {preview.ok ? `Produces ${preview.message}` : preview.message}
                 </p>
               )}
+            </div>
 
+            <ToolActions>
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={!canRun}
-                className="mt-4 w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faScissors}
@@ -845,18 +781,16 @@ export default function PdfSplitTool() {
                 />
                 {isWorking ? "Splitting..." : "Split PDF"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (
             <div>
               <ToolFieldHeader
                 label={
-                  <>
-                    {result.pieces.length === 1
-                      ? "Result"
-                      : `Result — ${result.pieces.length} files`}
-                  </>
+                  result.pieces.length === 1
+                    ? "Result"
+                    : `Result — ${result.pieces.length} files`
                 }
               >
                 {result.pieces.length > 1 && (

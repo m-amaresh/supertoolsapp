@@ -37,6 +37,7 @@ export function ToolFieldHeader({
 }: ToolFieldHeaderProps) {
   return (
     <div
+      data-slot="field-header"
       className={cn(
         "mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1",
         className,

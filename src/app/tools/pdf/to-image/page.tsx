@@ -14,7 +14,11 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -27,7 +31,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -379,22 +382,6 @@ export default function PdfToImageTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <ToolAction
-              icon={faUpload}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Choose PDF
-            </ToolAction>
-            {(file || result || shownError) && (
-              <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
-                Clear
-              </ToolAction>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Format">
@@ -467,7 +454,21 @@ export default function PdfToImageTool() {
             className="space-y-4"
           >
             <div>
-              <ToolLabel>PDF to convert</ToolLabel>
+              <ToolFieldHeader label="PDF to convert">
+                {file && (
+                  <ToolAction
+                    icon={faUpload}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Replace
+                  </ToolAction>
+                )}
+                {(file || result || shownError) && (
+                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
               <FileDropZone
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
@@ -526,13 +527,13 @@ export default function PdfToImageTool() {
                       ? `Converts ${selection.pages.length} ${selection.pages.length === 1 ? "page" : "pages"}, one image each.`
                       : "Leave empty for every page, or type a range such as 1-3, 7."}
               </ToolHint>
+            </div>
 
+            <ToolActions>
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={!canRun || isWorking}
-                className="mt-4 w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faFileImage}
@@ -543,7 +544,7 @@ export default function PdfToImageTool() {
                   ? `Rendering ${Math.min(progress.done + 1, progress.total)} of ${progress.total}...`
                   : "Convert to images"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (

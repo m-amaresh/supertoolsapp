@@ -13,7 +13,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
-import { ToolAction } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -25,7 +29,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import {
@@ -472,27 +475,6 @@ export default function ImagesToPdfTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <ToolAction
-              icon={faUpload}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Add images
-            </ToolAction>
-            {(images.length > 0 || result || error) && (
-              <Button type="button" variant="ghost" onClick={clearAll}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Page size">
@@ -554,7 +536,21 @@ export default function ImagesToPdfTool() {
             className="space-y-4"
           >
             <div>
-              <ToolLabel>Images, in page order</ToolLabel>
+              <ToolFieldHeader label="Images, in page order">
+                {images.length > 0 && (
+                  <ToolAction
+                    icon={faUpload}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Add more
+                  </ToolAction>
+                )}
+                {(images.length > 0 || result || error) && (
+                  <ToolAction icon={faXmark} onClick={clearAll}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
               <FileDropZone
                 inputRef={fileInputRef}
                 accept={ACCEPTED_IMAGE_TYPES}
@@ -649,13 +645,11 @@ export default function ImagesToPdfTool() {
               )}
             </div>
 
-            <div className="rounded-md border border-border bg-muted/25 p-4">
+            <ToolActions>
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={images.length === 0 || isWorking}
-                className="w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faFilePdf}
@@ -666,7 +660,7 @@ export default function ImagesToPdfTool() {
                   ? `Adding ${Math.min(progress.done + 1, progress.total)} of ${progress.total}...`
                   : "Create PDF"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (

@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { ToolMeta } from "./ToolScaffold";
 
 /**
- * A drop target plus the hidden file input it shares with the toolbar's
- * "Choose" button.
+ * A drop target plus the hidden file input it shares with the field header's
+ * "Replace" or "Add more" action.
  *
  * The input is driven entirely through `inputRef` and kept out of the tab
- * order: the toolbar button and the "choose a file" link inside the zone are
+ * order: the header action and the "choose a file" link inside the zone are
  * the real, keyboard-reachable controls. Dropping is a convenience on top.
  */
 interface FileDropZoneProps {

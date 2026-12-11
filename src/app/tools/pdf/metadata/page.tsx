@@ -9,7 +9,11 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { FileDropZone } from "@/components/tool/FileDropZone";
-import { ToolAction } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -20,7 +24,6 @@ import {
   ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
@@ -232,22 +235,6 @@ export default function PdfMetadataTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <ToolAction
-              icon={faUpload}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Choose PDF
-            </ToolAction>
-            {(file || result || shownError) && (
-              <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
-                Clear
-              </ToolAction>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
@@ -296,7 +283,21 @@ export default function PdfMetadataTool() {
             className="space-y-4"
           >
             <div>
-              <ToolLabel>PDF to clean</ToolLabel>
+              <ToolFieldHeader label="PDF to clean">
+                {file && (
+                  <ToolAction
+                    icon={faUpload}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Replace
+                  </ToolAction>
+                )}
+                {(file || result || shownError) && (
+                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
               <FileDropZone
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
@@ -374,13 +375,11 @@ export default function PdfMetadataTool() {
               </div>
             )}
 
-            <div className="rounded-md border border-border bg-muted/25 p-4">
+            <ToolActions>
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={!canRun}
-                className="w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faEraser}
@@ -389,7 +388,7 @@ export default function PdfMetadataTool() {
                 />
                 {isWorking ? "Removing..." : "Remove metadata"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (

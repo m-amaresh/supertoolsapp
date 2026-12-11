@@ -38,7 +38,7 @@ Tool pages live here. A page should mostly do orchestration:
 
 - manage UI state
 - call into `src/lib`
-- wire up toolbar actions
+- wire up field and run actions
 - render the shared scaffold consistently
 
 When tool logic starts getting large inside a page file, it usually belongs in `src/lib`.
@@ -76,7 +76,13 @@ This consistency is deliberate. Users should not have to relearn the UI for ever
 
 ## Tool UI Rules
 
-The scaffold gives every tool the same slots — toolbar, options bar, status stack, body. That is not enough on its own: the same slot came to mean different things on different pages, so learning one tool did not transfer to the next. These six rules fix the meaning of each slot.
+The scaffold gives every tool the same slots — options bar, status stack, body, and within the body a header row per field and a run row. That is not enough on its own: the same slot came to mean different things on different pages, so learning one tool did not transfer to the next. These six rules fix the meaning of each slot.
+
+Every tool reads top to bottom in one order:
+
+> options bar → input (header: label · Upload / Load sample / Clear / Paste) → run row → output (header: label · Swap / Download / Copy)
+
+[`ToolFields`](../src/components/tool/ToolFields.tsx) makes that the easy path: `ToolFieldHeader` for each field's label row, `ToolAction` and `UploadAction` for the buttons in it, `InputActions` for the standard input set in a fixed order, `ToolActions` for the run row and `ToolEmptyState` for an output with nothing in it yet. There is no toolbar: a bar of buttons above the options did not say which field a button acted on.
 
 They were chosen after a UI/UX audit of the tool pages, which found the same visual slot meaning different things on different pages. This section is the decision rather than the argument: when adding or changing a tool, follow it here.
 
@@ -87,12 +93,12 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 **A tool computes live unless the work is expensive, destructive, or needs a credential.**
 
 - **Live tools have no action button.** Output updates as the user types, debounced.
-- **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, placed at the end of the input flow.
+- **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, in a `ToolActions` row placed after the last field it reads and before the output. Where a mode turns a field into output — the signature in `rsa`'s and `jwt-verify`'s sign modes — the row moves above that field.
 - A button that recomputes what is already on screen is a lie about how the tool works. Do not add one.
 
 Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
 
-_Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use current time` is a ghost convenience that fills the input. `qrcode` does keep a filled `SVG` button, which is correct — it exports a file rather than recomputing, and only appears once a code exists.
+_Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use now` is a ghost input action that fills the input. `qrcode`'s `SVG` and `PNG` buttons export files rather than recomputing, and sit on the code's header once a code exists.
 
 ### 2. Where output goes
 
@@ -102,13 +108,13 @@ Split (`md:grid-cols-2` on `ToolBody`) suits structured multi-line documents —
 
 _Conforming._ `escape` was moved to split; `rsa` was already stacked.
 
-### 3. Where clipboard actions go
+### 3. Where field actions go
 
-**`Copy` belongs in the output's label row. `Paste` belongs in the input's label row. Neither belongs in the toolbar.**
+**An action belongs in the label row of the field it acts on.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties the whole tool but sits on the first input, which is where the content it removes was typed.
 
-A toolbar `Copy` does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
+A `Copy` away from its field does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
 
-_Conforming._ No `Copy` or `Paste` remains in any toolbar. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state.test.ts` fails the build if two `Copy` buttons appear in one row.
+_Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state.test.ts` fails the build if two `Copy` buttons appear in one row.
 
 ### 4. What a field is called
 
@@ -131,13 +137,13 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 _Not yet conforming._ 21 of the 22 live tools end with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
 
-### 6. What lives in the toolbar
+### 6. Where settings live
 
-**Verbs only. Mode, direction and format are settings, and settings live in the options bar.**
+**Mode, direction and format are settings, and settings live in the options bar.** The setting that defines what the tool does goes in `ToolOptionsBar`'s `primary` slot, which stays visible on phones; the rest fold behind "Options" there.
 
 A mutually-exclusive choice is always a `SegmentedControl`, never two buttons — it gets `role="radio"` semantics and arrow-key navigation for free. Putting a mode toggle beside the action it modifies also produces the same word twice in one row, once as a setting and once as an action, distinguishable only by button styling.
 
-_Conforming._ Every mode, direction and view toggle now sits in the options bar. The layout tests check that toolbars fit a 375px card; `flex-wrap` remains as insurance rather than the thing holding the layout together.
+_Conforming._ Every mode, direction and view toggle now sits in the options bar. The layout tests check that every control fits a 375px card with the options opened; `ToolbarGroup` wraps its label above its control rather than running past the card.
 
 ### Accessibility invariants
 
@@ -148,7 +154,7 @@ These are settled and enforced; do not regress them.
 - `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
 - Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
 - Interactive targets are at least 24×24 CSS pixels, counting hit-area overlays. Measure the target, not the border box.
-- `tests/e2e/toolbar-overflow.test.ts` asserts no tool toolbar overflows its card at 375 px, across every available tool.
+- `tests/e2e/toolbar-overflow.test.ts` asserts no control is clipped by its card at 375 px, with the folded options opened, across every available tool.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
 - `tests/e2e/filled-state.test.ts` drives each tool to a **real result** first, then asserts: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
 - Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight.

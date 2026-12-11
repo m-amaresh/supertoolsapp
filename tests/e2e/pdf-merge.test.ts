@@ -502,7 +502,8 @@ describe("pdf merge", () => {
   it("can be driven entirely from the keyboard", async () => {
     // A <label> is not focusable and the file input is display:none, so before
     // this was fixed there was no way to reach the picker with Tab at all —
-    // the tool could not be started without a mouse.
+    // the tool could not be started without a mouse. With nothing chosen yet,
+    // the drop area's "choose files" button is the picker.
     await page.goto(`${server.baseUrl}${ROUTE}`, { waitUntil: "networkidle" });
 
     const reachable = await page.evaluate(() => {
@@ -520,7 +521,7 @@ describe("pdf merge", () => {
     expect(
       reachable,
       "the file picker must be reachable without a mouse",
-    ).toContain("Add PDFs");
+    ).toContain("choose files");
   }, 120_000);
 
   it("says on screen when files are dropped for being over the limit", async () => {

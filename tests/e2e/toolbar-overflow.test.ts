@@ -7,16 +7,18 @@ import { resolveChromiumPath } from "./chromium";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
- * Guards the toolbar-clipping defect described in docs/architecture.md.
+ * Guards the control-clipping defect described in docs/architecture.md.
  *
- * `ToolCard` is `overflow-hidden`, so anything the toolbar lays out past the
- * card's inner width is hard-clipped: not scrollable, not focusable, not
- * visible. Before the fix this silently removed `Paste` and `Upload` from the
- * AES tool at 375px, which made file encryption unreachable on a phone.
+ * `ToolCard` is `overflow-hidden`, so any control laid out past the card's
+ * inner width is hard-clipped: not scrollable, not focusable, not visible.
+ * This once silently removed `Paste` and `Upload` from the AES tool at 375px,
+ * which made file encryption unreachable on a phone, and later cut the third
+ * option off PDF Compress's mode switch.
  *
  * The defect is invisible in code review and in desktop QA, and any tool that
- * grows one more toolbar control crosses the same threshold, so the assertion
- * runs over every available tool rather than the five known-bad routes.
+ * grows one more control crosses the same threshold, so the assertion runs
+ * over every available tool, with the folded "Options" panel opened, rather
+ * than over the routes known to have failed.
  */
 
 // iPhone SE / 13 mini class. The narrowest viewport we claim to support, and
@@ -28,61 +30,47 @@ const routes = toolDefinitions
   .map((tool) => tool.href)
   .sort();
 
-interface ToolbarMetrics {
-  present: boolean;
-  clientWidth: number;
-  scrollWidth: number;
-  clipped: string[];
-}
-
-async function measureToolbar(page: Page, baseUrl: string, route: string) {
+async function findClippedControls(page: Page, baseUrl: string, route: string) {
   await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle" });
 
-  return page.evaluate((): ToolbarMetrics => {
-    const toolbar = document.querySelector<HTMLElement>(
-      '[data-slot="tool-toolbar"]',
-    );
-    if (!toolbar) {
-      return { present: false, clientWidth: 0, scrollWidth: 0, clipped: [] };
-    }
+  // Secondary settings fold away on phones; open them so they are measured.
+  const toggles = page.locator(
+    '[data-slot="card"] button[aria-expanded="false"]',
+    { hasText: "Options" },
+  );
+  for (let i = 0; i < (await toggles.count()); i += 1) {
+    await toggles.nth(i).click();
+  }
 
-    // The card is the clipping ancestor, so its right edge is where controls
-    // actually disappear.
-    const cardRight = (
-      toolbar.closest('[data-slot="card"]') ?? toolbar
-    ).getBoundingClientRect().right;
-
-    // `Upload` renders as <Button asChild><label>, so match labels too, not
-    // just buttons.
-    const clipped = [
-      ...toolbar.querySelectorAll<HTMLElement>(
-        "button, select, label, a[href], [role=radio]",
-      ),
-    ]
-      .filter((el) => el.getBoundingClientRect().right > cardRight)
-      .map((el) => {
+  return page.evaluate((): string[] => {
+    const clipped: string[] = [];
+    for (const card of document.querySelectorAll<HTMLElement>(
+      '[data-slot="card"]',
+    )) {
+      // The card is the clipping ancestor, so its right edge is where
+      // controls actually disappear.
+      const cardRight = card.getBoundingClientRect().right;
+      for (const el of card.querySelectorAll<HTMLElement>(
+        "button, select, input:not([type=hidden]):not([type=file]), textarea, label, a[href], [role=radio]",
+      )) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.right <= cardRight + 0.5) continue;
         const name = (
           el.textContent?.trim() ||
           el.getAttribute("aria-label") ||
           el.tagName
         ).slice(0, 32);
-        const overhang = Math.round(
-          el.getBoundingClientRect().right - cardRight,
+        const hidden = rect.left >= cardRight;
+        clipped.push(
+          `${name} (${hidden ? "fully hidden" : `cut ${Math.round(rect.right - cardRight)}px`})`,
         );
-        const hidden = el.getBoundingClientRect().left >= cardRight;
-        return `${name} (${hidden ? "fully hidden" : `cut ${overhang}px`})`;
-      });
-
-    return {
-      present: true,
-      clientWidth: toolbar.clientWidth,
-      scrollWidth: toolbar.scrollWidth,
-      clipped,
-    };
+      }
+    }
+    return clipped;
   });
 }
 
-describe(`tool toolbars at ${VIEWPORT.width}px`, () => {
+describe(`tool cards at ${VIEWPORT.width}px`, () => {
   let server: RunningServer;
   let browser: Browser;
   let page: Page;
@@ -109,24 +97,12 @@ describe(`tool toolbars at ${VIEWPORT.width}px`, () => {
   });
 
   it.each(routes)(
-    "%s does not clip its toolbar",
+    "%s keeps every control inside its card",
     async (route) => {
-      const bar = await measureToolbar(page, server.baseUrl, route);
-
-      // A tool without a toolbar cannot clip one; nothing to assert.
-      if (!bar.present) return;
-
-      expect(
-        bar.scrollWidth,
-        `${route}: toolbar content is ${bar.scrollWidth - bar.clientWidth}px wider ` +
-          `than the ${bar.clientWidth}px card, so it is hard-clipped by the card's ` +
-          `overflow-hidden. Unreachable: ${bar.clipped.join(", ") || "(none named)"}`,
-      ).toBeLessThanOrEqual(bar.clientWidth);
-
-      expect(
-        bar.clipped,
-        `${route}: controls past the card's right edge`,
-      ).toEqual([]);
+      const clipped = await findClippedControls(page, server.baseUrl, route);
+      expect(clipped, `${route}: controls past the card's right edge`).toEqual(
+        [],
+      );
     },
     30_000,
   );

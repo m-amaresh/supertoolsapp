@@ -27,7 +27,9 @@ interface ToolbarGroupProps {
 
 export function ToolbarGroup({ label, htmlFor, children }: ToolbarGroupProps) {
   return (
-    <div className="flex items-center gap-2">
+    // Wraps so a long label and a wide control stack on a phone instead of
+    // running past the card, which clips them.
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
       {label && (
         <Label
           htmlFor={htmlFor}

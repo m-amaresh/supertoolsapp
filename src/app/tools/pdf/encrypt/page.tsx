@@ -15,6 +15,12 @@ import {
   ToolbarCheckbox,
   ToolbarGroup,
 } from "@/components/Toolbar";
+import { FileDropZone } from "@/components/tool/FileDropZone";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -27,7 +33,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,7 +90,6 @@ export default function PdfEncryptTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string>("");
   const [result, setResult] = useState<ProtectedResult | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
   const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -165,23 +169,6 @@ export default function PdfEncryptTool() {
   const openFilePicker = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
-
-  const handleFileInput = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      selectFile(event.target.files?.[0] ?? null);
-    },
-    [selectFile],
-  );
-
-  const handleDrop = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      const dropped = event.dataTransfer.files?.[0];
-      if (dropped) selectFile(dropped);
-    },
-    [selectFile],
-  );
 
   const restrictions = useMemo(
     () => describeRestrictions(permissions),
@@ -341,42 +328,6 @@ export default function PdfEncryptTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={openFilePicker}>
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
-              Choose PDF
-            </Button>
-
-            {/* Driven entirely by `openFilePicker`; kept out of the tab
-                order because the buttons above are the real controls. */}
-            <input
-              id="pdf-upload"
-              ref={fileInputRef}
-              tabIndex={-1}
-              type="file"
-              accept="application/pdf,.pdf"
-              className="hidden"
-              onChange={handleFileInput}
-            />
-
-            {(file || result || error) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Encryption">
@@ -496,51 +447,36 @@ export default function PdfEncryptTool() {
               end of the flow instead of above the inputs that gate it. */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <ToolLabel>PDF to protect</ToolLabel>
-              {/** biome-ignore lint/a11y/noStaticElementInteractions: drop zone
-               * duplicates the always-available "Choose PDF" button and the
-               * keyboard-reachable label inside it. */}
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors ${
-                  isDragging
-                    ? "border-ring bg-muted/50"
-                    : "border-border bg-muted/20"
-                }`}
+              <ToolFieldHeader label="PDF to protect">
+                {file && (
+                  <ToolAction icon={faUpload} onClick={openFilePicker}>
+                    Replace
+                  </ToolAction>
+                )}
+                {(file || result || error) && (
+                  <ToolAction icon={faXmark} onClick={handleClear}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
+              <FileDropZone
+                inputRef={fileInputRef}
+                accept="application/pdf,.pdf"
+                onFiles={(files) => selectFile(files[0])}
+                icon={faFilePdf}
+                prompt="Drop a PDF here, or"
+                linkText="choose a file"
+                meta={<>Up to {formatBytes(MAX_PDF_BYTES)}</>}
               >
-                <FontAwesomeIcon
-                  icon={faFilePdf}
-                  className="h-6 w-6 text-muted-foreground"
-                  aria-hidden="true"
-                />
                 {file ? (
                   <>
-                    <span className="font-mono text-[13px] text-foreground">
+                    <span className="font-mono text-sm text-foreground">
                       {file.name}
                     </span>
                     <ToolMeta>{formatBytes(file.size)}</ToolMeta>
                   </>
-                ) : (
-                  <>
-                    <span className="text-[13px] text-foreground">
-                      Drop a PDF here, or{" "}
-                      <button
-                        type="button"
-                        onClick={openFilePicker}
-                        className="cursor-pointer underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        choose a file
-                      </button>
-                    </span>
-                    <ToolMeta>Up to {formatBytes(MAX_PDF_BYTES)}</ToolMeta>
-                  </>
-                )}
-              </div>
+                ) : undefined}
+              </FileDropZone>
             </div>
 
             {/* The passwords and the action they gate share a panel, so the
@@ -639,17 +575,17 @@ export default function PdfEncryptTool() {
                   </ToolHint>
                 </div>
               </details>
+            </div>
 
+            <ToolActions>
               {/* Once a result exists the Download button is the thing to
                   reach for, so this steps back rather than competing with it.
                   It returns to primary as soon as an input changes, since that
                   clears the result and means another attempt. */}
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={!file || isWorking}
-                className="mt-4 w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faLock}
@@ -658,7 +594,7 @@ export default function PdfEncryptTool() {
                 />
                 {isWorking ? "Protecting..." : "Protect PDF"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (

@@ -12,7 +12,11 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import { ToolAction } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolActions,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -25,7 +29,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,22 +230,6 @@ export default function PdfRotateTool() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            <ToolAction
-              icon={faUpload}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Choose PDF
-            </ToolAction>
-            {(file || result || shownError) && (
-              <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
-                Clear
-              </ToolAction>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar
           primary={
             <ToolbarGroup label="Turn">
@@ -323,7 +310,21 @@ export default function PdfRotateTool() {
             className="space-y-4"
           >
             <div>
-              <ToolLabel>PDF to rotate</ToolLabel>
+              <ToolFieldHeader label="PDF to rotate">
+                {file && (
+                  <ToolAction
+                    icon={faUpload}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Replace
+                  </ToolAction>
+                )}
+                {(file || result || shownError) && (
+                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                    Clear
+                  </ToolAction>
+                )}
+              </ToolFieldHeader>
               <FileDropZone
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
@@ -355,9 +356,9 @@ export default function PdfRotateTool() {
               />
             </div>
 
-            <div className="rounded-md border border-border bg-muted/25 p-4">
-              {scope === "range" && (
-                <div className="mb-4">
+            {scope === "range" && (
+              <div className="rounded-md border border-border bg-muted/25 p-4">
+                <div>
                   <ToolLabel htmlFor="pdf-rotate-range">
                     Pages to turn
                   </ToolLabel>
@@ -387,14 +388,14 @@ export default function PdfRotateTool() {
                           : "Ranges such as 2-6, lists such as 1,3,5, z for the last page and rN to count from the end."}
                   </ToolHint>
                 </div>
-              )}
+              </div>
+            )}
 
+            <ToolActions>
               <Button
                 type="submit"
-                size="lg"
                 variant={result ? "outline" : "default"}
                 disabled={!canRun}
-                className="w-full sm:w-auto"
               >
                 <FontAwesomeIcon
                   icon={faRotateRight}
@@ -403,7 +404,7 @@ export default function PdfRotateTool() {
                 />
                 {isWorking ? "Rotating..." : "Rotate PDF"}
               </Button>
-            </div>
+            </ToolActions>
           </form>
 
           {result && (

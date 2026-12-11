@@ -140,7 +140,7 @@ export default function UuidGenerator() {
 
           <div className="hidden h-4 w-px bg-border sm:block" />
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <ToolbarCheckbox
               checked={options.uppercase}
               onChange={(checked) =>

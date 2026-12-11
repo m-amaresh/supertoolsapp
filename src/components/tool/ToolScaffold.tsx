@@ -52,24 +52,6 @@ export function ToolCard({ children, className }: ToolCardProps) {
   );
 }
 
-interface ToolToolbarProps extends React.PropsWithChildren, ClassNameProps {}
-
-export function ToolToolbar({ children, className }: ToolToolbarProps) {
-  return (
-    <div
-      data-slot="tool-toolbar"
-      className={cn(
-        // Hide the bar when its conditional controls leave it empty.
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-4 py-3 [&>div]:flex-wrap",
-        "[&:not(:has(button,a,label,input,select,[role=radio]))]:hidden",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
 interface ToolOptionsBarProps extends React.PropsWithChildren, ClassNameProps {
   /**
    * The setting that defines what the tool does, such as Encode/Decode. It
