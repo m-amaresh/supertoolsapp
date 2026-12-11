@@ -90,6 +90,9 @@ const wasmWorkerSecurityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets the dev server answer through a Cloudflare quick tunnel, whose
+  // hostname is random on every run. Dev only: production ignores it.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   compress: true,
   poweredByHeader: false,
   async redirects() {
