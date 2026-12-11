@@ -37,7 +37,7 @@ export function ToolBreadcrumbs({ path }: ToolBreadcrumbsProps) {
   };
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 px-1">
+    <nav aria-label="Breadcrumb" className="mb-3">
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
       {/* Crumb links carry `min-h-6` so the tap target clears the WCAG 2.5.8
           24px minimum; the 12px text alone left them 15px tall. */}

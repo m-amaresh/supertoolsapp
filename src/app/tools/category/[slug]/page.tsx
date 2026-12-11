@@ -71,7 +71,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   };
 
   return (
-    <div className="p-1 lg:p-2">
+    <div>
       <script type="application/ld+json">
         {JSON.stringify(breadcrumbSchema)}
       </script>
@@ -79,8 +79,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         {JSON.stringify(collectionSchema)}
       </script>
 
-      <div className="mx-auto w-full max-w-[1500px]">
-        <nav aria-label="Breadcrumb" className="mb-3 px-1">
+      <div>
+        <nav aria-label="Breadcrumb" className="mb-3">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <li>
               <Link

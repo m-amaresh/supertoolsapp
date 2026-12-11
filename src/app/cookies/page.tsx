@@ -14,8 +14,8 @@ export const metadata: Metadata = createPageMetadata({
 
 export default function CookiesPage() {
   return (
-    <div className="p-1 lg:p-2">
-      <article className="mx-auto w-full max-w-[820px]">
+    <div>
+      <article className="w-full max-w-3xl">
         <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Cookie preferences
         </h1>

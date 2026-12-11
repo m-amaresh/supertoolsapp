@@ -33,10 +33,10 @@ export default function PrivacyPage() {
   };
 
   return (
-    <div className="p-1 lg:p-2">
+    <div>
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
 
-      <article className="mx-auto w-full max-w-[820px]">
+      <article className="w-full max-w-3xl">
         <header className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Privacy

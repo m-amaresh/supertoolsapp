@@ -19,9 +19,9 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="p-1 lg:p-2">
-      <div className="mx-auto w-full max-w-[960px]">
-        <section className="site-panel rounded-2xl p-6 sm:p-8">
+    <div>
+      <div className="w-full max-w-3xl">
+        <section className="site-panel rounded-xl p-6 sm:p-8">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <FontAwesomeIcon
               icon={faMagnifyingGlass}

@@ -14,8 +14,8 @@ export default function AppError({
     console.error("[AppError]", error);
   }, [error]);
   return (
-    <div className="p-6 lg:p-8">
-      <div className="max-w-2xl rounded-lg border border-border bg-card p-5 shadow-sm">
+    <div>
+      <div className="site-panel max-w-3xl rounded-xl p-5 sm:p-6">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Something went wrong
         </h2>

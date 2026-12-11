@@ -15,7 +15,7 @@ interface ClassNameProps {
 interface ToolPageProps extends React.PropsWithChildren, ClassNameProps {}
 
 export function ToolPage({ children, className }: ToolPageProps) {
-  return <div className={cn("px-1", className)}>{children}</div>;
+  return <div className={className}>{children}</div>;
 }
 
 interface ToolHeaderProps extends ClassNameProps {
