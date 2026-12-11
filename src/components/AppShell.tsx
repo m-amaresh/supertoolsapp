@@ -2,9 +2,26 @@
 
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
+
+/** Below Tailwind's `lg`, the sidebar is an overlay drawer, not a column. */
+const DRAWER_QUERY = "(max-width: 1023.98px)";
+
+function subscribeToDrawerQuery(onChange: () => void) {
+  const query = window.matchMedia(DRAWER_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useIsDrawerLayout() {
+  return useSyncExternalStore(
+    subscribeToDrawerQuery,
+    () => window.matchMedia(DRAWER_QUERY).matches,
+    () => false,
+  );
+}
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -26,6 +43,18 @@ export function AppShell({ children, footer }: AppShellProps) {
   }
   const sidebarOpen = sidebar.pathname === pathname && sidebar.open;
   const setSidebarOpen = (open: boolean) => setSidebar({ pathname, open });
+  // While the drawer covers the page, the page and footer leave the tab
+  // order, so Tab cannot walk from the last drawer link into content the
+  // user cannot see. The header stays live: it is visible above the drawer,
+  // and its menu button closes it.
+  const isDrawerLayout = useIsDrawerLayout();
+  const overlay = sidebarOpen && isDrawerLayout;
+  // Escape and the backdrop return focus to the button that opened the
+  // drawer. Following a link does not: the new page takes focus instead.
+  const dismissSidebar = () => {
+    setSidebarOpen(false);
+    document.getElementById("sidebar-toggle")?.focus();
+  };
   // Wait until mount before reading the resolved theme.
   const [mounted, setMounted] = useState(false);
   const { setTheme, resolvedTheme } = useTheme();
@@ -59,14 +88,22 @@ export function AppShell({ children, footer }: AppShellProps) {
         isDarkMode={isDarkMode}
         onThemeToggle={cycleThemeMode}
       />
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onDismiss={dismissSidebar}
+      />
 
-      <main id="main-content" className="pt-14 lg:pl-64">
+      <main id="main-content" className="pt-14 lg:pl-64" inert={overlay}>
         <div className="mx-auto min-h-[calc(100vh-3.5rem)] w-full max-w-[1440px] px-4 py-5 sm:px-7 sm:py-7 xl:px-10 xl:py-9">
           {children}
         </div>
       </main>
-      {footer ? <div className="lg:pl-64">{footer}</div> : null}
+      {footer ? (
+        <div className="lg:pl-64" inert={overlay}>
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }

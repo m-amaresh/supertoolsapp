@@ -4,7 +4,7 @@ import { faTableCellsLarge } from "@fortawesome/free-solid-svg-icons/faTableCell
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ToolIcon } from "@/components/tool/ToolIcon";
 import { sidebarToolGroups, slugForCategory } from "@/lib/tools";
 
@@ -54,20 +54,36 @@ function lockPageScroll(): () => void {
 
 interface SidebarProps {
   isOpen: boolean;
+  /** Closes after a link is followed; the new page takes focus. */
   onClose: () => void;
+  /** Closes with Escape or the backdrop; focus returns to the menu button. */
+  onDismiss: () => void;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
   const pathname = usePathname();
+  const asideRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onDismiss();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onDismiss]);
+
+  // Opening the drawer moves focus into it, onto the current page's link so
+  // the user starts where they are. At lg the sidebar is a permanent column
+  // and opening is not a thing the user did, so focus stays put.
+  useEffect(() => {
+    if (!isOpen || !window.matchMedia(DRAWER_QUERY).matches) return;
+    const aside = asideRef.current;
+    const target =
+      aside?.querySelector<HTMLElement>('a[aria-current="page"]') ??
+      aside?.querySelector<HTMLElement>("a[href]");
+    target?.focus();
+  }, [isOpen]);
 
   // Lock the page only while the drawer overlays it; at lg and up the
   // sidebar is a permanent column and the page must keep scrolling. Release
@@ -97,12 +113,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         <button
           type="button"
           className="fixed inset-0 z-40 w-full touch-none border-none bg-black/40 lg:hidden"
-          onClick={onClose}
+          onClick={onDismiss}
           aria-label="Close sidebar"
         />
       )}
 
       <aside
+        ref={asideRef}
         id="sidebar-nav"
         aria-label="Tool navigation"
         className={`fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-surface transition-transform duration-200 ease-out lg:visible lg:translate-x-0 ${

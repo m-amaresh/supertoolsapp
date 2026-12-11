@@ -39,6 +39,7 @@ export function Header({
           size="icon"
           onClick={onMenuClick}
           className="lg:hidden"
+          id="sidebar-toggle"
           aria-label="Toggle menu"
           aria-expanded={isSidebarOpen}
           aria-controls="sidebar-nav"
