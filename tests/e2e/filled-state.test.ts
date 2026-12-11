@@ -56,6 +56,19 @@ describe("filled-state guards", () => {
         hasTouch: true,
       })
     ).newPage();
+
+    // CI builds with an analytics ID, so the consent banner shows and, at
+    // 375px, covers action buttons that now sit in the first screen. Decline
+    // once per context: the choice persists. Builds without an ID have no
+    // banner; the wait just lapses.
+    for (const page of [desktop, mobile]) {
+      await page.goto(server.baseUrl, { waitUntil: "networkidle" });
+      const reject = page.locator("#stcm-banner .stcm-reject-all");
+      await reject
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(() => reject.click())
+        .catch(() => {});
+    }
   }, 120_000);
 
   afterAll(async () => {
