@@ -224,8 +224,8 @@ export default function HexTool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody>
-          <section>
+        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
+          <section className="p-4">
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "Hex to Decode"}
               htmlFor="hex-input"
@@ -243,38 +243,42 @@ export default function HexTool() {
               onChange={(e) => process(e.target.value, mode, encoding)}
               placeholder={mode === "encode" ? "Enter text..." : "Enter hex..."}
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </section>
 
-          {output ? (
-            <section>
-              <ToolFieldHeader
-                label={mode === "encode" ? "Hex Output" : "Decoded Text"}
-                htmlFor="hex-output"
-              >
-                <ToolAction icon={faRightLeft} onClick={handleSwap}>
-                  Swap
-                </ToolAction>
-                <CopyButton text={output} />
-              </ToolFieldHeader>
+          <section className="p-4">
+            <ToolFieldHeader
+              label={mode === "encode" ? "Hex Output" : "Decoded Text"}
+              htmlFor="hex-output"
+            >
+              {output && (
+                <>
+                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                    Swap
+                  </ToolAction>
+                  <CopyButton text={output} />
+                </>
+              )}
+            </ToolFieldHeader>
+            <div className="relative">
               <Textarea
                 id="hex-output"
                 value={output}
                 readOnly
+                tabIndex={output ? undefined : -1}
                 rows={8}
-                className="field-sizing-content font-mono min-h-24 max-h-[32rem]"
+                className="field-sizing-content font-mono min-h-40 md:min-h-56 max-h-[32rem]"
               />
-            </section>
-          ) : (
-            <section>
-              <ToolEmptyState icon={faHashtag}>
-                {mode === "encode" ? "Encoded" : "Decoded"} output appears here
-                as you type
-              </ToolEmptyState>
-            </section>
-          )}
+              {!output && (
+                <ToolEmptyState icon={faHashtag} overlay>
+                  {mode === "encode" ? "Encoded" : "Decoded"} output appears
+                  here as you type
+                </ToolEmptyState>
+              )}
+            </div>
+          </section>
         </ToolBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>

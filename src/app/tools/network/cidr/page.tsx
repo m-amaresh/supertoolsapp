@@ -178,7 +178,7 @@ export default function CidrCalculator() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="192.168.1.0/24"
               aria-label="CIDR or IP address input"
-              className="h-10 text-sm font-mono"
+              className="h-10 font-mono"
               spellCheck={false}
               autoComplete="off"
               aria-describedby="cidr-format-hint"
@@ -302,7 +302,7 @@ function RequestRow({
         onChange={(e) => onNameChange(e.target.value)}
         placeholder="Name (optional)"
         aria-label={`Subnet ${index + 1} name`}
-        className="h-9 flex-1 text-sm"
+        className="h-9 flex-1"
         spellCheck={false}
       />
       <div className="flex items-center gap-1">
@@ -318,7 +318,7 @@ function RequestRow({
             }
           }}
           aria-label={`Subnet ${index + 1} prefix`}
-          className="h-9 w-16 text-sm font-mono"
+          className="h-9 w-16 font-mono"
           spellCheck={false}
         />
       </div>

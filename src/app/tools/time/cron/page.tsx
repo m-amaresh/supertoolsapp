@@ -323,7 +323,7 @@ export default function CronParser() {
                   placeholder="* * * * *"
                   aria-label="Cron expression"
                   aria-describedby="cron-format-hint"
-                  className="h-10 text-sm tracking-wider font-mono"
+                  className="h-10 tracking-wider font-mono"
                   spellCheck={false}
                 />
                 <ToolHint id="cron-format-hint">

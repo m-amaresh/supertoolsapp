@@ -151,7 +151,7 @@ export default function StringEscape() {
               aria-label={
                 direction === "escape" ? "Text to escape" : "Text to unescape"
               }
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </section>
@@ -183,7 +183,7 @@ export default function StringEscape() {
                 value={output}
                 rows={8}
                 aria-label="Output text"
-                className="font-mono min-h-56 max-h-[32rem]"
+                className="font-mono min-h-40 md:min-h-56 max-h-[32rem]"
               />
             ) : (
               <ToolEmptyState icon={faShieldHalved}>

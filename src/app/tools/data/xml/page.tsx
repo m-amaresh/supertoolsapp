@@ -223,7 +223,7 @@ export default function XmlFormatter() {
               onChange={(e) => setInput(e.target.value)}
               placeholder='<note id="1"><to>Ada</to></note>'
               rows={12}
-              className={`font-mono min-h-72 ${error ? "border-destructive" : ""}`}
+              className={`font-mono min-h-40 md:min-h-72 ${error ? "border-destructive" : ""}`}
               spellCheck={false}
             />
           </section>
@@ -247,9 +247,10 @@ export default function XmlFormatter() {
               <Textarea
                 id="xml-output"
                 readOnly
+                tabIndex={output ? undefined : -1}
                 value={output}
                 rows={12}
-                className="field-sizing-content font-mono min-h-72"
+                className="field-sizing-content font-mono min-h-40 md:min-h-72"
               />
               {!output && (
                 <ToolEmptyState icon={faCode} overlay>

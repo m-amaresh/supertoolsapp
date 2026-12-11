@@ -133,26 +133,30 @@ export default function TimestampConverter() {
       />
 
       <ToolCard>
-        <ToolOptionsBar>
-          <ToolbarGroup label="Timezone" htmlFor="timestamp-timezone">
-            <ToolbarSelect
-              id="timestamp-timezone"
-              value={timezone}
-              onChange={setTimezone}
-              options={commonTimezones}
-              className="min-w-[180px]"
-            />
-          </ToolbarGroup>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleUseLocalTimezone}
-            disabled={timezone === localTimezone}
-          >
-            Use local ({localTimezone})
-          </Button>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <>
+              <ToolbarGroup label="Timezone" htmlFor="timestamp-timezone">
+                <ToolbarSelect
+                  id="timestamp-timezone"
+                  value={timezone}
+                  onChange={setTimezone}
+                  options={commonTimezones}
+                  className="min-w-[180px]"
+                />
+              </ToolbarGroup>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleUseLocalTimezone}
+                disabled={timezone === localTimezone}
+              >
+                Use local ({localTimezone})
+              </Button>
+            </>
+          }
+        />
 
         <ToolStatusStack>
           {pasteError && (

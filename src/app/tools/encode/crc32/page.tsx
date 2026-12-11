@@ -253,7 +253,7 @@ export default function Crc32Tool() {
               }}
               placeholder="Enter text to checksum..."
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </section>

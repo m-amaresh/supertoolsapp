@@ -225,7 +225,7 @@ export default function JsonFormatter() {
               placeholder='{"key": "value"}'
               rows={12}
               aria-label="Input JSON"
-              className={`font-mono min-h-72 ${error ? "border-destructive" : ""}`}
+              className={`font-mono min-h-40 md:min-h-72 ${error ? "border-destructive" : ""}`}
               spellCheck={false}
             />
           </section>
@@ -246,10 +246,11 @@ export default function JsonFormatter() {
               <Textarea
                 id="json-output"
                 readOnly
+                tabIndex={output ? undefined : -1}
                 value={output}
                 rows={12}
                 aria-label="Formatted output"
-                className="field-sizing-content font-mono min-h-72"
+                className="field-sizing-content font-mono min-h-40 md:min-h-72"
               />
               {!output && (
                 <ToolEmptyState icon={faFileCode} overlay>

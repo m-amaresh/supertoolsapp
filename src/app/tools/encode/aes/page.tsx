@@ -474,7 +474,7 @@ export default function AesGcmTool() {
                     : "Upload encrypted payload file or paste payload here"
               }
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               readOnly={isEncryptFileMode}
               spellCheck={false}
             />

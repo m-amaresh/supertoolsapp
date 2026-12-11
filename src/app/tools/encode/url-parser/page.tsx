@@ -427,7 +427,7 @@ export default function UrlParserBuilder() {
                     }
                     aria-label={`Query parameter ${index + 1} name`}
                     placeholder="key"
-                    className="h-9 font-mono text-sm"
+                    className="h-9 font-mono"
                     spellCheck={false}
                   />
                   <Textarea
@@ -438,7 +438,7 @@ export default function UrlParserBuilder() {
                     aria-label={`Query parameter ${index + 1} value`}
                     placeholder="value"
                     rows={1}
-                    className="min-h-9 resize-none font-mono text-sm field-sizing-content"
+                    className="min-h-9 resize-none font-mono field-sizing-content"
                     spellCheck={false}
                   />
                   <Button
@@ -524,7 +524,7 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 font-mono text-sm"
+        className="h-9 font-mono"
         spellCheck={false}
       />
     </div>

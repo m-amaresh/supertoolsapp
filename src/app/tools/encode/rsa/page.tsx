@@ -338,7 +338,7 @@ export default function RsaSignVerifyPage() {
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Enter message to sign or verify..."
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </section>
@@ -353,7 +353,7 @@ export default function RsaSignVerifyPage() {
               onChange={(e) => setKeyPem(e.target.value)}
               placeholder={keyPlaceholder}
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
               aria-describedby="rsa-key-hint"
             />

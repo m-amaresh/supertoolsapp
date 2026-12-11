@@ -204,7 +204,7 @@ export default function TlsCertificateViewer() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               rows={10}
-              className="font-mono min-h-72"
+              className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
               placeholder="-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
             />

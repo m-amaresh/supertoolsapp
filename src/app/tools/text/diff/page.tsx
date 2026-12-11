@@ -209,7 +209,7 @@ export default function TextDiff() {
               placeholder="Paste original text..."
               rows={12}
               aria-label="Original text"
-              className="font-mono min-h-72"
+              className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
             />
           </section>
@@ -228,7 +228,7 @@ export default function TextDiff() {
               placeholder="Paste modified text..."
               rows={12}
               aria-label="Modified text"
-              className="font-mono min-h-72"
+              className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
             />
           </section>

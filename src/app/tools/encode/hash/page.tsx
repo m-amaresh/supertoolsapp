@@ -404,7 +404,7 @@ export default function HashGenerator() {
               placeholder="Enter text to hash..."
               rows={8}
               aria-label="Input text"
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </section>
@@ -420,7 +420,7 @@ export default function HashGenerator() {
                 placeholder="Enter secret key..."
                 aria-label="HMAC secret key"
                 autoComplete="off"
-                className="h-9 text-sm font-mono"
+                className="h-9 font-mono"
                 spellCheck={false}
               />
             </section>

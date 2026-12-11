@@ -202,6 +202,11 @@
   --error: oklch(0.577 0.245 27.325);
   --error-foreground: oklch(0.4 0.15 25);
   --error-muted: oklch(0.96 0.03 25);
+  /* Search and regex matches: a fill distinct in hue, plus an underline, so
+     a match is found without relying on a faint tint. */
+  --match: #fde68a;
+  --match-foreground: #202633;
+  --match-underline: #b45309;
 }
 
 /* ── Tailwind v4 theme registration ── */
@@ -239,6 +244,9 @@
   --color-warn-muted: var(--warn-muted);
   --color-error: var(--error);
   --color-error-foreground: var(--error-foreground);
+  --color-match: var(--match);
+  --color-match-foreground: var(--match-foreground);
+  --color-match-underline: var(--match-underline);
   --color-error-muted: var(--error-muted);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -284,6 +292,9 @@
   --error: oklch(0.704 0.191 22.216);
   --error-foreground: oklch(0.82 0.12 25);
   --error-muted: oklch(0.25 0.04 25);
+  --match: #7a5410;
+  --match-foreground: #fff7e0;
+  --match-underline: #fbbf24;
 }
 
 /* ── Base layer ── */

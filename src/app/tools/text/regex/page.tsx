@@ -335,7 +335,7 @@ export default function RegexTester() {
               placeholder="Enter text to test against..."
               rows={8}
               aria-label="Test string"
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />
           </div>
@@ -343,12 +343,12 @@ export default function RegexTester() {
           {highlightedHtml && (
             <div>
               <ToolLabel>Highlighted Matches</ToolLabel>
-              <div className="bg-muted/40 whitespace-pre-wrap break-all rounded-md border border-border p-3 font-mono text-sm leading-relaxed">
+              <div className="bg-muted/40 whitespace-pre-wrap break-all rounded-md border border-border p-3 font-mono text-base leading-relaxed">
                 {highlightedHtml.map((part) =>
                   part.highlight ? (
                     <mark
                       key={part.id}
-                      className="bg-accent text-accent-foreground rounded-sm px-0.5"
+                      className="rounded-sm bg-match px-0.5 text-match-foreground underline decoration-match-underline decoration-2 underline-offset-4"
                     >
                       {part.text}
                     </mark>

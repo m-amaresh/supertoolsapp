@@ -237,7 +237,7 @@ export default function CsvJsonConverter() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               rows={12}
-              className="font-mono min-h-72"
+              className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
               placeholder={
                 mode === "delimited-to-json"
@@ -275,7 +275,7 @@ export default function CsvJsonConverter() {
               readOnly
               value={output}
               rows={12}
-              className="font-mono min-h-72 max-h-[32rem]"
+              className="font-mono min-h-40 md:min-h-72 max-h-[32rem]"
               placeholder="Converted output will appear here..."
             />
           </section>

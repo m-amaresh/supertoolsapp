@@ -131,7 +131,7 @@ export default function ColorConverter() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="#ff6600"
                 aria-label="Color value"
-                className="h-10 flex-1 text-sm font-mono"
+                className="h-10 flex-1 font-mono"
                 spellCheck={false}
                 aria-describedby="color-format-hint"
               />

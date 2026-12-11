@@ -229,8 +229,8 @@ export default function Base58Tool() {
           )}
         </ToolStatusStack>
 
-        <ToolBody>
-          <section>
+        <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
+          <section className="p-4">
             <ToolFieldHeader
               label={mode === "encode" ? "Text to Encode" : "Base58 to Decode"}
               htmlFor="base58-input"
@@ -247,7 +247,7 @@ export default function Base58Tool() {
               value={input}
               onChange={(e) => handleInputChange(e.target.value)}
               rows={8}
-              className="font-mono min-h-56"
+              className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
               placeholder={
                 mode === "encode"
@@ -257,33 +257,37 @@ export default function Base58Tool() {
             />
           </section>
 
-          {output ? (
-            <section>
-              <ToolFieldHeader
-                label={mode === "encode" ? "Encoded Output" : "Decoded Output"}
-                htmlFor="base58-output"
-              >
-                <ToolAction icon={faRightLeft} onClick={handleSwap}>
-                  Swap
-                </ToolAction>
-                <CopyButton text={output} />
-              </ToolFieldHeader>
+          <section className="p-4">
+            <ToolFieldHeader
+              label={mode === "encode" ? "Encoded Output" : "Decoded Output"}
+              htmlFor="base58-output"
+            >
+              {output && (
+                <>
+                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                    Swap
+                  </ToolAction>
+                  <CopyButton text={output} />
+                </>
+              )}
+            </ToolFieldHeader>
+            <div className="relative">
               <Textarea
                 id="base58-output"
                 readOnly
+                tabIndex={output ? undefined : -1}
                 value={output}
                 rows={8}
-                className="field-sizing-content font-mono min-h-24 max-h-[32rem]"
+                className="field-sizing-content font-mono min-h-40 md:min-h-56 max-h-[32rem]"
               />
-            </section>
-          ) : (
-            <section>
-              <ToolEmptyState icon={faCalculator}>
-                {mode === "encode" ? "Encoded" : "Decoded"} output appears here
-                as you type
-              </ToolEmptyState>
-            </section>
-          )}
+              {!output && (
+                <ToolEmptyState icon={faCalculator} overlay>
+                  {mode === "encode" ? "Encoded" : "Decoded"} output appears
+                  here as you type
+                </ToolEmptyState>
+              )}
+            </div>
+          </section>
         </ToolBody>
         <ToolLiveRegion message={announcement} />
       </ToolCard>

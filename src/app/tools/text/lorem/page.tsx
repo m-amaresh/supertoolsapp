@@ -122,43 +122,47 @@ export default function LoremIpsumGenerator() {
       />
 
       <ToolCard>
-        <ToolOptionsBar>
-          <ToolbarGroup label="Count" htmlFor="lorem-count">
-            <ToolbarSelect
-              id="lorem-count"
-              value={countMode}
-              onChange={(value) => {
-                setCountMode(value);
-                if (value !== "custom") {
-                  setCustomCount(value);
-                }
-              }}
-              options={countOptions}
-            />
-          </ToolbarGroup>
-          {countMode === "custom" && (
-            <ToolbarGroup label="Custom">
-              <Input
-                type="text"
-                value={customCount}
-                onChange={(e) => setCustomCount(e.target.value)}
-                aria-label="Custom lorem count"
-                className="h-8 w-20 text-sm font-mono"
-                inputMode="numeric"
-                spellCheck={false}
-              />
-            </ToolbarGroup>
-          )}
+        <ToolOptionsBar
+          primary={
+            <>
+              <ToolbarGroup label="Count" htmlFor="lorem-count">
+                <ToolbarSelect
+                  id="lorem-count"
+                  value={countMode}
+                  onChange={(value) => {
+                    setCountMode(value);
+                    if (value !== "custom") {
+                      setCustomCount(value);
+                    }
+                  }}
+                  options={countOptions}
+                />
+              </ToolbarGroup>
+              {countMode === "custom" && (
+                <ToolbarGroup label="Custom">
+                  <Input
+                    type="text"
+                    value={customCount}
+                    onChange={(e) => setCustomCount(e.target.value)}
+                    aria-label="Custom lorem count"
+                    className="h-9 w-20 font-mono"
+                    inputMode="numeric"
+                    spellCheck={false}
+                  />
+                </ToolbarGroup>
+              )}
 
-          <ToolbarGroup label="Unit" htmlFor="lorem-unit">
-            <ToolbarSelect
-              id="lorem-unit"
-              value={unit}
-              onChange={(v) => setUnit(v as LoremUnit)}
-              options={unitOptions}
-            />
-          </ToolbarGroup>
-
+              <ToolbarGroup label="Unit" htmlFor="lorem-unit">
+                <ToolbarSelect
+                  id="lorem-unit"
+                  value={unit}
+                  onChange={(v) => setUnit(v as LoremUnit)}
+                  options={unitOptions}
+                />
+              </ToolbarGroup>
+            </>
+          }
+        >
           <ToolbarCheckbox
             checked={startWithLorem}
             onChange={setStartWithLorem}
@@ -216,7 +220,7 @@ export default function LoremIpsumGenerator() {
                 value={output}
                 rows={Math.min(16, output.split("\n").length + 2)}
                 aria-label="Generated lorem ipsum text"
-                className="max-h-[32rem] font-mono min-h-56"
+                className="max-h-[32rem] font-mono min-h-40 md:min-h-56"
               />
             </section>
           ) : (

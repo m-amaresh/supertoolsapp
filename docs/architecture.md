@@ -102,19 +102,25 @@ _Conforming._ No live tool carries a filled button that recomputes what is alrea
 
 ### 2. Where output goes
 
-**Split when input and output are compared line by line; stacked when the output is a single value.**
+**Split when the tool turns one text into another; stacked when the output is a set of values.**
 
-Split (`md:grid-cols-2` on `ToolBody`) suits structured multi-line documents — `json`, `yaml`, `xml`, `csv`, `diff`. Stacked suits a value the user copies whole — encoders, hashes, checksums, case conversion. Split layouts must collapse to stacked below `lg`.
+Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `json`, `yaml`, `xml`, `csv`, `diff`, `escape` and the paired encoders `base64`, `base32`, `base58`, `hex` and `url`. Stacked suits several results the user picks from — hashes, checksums, case conversion, CIDR details. Split layouts collapse to stacked below `md`.
 
-_Conforming._ `escape` was moved to split; `rsa` was already stacked.
+In a split layout the output's header is always rendered, so it does not move when a result appears; an empty output is covered by `ToolEmptyState overlay` and its read-only field leaves the tab order (`tabIndex={output ? undefined : -1}`). Editors start at `min-h-40` on phones and grow with their content, so a one-line input leaves the output and its `Copy` on the first screen.
+
+_Conforming._ Every tool listed above.
 
 ### 3. Where field actions go
 
-**An action belongs in the label row of the field it acts on.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties the whole tool but sits on the first input, which is where the content it removes was typed.
+**An action belongs in the label row of the field it acts on, and acts on that field only.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties its own field and whatever was computed from it — never a neighbouring field such as a key or passphrase — and returns focus to the field. A reset of several fields says so in its label (`Clear both`) and sits in the run row, where its scope is plain. Paste goes through the same update as typing.
 
 A `Copy` away from its field does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
 
 _Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state.test.ts` fails the build if two `Copy` buttons appear in one row.
+
+### 3a. When a result goes stale
+
+**A result stays tied to the inputs that produced it.** A verdict — RSA's "signature valid" — is hidden as soon as any input changes. A result worth keeping — generated passwords, AES output, a signature, parsed certificates — stays copyable with a `ToolOutdatedNote` under its header, and keeps its own metadata (a password batch keeps the strength it was generated with).
 
 ### 4. What a field is called
 
@@ -139,7 +145,7 @@ _Not yet conforming._ 21 of the 22 live tools end with "as you type", mode-aware
 
 ### 6. Where settings live
 
-**Mode, direction and format are settings, and settings live in the options bar.** The setting that defines what the tool does goes in `ToolOptionsBar`'s `primary` slot, which stays visible on phones; the rest fold behind "Options" there.
+**Mode, direction and format are settings, and settings live in the options bar.** Settings a user changes on most visits — the mode, a generator's length and count, a timezone — go in `ToolOptionsBar`'s `primary` slot, which stays visible on phones. Only settings people usually leave at their defaults fold behind "Options" there.
 
 A mutually-exclusive choice is always a `SegmentedControl`, never two buttons — it gets `role="radio"` semantics and arrow-key navigation for free. Putting a mode toggle beside the action it modifies also produces the same word twice in one row, once as a setting and once as an action, distinguishable only by button styling.
 

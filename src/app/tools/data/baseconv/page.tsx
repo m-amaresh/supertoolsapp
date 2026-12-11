@@ -115,7 +115,7 @@ export default function NumberBaseConverter() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Enter a ${BASE_LABELS[fromBase].toLowerCase()} number...`}
               aria-label="Number input"
-              className="h-10 text-sm font-mono"
+              className="h-10 font-mono"
               spellCheck={false}
             />
           </section>
