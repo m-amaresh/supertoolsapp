@@ -2,10 +2,7 @@
 
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons/faCircleCheck";
 import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -15,19 +12,22 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -199,50 +199,21 @@ export default function YamlConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {mode === "yaml-to-json" && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleValidateYaml}
-              >
-                <FontAwesomeIcon
-                  icon={faCircleCheck}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Validate YAML
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
-        <ToolOptionsBar>
-          <ToolbarGroup label="Direction">
-            <SegmentedControl
-              value={mode}
-              onChange={handleModeChange}
-              ariaLabel="YAML conversion mode"
-              options={[
-                { value: "json-to-yaml", label: "JSON → YAML" },
-                { value: "yaml-to-json", label: "YAML → JSON" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Direction">
+              <SegmentedControl
+                value={mode}
+                onChange={handleModeChange}
+                ariaLabel="YAML conversion mode"
+                options={[
+                  { value: "json-to-yaml", label: "JSON → YAML" },
+                  { value: "yaml-to-json", label: "YAML → JSON" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="JSON Indent" htmlFor="yaml-json-indentation">
             <ToolbarSelect
               id="yaml-json-indentation"
@@ -320,24 +291,18 @@ export default function YamlConverter() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
-              <ToolLabel htmlFor="yaml-input" className="mb-0">
-                {inputLabel}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
+            <ToolFieldHeader label={inputLabel} htmlFor="yaml-input">
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleClear : undefined}
               >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
-                Paste
-              </Button>
-            </div>
+                {mode === "yaml-to-json" && (
+                  <ToolAction icon={faCircleCheck} onClick={handleValidateYaml}>
+                    Validate
+                  </ToolAction>
+                )}
+              </InputActions>
+            </ToolFieldHeader>
             <Textarea
               id="yaml-input"
               value={input}
@@ -351,27 +316,14 @@ export default function YamlConverter() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
-              <ToolLabel htmlFor="yaml-output" className="mb-0">
-                {outputLabel}
-              </ToolLabel>
+            <ToolFieldHeader label={outputLabel} htmlFor="yaml-output">
               {output && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSwap}
-                >
-                  <FontAwesomeIcon
-                    icon={faTurnDown}
-                    className="h-3 w-3"
-                    aria-hidden="true"
-                  />
+                <ToolAction icon={faTurnDown} onClick={handleSwap}>
                   Use as input
-                </Button>
+                </ToolAction>
               )}
               {output && <CopyButton text={output} />}
-            </div>
+            </ToolFieldHeader>
             <div className="relative">
               <Textarea
                 id="yaml-output"
@@ -380,23 +332,11 @@ export default function YamlConverter() {
                 rows={12}
                 aria-label={outputLabel}
                 className="field-sizing-content font-mono min-h-72"
-                placeholder="Converted output will appear here..."
               />
               {!output && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md border border-border bg-background/88">
-                  <div className="text-center">
-                    <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07] mx-auto">
-                      <FontAwesomeIcon
-                        icon={faNetworkWired}
-                        className="h-5 w-5 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <p className="text-[13px] text-muted-foreground">
-                      Converted output appears here as you type
-                    </p>
-                  </div>
-                </div>
+                <ToolEmptyState icon={faNetworkWired} overlay>
+                  Converted output appears here as you type
+                </ToolEmptyState>
               )}
             </div>
           </section>

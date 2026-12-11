@@ -13,6 +13,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
+import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -228,23 +229,25 @@ export default function RsaSignVerifyPage() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Operation">
-            <SegmentedControl
-              value={mode}
-              onChange={(value) => {
-                setMode(value as Mode);
-                setError(null);
-                setSuccess(null);
-              }}
-              ariaLabel="RSA operation"
-              options={[
-                { value: "sign", label: "Sign" },
-                { value: "verify", label: "Verify" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Operation">
+              <SegmentedControl
+                value={mode}
+                onChange={(value) => {
+                  setMode(value as Mode);
+                  setError(null);
+                  setSuccess(null);
+                }}
+                ariaLabel="RSA operation"
+                options={[
+                  { value: "sign", label: "Sign" },
+                  { value: "verify", label: "Verify" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Message Encoding" htmlFor="rsa-message-encoding">
             <ToolbarSelect
               id="rsa-message-encoding"
@@ -320,19 +323,9 @@ export default function RsaSignVerifyPage() {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="rsa-message">{messageLabel}</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePasteMessage}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePasteMessage}>
                 Paste Message
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="rsa-message"
@@ -359,12 +352,9 @@ export default function RsaSignVerifyPage() {
           </section>
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="rsa-signature" className="mb-0">
-                {signatureLabel}
-              </ToolLabel>
+            <ToolFieldHeader label={signatureLabel} htmlFor="rsa-signature">
               {mode === "sign" && signature && <CopyButton text={signature} />}
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="rsa-signature"
               ref={

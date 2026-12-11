@@ -285,19 +285,21 @@ export default function PdfCompressTool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Compression">
-            <SegmentedControl
-              value={level}
-              onChange={(value) => {
-                setLevel(value);
-                resetOutput();
-              }}
-              options={levelOptions}
-              ariaLabel="Compression level"
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Compression">
+              <SegmentedControl
+                value={level}
+                onChange={(value) => {
+                  setLevel(value);
+                  resetOutput();
+                }}
+                options={levelOptions}
+                ariaLabel="Compression level"
+              />
+            </ToolbarGroup>
+          }
+        ></ToolOptionsBar>
 
         <ToolLiveRegion message={liveMessage} />
 

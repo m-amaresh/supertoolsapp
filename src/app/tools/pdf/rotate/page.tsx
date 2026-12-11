@@ -12,6 +12,7 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
+import { ToolAction } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -228,47 +229,35 @@ export default function PdfRotateTool() {
       <ToolCard>
         <ToolToolbar>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
+            <ToolAction
+              icon={faUpload}
               onClick={() => fileInputRef.current?.click()}
             >
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
               Choose PDF
-            </Button>
+            </ToolAction>
             {(file || result || shownError) && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => selectFile(null)}
-              >
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
                 Clear
-              </Button>
+              </ToolAction>
             )}
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Turn">
-            <SegmentedControl
-              value={direction}
-              onChange={(value) => {
-                setDirection(value);
-                resetOutput();
-              }}
-              options={directionOptions}
-              ariaLabel="Rotation"
-            />
-          </ToolbarGroup>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Turn">
+              <SegmentedControl
+                value={direction}
+                onChange={(value) => {
+                  setDirection(value);
+                  resetOutput();
+                }}
+                options={directionOptions}
+                ariaLabel="Rotation"
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Pages">
             <SegmentedControl
               value={scope}

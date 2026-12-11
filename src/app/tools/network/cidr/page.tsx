@@ -10,6 +10,11 @@ import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -130,35 +135,28 @@ export default function CidrCalculator() {
           <div className="flex items-center gap-2"></div>
           <div className="flex items-center gap-2">
             {input && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setInput("")}
-              >
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faXmark} onClick={() => setInput("")}>
                 Clear
-              </Button>
+              </ToolAction>
             )}
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Mode">
-            <SegmentedControl
-              value={mode}
-              onChange={setMode}
-              ariaLabel="CIDR mode"
-              options={[
-                { value: "info", label: "Info" },
-                { value: "split", label: "Split" },
-              ]}
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Mode">
+              <SegmentedControl
+                value={mode}
+                onChange={setMode}
+                ariaLabel="CIDR mode"
+                options={[
+                  { value: "info", label: "Info" },
+                  { value: "split", label: "Split" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        ></ToolOptionsBar>
 
         <ToolStatusStack>
           {pasteError && (
@@ -182,24 +180,14 @@ export default function CidrCalculator() {
 
         <ToolBody className="pt-4">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="cidr-input">
-                {mode === "split" ? "Parent CIDR" : "CIDR or IP Address"}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+            <ToolFieldHeader
+              label={mode === "split" ? "Parent CIDR" : "CIDR or IP Address"}
+              htmlFor="cidr-input"
+            >
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Input
               id="cidr-input"
               type="text"
@@ -383,18 +371,9 @@ function InfoResult({
   if (!info) {
     if (hasError) return null;
     return (
-      <div className="border-t border-border py-12 text-center">
-        <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-          <FontAwesomeIcon
-            icon={faNetworkWired}
-            className="h-5 w-5 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </div>
-        <p className="text-[13px] text-muted-foreground">
-          Subnet details appear here as you type
-        </p>
-      </div>
+      <ToolEmptyState icon={faNetworkWired}>
+        Subnet details appear here as you type
+      </ToolEmptyState>
     );
   }
 
@@ -442,18 +421,9 @@ function SplitResult({
 }) {
   if (!hasInput || !result) {
     return (
-      <div className="border-t border-border py-12 text-center">
-        <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-          <FontAwesomeIcon
-            icon={faNetworkWired}
-            className="h-5 w-5 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </div>
-        <p className="text-[13px] text-muted-foreground">
-          Enter a parent CIDR and at least one subnet to split
-        </p>
-      </div>
+      <ToolEmptyState icon={faNetworkWired}>
+        Enter a parent CIDR and at least one subnet to split
+      </ToolEmptyState>
     );
   }
 

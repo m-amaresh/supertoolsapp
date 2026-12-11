@@ -12,6 +12,11 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -289,19 +294,21 @@ export default function CronParser() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="View">
-            <SegmentedControl
-              value={viewMode}
-              onChange={(value) => setViewMode(value as "parser" | "builder")}
-              ariaLabel="Cron page mode"
-              options={[
-                { value: "parser", label: "Parser" },
-                { value: "builder", label: "Builder" },
-              ]}
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="View">
+              <SegmentedControl
+                value={viewMode}
+                onChange={(value) => setViewMode(value as "parser" | "builder")}
+                ariaLabel="Cron page mode"
+                options={[
+                  { value: "parser", label: "Parser" },
+                  { value: "builder", label: "Builder" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        ></ToolOptionsBar>
 
         <ToolStatusStack>
           {pasteError && (
@@ -322,24 +329,14 @@ export default function CronParser() {
           {viewMode === "parser" ? (
             <>
               <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <ToolLabel htmlFor="cron-expression">
-                    Cron Expression
-                  </ToolLabel>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handlePaste}
-                  >
-                    <FontAwesomeIcon
-                      icon={faPaste}
-                      className="h-2.5 w-2.5"
-                      aria-hidden="true"
-                    />
+                <ToolFieldHeader
+                  label="Cron Expression"
+                  htmlFor="cron-expression"
+                >
+                  <ToolAction icon={faPaste} onClick={handlePaste}>
                     Paste
-                  </Button>
-                </div>
+                  </ToolAction>
+                </ToolFieldHeader>
                 <Input
                   id="cron-expression"
                   type="text"
@@ -609,18 +606,9 @@ export default function CronParser() {
           viewMode === "parser" &&
           !result.description &&
           !result.error && (
-            <div className="border-t py-12 text-center border-border">
-              <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                <FontAwesomeIcon
-                  icon={faClock}
-                  className="h-5 w-5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                The schedule appears here as you type
-              </p>
-            </div>
+            <ToolEmptyState icon={faClock}>
+              The schedule appears here as you type
+            </ToolEmptyState>
           )
         )}
         <ToolLiveRegion message={announcement} />

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -178,19 +179,9 @@ export default function JwtDecoder() {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="jwt-input">JWT Token</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="jwt-input"
@@ -253,18 +244,9 @@ export default function JwtDecoder() {
         ) : (
           !result?.error &&
           !input && (
-            <div className="border-t py-12 text-center border-border">
-              <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                <FontAwesomeIcon
-                  icon={faKey}
-                  className="h-5 w-5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                The decoded token appears here as you type
-              </p>
-            </div>
+            <ToolEmptyState icon={faKey}>
+              The decoded token appears here as you type
+            </ToolEmptyState>
           )
         )}
         <ToolLiveRegion message={announcement} />

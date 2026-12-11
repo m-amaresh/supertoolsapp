@@ -11,6 +11,7 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -236,19 +237,9 @@ export default function TextDiff() {
           <section className="p-4">
             <div className="mb-2 flex items-center justify-between">
               <ToolMeta className="w-24 shrink-0">Original</ToolMeta>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePasteLeft}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePasteLeft}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               value={left}
@@ -268,19 +259,9 @@ export default function TextDiff() {
           <section className="p-4">
             <div className="mb-2 flex items-center justify-between">
               <ToolMeta className="w-24 shrink-0">Modified</ToolMeta>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePasteRight}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePasteRight}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               value={right}
@@ -403,18 +384,9 @@ export default function TextDiff() {
         )}
 
         {!diff && !left && !right && (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faCodeCompare}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Paste text in both panels and click Compare
-            </p>
-          </div>
+          <ToolEmptyState icon={faCodeCompare}>
+            Paste text in both panels and click Compare
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

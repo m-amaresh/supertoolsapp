@@ -13,6 +13,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
+import { ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -350,18 +351,9 @@ export default function PasswordGenerator() {
               />
             </section>
           ) : (
-            <div className="py-12 text-center">
-              <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                <FontAwesomeIcon
-                  icon={faKey}
-                  className="h-5 w-5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                Click Generate to create secure passwords
-              </p>
-            </div>
+            <ToolEmptyState icon={faKey}>
+              Click Generate to create secure passwords
+            </ToolEmptyState>
           )}
         </ToolBody>
         <ToolLiveRegion message={announcement} />

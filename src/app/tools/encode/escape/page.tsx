@@ -10,11 +10,15 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
@@ -156,24 +160,16 @@ export default function StringEscape() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="escape-input">
-                {direction === "escape" ? "Text to Escape" : "Text to Unescape"}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+            <ToolFieldHeader
+              label={
+                direction === "escape" ? "Text to Escape" : "Text to Unescape"
+              }
+              htmlFor="escape-input"
+            >
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Textarea
               id="escape-input"
               value={input}
@@ -189,13 +185,17 @@ export default function StringEscape() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="escape-output">
-                Output ({ESCAPE_MODE_LABELS[mode]}{" "}
-                {direction === "escape" ? "escaped" : "unescaped"})
-              </ToolLabel>
+            <ToolFieldHeader
+              label={
+                <>
+                  Output ({ESCAPE_MODE_LABELS[mode]}{" "}
+                  {direction === "escape" ? "escaped" : "unescaped"})
+                </>
+              }
+              htmlFor="escape-output"
+            >
               {output && <CopyButton text={output} />}
-            </div>
+            </ToolFieldHeader>
 
             {output ? (
               <Textarea
@@ -207,19 +207,10 @@ export default function StringEscape() {
                 className="font-mono min-h-56 max-h-[32rem]"
               />
             ) : (
-              <div className="border-t border-border py-12 text-center">
-                <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                  <FontAwesomeIcon
-                    icon={faShieldHalved}
-                    className="h-5 w-5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  {direction === "escape" ? "Escaped" : "Unescaped"} output
-                  appears here as you type
-                </p>
-              </div>
+              <ToolEmptyState icon={faShieldHalved}>
+                {direction === "escape" ? "Escaped" : "Unescaped"} output
+                appears here as you type
+              </ToolEmptyState>
             )}
           </section>
         </ToolBody>

@@ -16,6 +16,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -382,19 +383,21 @@ export default function AesGcmTool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Operation">
-            <SegmentedControl
-              value={mode}
-              onChange={(value) => setMode(value as Mode)}
-              ariaLabel="AES operation"
-              options={[
-                { value: "encrypt", label: "Encrypt" },
-                { value: "decrypt", label: "Decrypt" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Operation">
+              <SegmentedControl
+                value={mode}
+                onChange={(value) => setMode(value as Mode)}
+                ariaLabel="AES operation"
+                options={[
+                  { value: "encrypt", label: "Encrypt" },
+                  { value: "decrypt", label: "Decrypt" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Source">
             <SegmentedControl
               value={sourceMode}
@@ -480,19 +483,9 @@ export default function AesGcmTool() {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="aes-input">{effectiveInputLabel}</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="aes-input"
@@ -557,19 +550,10 @@ export default function AesGcmTool() {
             )}
           </div>
         ) : (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faLock}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Enter input, passphrase, and click{" "}
-              {mode === "encrypt" ? "Encrypt" : "Decrypt"}
-            </p>
-          </div>
+          <ToolEmptyState icon={faLock}>
+            Enter input, passphrase, and click{" "}
+            {mode === "encrypt" ? "Encrypt" : "Decrypt"}
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

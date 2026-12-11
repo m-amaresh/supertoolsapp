@@ -1,5 +1,7 @@
 "use client";
 
+import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
 import { useId, useState } from "react";
 
@@ -68,46 +70,67 @@ export function ToolToolbar({ children, className }: ToolToolbarProps) {
   );
 }
 
-interface ToolOptionsBarProps extends React.PropsWithChildren, ClassNameProps {}
+interface ToolOptionsBarProps extends React.PropsWithChildren, ClassNameProps {
+  /**
+   * The setting that defines what the tool does, such as Encode/Decode. It
+   * stays visible on small screens; `children` fold away behind "Options".
+   */
+  primary?: React.ReactNode;
+}
 
 /**
- * Collapses settings below `sm` to leave room for inputs. On wider screens the
- * panel stays visible, regardless of the mobile toggle state.
+ * Collapses secondary settings below `sm` to leave room for inputs. On wider
+ * screens everything stays visible, regardless of the mobile toggle state.
  */
-export function ToolOptionsBar({ children, className }: ToolOptionsBarProps) {
+export function ToolOptionsBar({
+  primary,
+  children,
+  className,
+}: ToolOptionsBarProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
   return (
-    <div className={cn("border-b border-border bg-muted/30", className)}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-sm font-semibold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:hidden"
-      >
-        Settings
-        <span
-          aria-hidden="true"
-          className={cn(
-            "transition-transform duration-150",
-            open && "rotate-180",
-          )}
-        >
-          ▾
-        </span>
-      </button>
-
-      <div
-        id={panelId}
-        className={cn(
-          "flex-wrap items-center gap-x-6 gap-y-2 px-4 pb-3 sm:flex sm:pt-3",
-          open ? "flex pt-0" : "hidden",
-        )}
-      >
-        {children}
-      </div>
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted/30 px-4 py-3 sm:gap-x-6",
+        className,
+      )}
+    >
+      {primary}
+      {children && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls={panelId}
+            className={cn(
+              "-mx-2 inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted sm:hidden",
+              primary && "ml-auto",
+            )}
+          >
+            Options
+            <FontAwesomeIcon
+              icon={faChevronDown}
+              aria-hidden="true"
+              className={cn(
+                "size-3 transition-transform duration-150",
+                open && "rotate-180",
+              )}
+            />
+          </button>
+          <div
+            id={panelId}
+            className={cn(
+              "w-full flex-wrap items-center gap-x-6 gap-y-2 sm:flex sm:w-auto",
+              open ? "flex" : "hidden",
+            )}
+          >
+            {children}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -120,7 +143,7 @@ export function ToolStatusStack({ children, className }: ToolStatusStackProps) {
   return (
     <div
       data-slot="tool-status-stack"
-      className={cn("peer mx-4 mt-4 space-y-2", className)}
+      className={cn("peer mx-4 mt-4 space-y-2 empty:hidden", className)}
     >
       {children}
     </div>
@@ -133,7 +156,7 @@ export function ToolBody({ children, className }: ToolBodyProps) {
   return (
     <div
       className={cn(
-        "space-y-4 p-4 [&.grid]:space-y-0 peer-data-[slot=tool-status-stack]:pt-0",
+        "space-y-4 p-4 [&.grid]:space-y-0 peer-[[data-slot=tool-status-stack]:not(:empty)]:pt-0",
         className,
       )}
     >
@@ -232,7 +255,7 @@ interface ToolMetaProps extends React.PropsWithChildren, ClassNameProps {}
 export function ToolMeta({ children, className }: ToolMetaProps) {
   return (
     <span
-      className={cn("text-[13px] font-medium text-muted-foreground", className)}
+      className={cn("text-sm font-medium text-muted-foreground", className)}
     >
       {children}
     </span>

@@ -1,9 +1,6 @@
 "use client";
 
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -13,20 +10,19 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -155,45 +151,19 @@ export default function CsvJsonConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {output && (
-              <Button type="button" variant="ghost" onClick={handleSwap}>
-                <FontAwesomeIcon
-                  icon={faRightLeft}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Swap
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
-        <ToolOptionsBar>
-          <SegmentedControl
-            value={mode}
-            onChange={(value) => setMode(value as Mode)}
-            ariaLabel="Conversion mode"
-            options={[
-              { value: "delimited-to-json", label: "To JSON" },
-              { value: "json-to-delimited", label: "From JSON" },
-            ]}
-          />
-
+        <ToolOptionsBar
+          primary={
+            <SegmentedControl
+              value={mode}
+              onChange={(value) => setMode(value as Mode)}
+              ariaLabel="Conversion mode"
+              options={[
+                { value: "delimited-to-json", label: "To JSON" },
+                { value: "json-to-delimited", label: "From JSON" },
+              ]}
+            />
+          }
+        >
           <ToolbarGroup label="Format" htmlFor="csv-delimited-format">
             <ToolbarSelect
               id="csv-delimited-format"
@@ -247,28 +217,21 @@ export default function CsvJsonConverter() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
-              <ToolLabel htmlFor="csv-json-input" className="mb-0">
-                {mode === "delimited-to-json"
+            <ToolFieldHeader
+              label={
+                mode === "delimited-to-json"
                   ? format === "csv"
                     ? "CSV to Convert"
                     : "TSV to Convert"
-                  : "JSON to Convert"}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
-                Paste
-              </Button>
-            </div>
+                  : "JSON to Convert"
+              }
+              htmlFor="csv-json-input"
+            >
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleClear : undefined}
+              />
+            </ToolFieldHeader>
             <Textarea
               id="csv-json-input"
               value={input}
@@ -287,19 +250,26 @@ export default function CsvJsonConverter() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
-              <ToolLabel htmlFor="csv-json-output" className="mb-0">
-                {mode === "delimited-to-json"
+            <ToolFieldHeader
+              label={
+                mode === "delimited-to-json"
                   ? "JSON Output"
                   : format === "csv"
                     ? "CSV Output"
-                    : "TSV Output"}
-              </ToolLabel>
+                    : "TSV Output"
+              }
+              htmlFor="csv-json-output"
+            >
               {output && (
-                <ToolMeta>{output.length.toLocaleString()} chars</ToolMeta>
+                <>
+                  <ToolMeta>{output.length.toLocaleString()} chars</ToolMeta>
+                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                    Swap
+                  </ToolAction>
+                  <CopyButton text={output} />
+                </>
               )}
-              {output && <CopyButton text={output} />}
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="csv-json-output"
               readOnly

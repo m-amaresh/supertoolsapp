@@ -13,6 +13,7 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -429,19 +430,9 @@ export default function HashGenerator() {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="hash-input-text">Text to Hash</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="hash-input-text"
@@ -529,18 +520,9 @@ export default function HashGenerator() {
             </div>
           </TooltipProvider>
         ) : (
-          <div className="border-t py-12 text-center border-border">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faFingerprint}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Digests appear here as you type
-            </p>
-          </div>
+          <ToolEmptyState icon={faFingerprint}>
+            Digests appear here as you type
+          </ToolEmptyState>
         )}
 
         {hmacEnabled && (

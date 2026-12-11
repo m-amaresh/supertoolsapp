@@ -2,7 +2,6 @@
 
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -13,17 +12,20 @@ import {
 } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -128,19 +130,21 @@ export default function XmlFormatter() {
       />
 
       <ToolCard>
-        <ToolOptionsBar>
-          <ToolbarGroup label="Output">
-            <SegmentedControl
-              value={outputMode}
-              onChange={setOutputMode}
-              ariaLabel="XML output mode"
-              options={[
-                { value: "format", label: "Format" },
-                { value: "minify", label: "Minify" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Output">
+              <SegmentedControl
+                value={outputMode}
+                onChange={setOutputMode}
+                ariaLabel="XML output mode"
+                options={[
+                  { value: "format", label: "Format" },
+                  { value: "minify", label: "Minify" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           {outputMode === "format" && (
             <ToolbarGroup label="Indent" htmlFor="xml-indentation">
               <ToolbarSelect
@@ -202,15 +206,17 @@ export default function XmlFormatter() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
-              <ToolLabel htmlFor="xml-input" className="mb-0">
-                XML to {outputMode === "minify" ? "Minify" : "Format"}
-              </ToolLabel>
+            <ToolFieldHeader
+              label={
+                <>XML to {outputMode === "minify" ? "Minify" : "Format"}</>
+              }
+              htmlFor="xml-input"
+            >
               <InputActions
                 onPaste={handlePaste}
                 onClear={input || output ? handleClear : undefined}
               />
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="xml-input"
               value={input}
@@ -223,29 +229,19 @@ export default function XmlFormatter() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
-              <ToolLabel htmlFor="xml-output" className="mb-0">
-                {outputMode === "minify" ? "Minified XML" : "Formatted XML"}
-              </ToolLabel>
+            <ToolFieldHeader
+              label={outputMode === "minify" ? "Minified XML" : "Formatted XML"}
+              htmlFor="xml-output"
+            >
               {output && (
-                <div className="ml-auto flex flex-wrap items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleUseOutput}
-                  >
-                    <FontAwesomeIcon
-                      icon={faTurnDown}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
+                <>
+                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
                     Use as input
-                  </Button>
+                  </ToolAction>
                   <CopyButton text={output} />
-                </div>
+                </>
               )}
-            </div>
+            </ToolFieldHeader>
 
             <div className="relative">
               <Textarea
@@ -256,21 +252,10 @@ export default function XmlFormatter() {
                 className="field-sizing-content font-mono min-h-72"
               />
               {!output && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md border border-border bg-background/88">
-                  <div className="text-center">
-                    <div className="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-lg bg-foreground/[0.07]">
-                      <FontAwesomeIcon
-                        icon={faCode}
-                        className="h-5 w-5 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <p className="text-[13px] text-muted-foreground">
-                      {outputMode === "minify" ? "Minified" : "Formatted"} XML
-                      appears here as you type
-                    </p>
-                  </div>
-                </div>
+                <ToolEmptyState icon={faCode} overlay>
+                  {outputMode === "minify" ? "Minified" : "Formatted"} XML
+                  appears here as you type
+                </ToolEmptyState>
               )}
             </div>
           </section>

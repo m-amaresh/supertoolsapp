@@ -10,6 +10,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
@@ -324,10 +329,7 @@ export default function UrlParserBuilder() {
 
         <ToolBody className="pt-0">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="url-parser-input" className="mb-0">
-                Input URL
-              </ToolLabel>
+            <ToolFieldHeader label="Input URL" htmlFor="url-parser-input">
               {output && (
                 <Button
                   type="button"
@@ -341,20 +343,10 @@ export default function UrlParserBuilder() {
                   Use built URL as input
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Textarea
               id="url-parser-input"
               value={input}
@@ -499,12 +491,9 @@ export default function UrlParserBuilder() {
 
           {output && (
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <ToolLabel htmlFor="url-parser-output" className="mb-0">
-                  Built URL
-                </ToolLabel>
+              <ToolFieldHeader label="Built URL" htmlFor="url-parser-output">
                 <CopyButton text={output} />
-              </div>
+              </ToolFieldHeader>
               <Textarea
                 id="url-parser-output"
                 readOnly
@@ -517,18 +506,9 @@ export default function UrlParserBuilder() {
         </ToolBody>
 
         {!output && (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faLink}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              URL components appear here as you type
-            </p>
-          </div>
+          <ToolEmptyState icon={faLink}>
+            URL components appear here as you type
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

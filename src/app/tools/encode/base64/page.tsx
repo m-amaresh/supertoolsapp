@@ -15,11 +15,15 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -218,20 +222,14 @@ export default function Base64Tool() {
         <ToolToolbar>
           <div className="flex items-center gap-2">
             {output && (
-              <Button
-                type="button"
-                variant="ghost"
+              <ToolAction
+                icon={faRightLeft}
                 onClick={handleSwap}
                 title="Swap input and output"
                 aria-label="Swap input and output"
               >
-                <FontAwesomeIcon
-                  icon={faRightLeft}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
                 Swap
-              </Button>
+              </ToolAction>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -265,19 +263,21 @@ export default function Base64Tool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Operation">
-            <SegmentedControl
-              value={mode}
-              onChange={handleModeChange}
-              ariaLabel="Base64 mode"
-              options={[
-                { value: "encode", label: "Encode" },
-                { value: "decode", label: "Decode" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Operation">
+              <SegmentedControl
+                value={mode}
+                onChange={handleModeChange}
+                ariaLabel="Base64 mode"
+                options={[
+                  { value: "encode", label: "Encode" },
+                  { value: "decode", label: "Decode" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup
             label={mode === "encode" ? "Input Encoding" : "Output Encoding"}
             htmlFor="base64-text-encoding"
@@ -334,24 +334,14 @@ export default function Base64Tool() {
 
         <ToolBody>
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="base64-input">
-                {mode === "encode" ? "Text to Encode" : "Base64 to Decode"}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+            <ToolFieldHeader
+              label={mode === "encode" ? "Text to Encode" : "Base64 to Decode"}
+              htmlFor="base64-input"
+            >
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Textarea
               id="base64-input"
               value={input}
@@ -390,19 +380,10 @@ export default function Base64Tool() {
             </section>
           ) : (
             <section>
-              <div className="border-t border-border py-12 text-center">
-                <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                  <FontAwesomeIcon
-                    icon={faCode}
-                    className="h-5 w-5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  {mode === "encode" ? "Encoded" : "Decoded"} output appears
-                  here as you type
-                </p>
-              </div>
+              <ToolEmptyState icon={faCode}>
+                {mode === "encode" ? "Encoded" : "Decoded"} output appears here
+                as you type
+              </ToolEmptyState>
             </section>
           )}
         </ToolBody>

@@ -597,19 +597,21 @@ export default function PdfSplitTool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Mode">
-            <SegmentedControl
-              value={mode}
-              onChange={(value) => {
-                setMode(value);
-                resetOutput();
-              }}
-              options={modeOptions}
-              ariaLabel="Split mode"
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Mode">
+              <SegmentedControl
+                value={mode}
+                onChange={(value) => {
+                  setMode(value);
+                  resetOutput();
+                }}
+                options={modeOptions}
+                ariaLabel="Split mode"
+              />
+            </ToolbarGroup>
+          }
+        ></ToolOptionsBar>
 
         <ToolLiveRegion message={liveMessage} />
 

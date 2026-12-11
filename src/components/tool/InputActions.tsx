@@ -1,27 +1,36 @@
 import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Button } from "@/components/ui/button";
+import type * as React from "react";
+import { ToolAction } from "@/components/tool/ToolFields";
 
+/**
+ * The standard input-field actions, in a fixed order: anything tool-specific
+ * (Upload, Load sample) first, then Clear, then Paste.
+ * Render inside a `ToolFieldHeader`.
+ */
 export function InputActions({
   onPaste,
   onClear,
+  children,
 }: {
-  onPaste: () => void;
+  onPaste?: () => void;
+  /** Pass only while there is something to clear. */
   onClear?: () => void;
+  children?: React.ReactNode;
 }) {
   return (
-    <div className="ml-auto flex flex-wrap items-center gap-1">
+    <>
+      {children}
       {onClear && (
-        <Button type="button" size="sm" variant="ghost" onClick={onClear}>
-          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        <ToolAction icon={faXmark} onClick={onClear}>
           Clear
-        </Button>
+        </ToolAction>
       )}
-      <Button type="button" size="sm" variant="ghost" onClick={onPaste}>
-        <FontAwesomeIcon icon={faPaste} aria-hidden="true" />
-        Paste
-      </Button>
-    </div>
+      {onPaste && (
+        <ToolAction icon={faPaste} onClick={onPaste}>
+          Paste
+        </ToolAction>
+      )}
+    </>
   );
 }

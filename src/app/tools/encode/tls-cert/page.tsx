@@ -10,11 +10,15 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolPage,
@@ -225,24 +229,14 @@ export default function TlsCertificateViewer() {
 
         <ToolBody className="pt-0">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="tls-cert-input">
-                PEM Certificate Input (supports multiple cert blocks)
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+            <ToolFieldHeader
+              label="PEM Certificate Input (supports multiple cert blocks)"
+              htmlFor="tls-cert-input"
+            >
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Textarea
               id="tls-cert-input"
               value={input}
@@ -343,18 +337,9 @@ export default function TlsCertificateViewer() {
             </div>
           </div>
         ) : (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faCertificate}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Paste a certificate block and click Analyze
-            </p>
-          </div>
+          <ToolEmptyState icon={faCertificate}>
+            Paste a certificate block and click Analyze
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

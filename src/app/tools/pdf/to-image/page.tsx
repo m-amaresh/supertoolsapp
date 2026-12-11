@@ -14,6 +14,7 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
+import { ToolAction } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -380,47 +381,35 @@ export default function PdfToImageTool() {
       <ToolCard>
         <ToolToolbar>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
+            <ToolAction
+              icon={faUpload}
               onClick={() => fileInputRef.current?.click()}
             >
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
               Choose PDF
-            </Button>
+            </ToolAction>
             {(file || result || shownError) && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => selectFile(null)}
-              >
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
                 Clear
-              </Button>
+              </ToolAction>
             )}
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Format">
-            <SegmentedControl
-              value={format}
-              onChange={(value) => {
-                setFormat(value);
-                resetOutput();
-              }}
-              options={formatOptions}
-              ariaLabel="Image format"
-            />
-          </ToolbarGroup>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Format">
+              <SegmentedControl
+                value={format}
+                onChange={(value) => {
+                  setFormat(value);
+                  resetOutput();
+                }}
+                options={formatOptions}
+                ariaLabel="Image format"
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Resolution">
             <SegmentedControl
               value={dpi}

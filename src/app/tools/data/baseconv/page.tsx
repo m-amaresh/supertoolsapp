@@ -1,27 +1,23 @@
 "use client";
 
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -73,35 +69,21 @@ export default function NumberBaseConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="ml-auto flex items-center gap-2">
-            {input && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setInput("")}
-              >
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
-        <ToolOptionsBar>
-          <ToolbarGroup label="Input Base" htmlFor="baseconv-input-number-base">
-            <ToolbarSelect
-              id="baseconv-input-number-base"
-              value={fromBase}
-              onChange={(v) => setFromBase(v as NumberBase)}
-              options={baseOptions}
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup
+              label="Input Base"
+              htmlFor="baseconv-input-number-base"
+            >
+              <ToolbarSelect
+                id="baseconv-input-number-base"
+                value={fromBase}
+                onChange={(v) => setFromBase(v as NumberBase)}
+                options={baseOptions}
+              />
+            </ToolbarGroup>
+          }
+        />
 
         <ToolStatusStack>
           {pasteError && (
@@ -120,22 +102,12 @@ export default function NumberBaseConverter() {
 
         <ToolBody className="pt-0">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="baseconv-input">Input Number</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
-                Paste
-              </Button>
-            </div>
+            <ToolFieldHeader label="Input Number" htmlFor="baseconv-input">
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input ? () => setInput("") : undefined}
+              />
+            </ToolFieldHeader>
             <Input
               id="baseconv-input"
               type="text"
@@ -175,18 +147,9 @@ export default function NumberBaseConverter() {
           </div>
         ) : (
           !result.error && (
-            <div className="border-t py-12 text-center border-border">
-              <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                <FontAwesomeIcon
-                  icon={faRightLeft}
-                  className="h-5 w-5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                Converted bases appear here as you type
-              </p>
-            </div>
+            <ToolEmptyState icon={faRightLeft} className="mx-4 mb-4">
+              Converted bases appear here as you type
+            </ToolEmptyState>
           )
         )}
         <ToolLiveRegion message={announcement} />

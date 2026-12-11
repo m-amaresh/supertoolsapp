@@ -1,28 +1,24 @@
 "use client";
 
 import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolHint,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -81,21 +77,6 @@ export default function ColorConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="ml-auto flex items-center gap-2">
-            {input && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Palette Size" htmlFor="color-palette-size">
             <ToolbarSelect
@@ -124,22 +105,12 @@ export default function ColorConverter() {
 
         <ToolBody className="pt-0">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="color-input">Color Input</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
-                Paste
-              </Button>
-            </div>
+            <ToolFieldHeader label="Color Input" htmlFor="color-input">
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input ? handleClear : undefined}
+              />
+            </ToolFieldHeader>
             <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
               <label className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5">
                 <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -251,18 +222,9 @@ export default function ColorConverter() {
           </div>
         ) : (
           !result.error && (
-            <div className="border-t py-12 text-center border-border">
-              <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                <FontAwesomeIcon
-                  icon={faPalette}
-                  className="h-5 w-5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                Colour formats appear here as you type
-              </p>
-            </div>
+            <ToolEmptyState icon={faPalette} className="mx-4 mb-4">
+              Colour formats appear here as you type
+            </ToolEmptyState>
           )
         )}
         <ToolLiveRegion message={announcement} />

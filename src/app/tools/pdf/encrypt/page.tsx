@@ -377,18 +377,21 @@ export default function PdfEncryptTool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Encryption">
-            <SegmentedControl
-              value={strength}
-              onChange={(value) => {
-                setStrength(value);
-                resetOutput();
-              }}
-              options={strengthOptions}
-              ariaLabel="Encryption strength"
-            />
-          </ToolbarGroup>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Encryption">
+              <SegmentedControl
+                value={strength}
+                onChange={(value) => {
+                  setStrength(value);
+                  resetOutput();
+                }}
+                options={strengthOptions}
+                ariaLabel="Encryption strength"
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Allow">
             <ToolbarCheckbox
               checked={permissions.print}

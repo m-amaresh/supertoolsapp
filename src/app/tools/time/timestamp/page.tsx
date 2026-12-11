@@ -8,6 +8,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -15,7 +20,6 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolHint,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -252,24 +256,14 @@ export default function TimestampConverter() {
             </div>
           </div>
 
-          <div className="mb-2 flex items-center justify-between">
-            <ToolLabel htmlFor="timestamp-input">
-              Enter timestamp or date
-            </ToolLabel>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handlePaste}
-            >
-              <FontAwesomeIcon
-                icon={faPaste}
-                className="h-2.5 w-2.5"
-                aria-hidden="true"
-              />
+          <ToolFieldHeader
+            label="Enter timestamp or date"
+            htmlFor="timestamp-input"
+          >
+            <ToolAction icon={faPaste} onClick={handlePaste}>
               Paste
-            </Button>
-          </div>
+            </ToolAction>
+          </ToolFieldHeader>
           <Input
             id="timestamp-input"
             type="text"
@@ -304,18 +298,9 @@ export default function TimestampConverter() {
             </div>
           </div>
         ) : (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faClock}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Converted formats appear here as you type
-            </p>
-          </div>
+          <ToolEmptyState icon={faClock}>
+            Converted formats appear here as you type
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

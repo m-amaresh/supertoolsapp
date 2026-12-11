@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -271,19 +272,9 @@ export default function Crc32Tool() {
           <section>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="crc32-input">Text to Checksum</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="crc32-input"
@@ -316,18 +307,9 @@ export default function Crc32Tool() {
             </section>
           ) : (
             <section>
-              <div className="border-t border-border py-12 text-center">
-                <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                  <FontAwesomeIcon
-                    icon={faShield}
-                    className="h-5 w-5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  The CRC32 checksum appears here as you type
-                </p>
-              </div>
+              <ToolEmptyState icon={faShield}>
+                The CRC32 checksum appears here as you type
+              </ToolEmptyState>
             </section>
           )}
         </ToolBody>

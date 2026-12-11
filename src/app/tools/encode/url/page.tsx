@@ -14,11 +14,15 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -151,20 +155,14 @@ export default function UrlEncoderDecoder() {
         <ToolToolbar>
           <div className="flex items-center gap-2">
             {output && (
-              <Button
-                type="button"
-                variant="ghost"
+              <ToolAction
+                icon={faRightLeft}
                 onClick={handleSwap}
                 title="Swap input and output"
                 aria-label="Swap input and output"
               >
-                <FontAwesomeIcon
-                  icon={faRightLeft}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
                 Swap
-              </Button>
+              </ToolAction>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -181,19 +179,21 @@ export default function UrlEncoderDecoder() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Operation">
-            <SegmentedControl
-              value={mode}
-              onChange={handleModeChange}
-              ariaLabel="URL mode"
-              options={[
-                { value: "encode", label: "Encode" },
-                { value: "decode", label: "Decode" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Operation">
+              <SegmentedControl
+                value={mode}
+                onChange={handleModeChange}
+                ariaLabel="URL mode"
+                options={[
+                  { value: "encode", label: "Encode" },
+                  { value: "decode", label: "Decode" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Mode" htmlFor="url-encoding-mode">
             <ToolbarSelect
               id="url-encoding-mode"
@@ -227,24 +227,14 @@ export default function UrlEncoderDecoder() {
 
         <ToolBody className="pt-0">
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <ToolLabel htmlFor="url-input">
-                {mode === "encode" ? "Text to Encode" : "URL to Decode"}
-              </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+            <ToolFieldHeader
+              label={mode === "encode" ? "Text to Encode" : "URL to Decode"}
+              htmlFor="url-input"
+            >
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
-            </div>
+              </ToolAction>
+            </ToolFieldHeader>
             <Textarea
               id="url-input"
               value={input}
@@ -283,19 +273,10 @@ export default function UrlEncoderDecoder() {
             </section>
           ) : (
             <section>
-              <div className="border-t border-border py-12 text-center">
-                <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-                  <FontAwesomeIcon
-                    icon={faLink}
-                    className="h-5 w-5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  {mode === "encode" ? "Encoded" : "Decoded"} output appears
-                  here as you type
-                </p>
-              </div>
+              <ToolEmptyState icon={faLink}>
+                {mode === "encode" ? "Encoded" : "Decoded"} output appears here
+                as you type
+              </ToolEmptyState>
             </section>
           )}
         </ToolBody>

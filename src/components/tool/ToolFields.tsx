@@ -1,0 +1,179 @@
+"use client";
+
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type * as React from "react";
+import { useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ToolLabel } from "./ToolScaffold";
+
+/*
+ * Layout rules every tool follows, so controls are always where users expect:
+ *
+ *   options bar → input (header: label · Upload/Sample/Clear/Paste)
+ *               → ToolActions (the run button, for tools that are not live)
+ *               → output (header: label · Swap/Download/Copy)
+ *
+ * Actions that change the input live in the input's header; actions on the
+ * result live in the output's header. Nothing floats in a bar of its own.
+ */
+
+interface ToolFieldHeaderProps {
+  label: React.ReactNode;
+  /** `id` of the field the label names. Omit for file drop areas. */
+  htmlFor?: string;
+  /** Actions shown at the right edge, usually `ToolAction`s or `CopyButton`. */
+  children?: React.ReactNode;
+  className?: string;
+}
+
+export function ToolFieldHeader({
+  label,
+  htmlFor,
+  children,
+  className,
+}: ToolFieldHeaderProps) {
+  return (
+    <div
+      className={cn(
+        "mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1",
+        className,
+      )}
+    >
+      <ToolLabel htmlFor={htmlFor} className="mb-0">
+        {label}
+      </ToolLabel>
+      {children && (
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ToolActionProps
+  extends Omit<React.ComponentProps<typeof Button>, "size" | "variant"> {
+  icon: IconDefinition;
+}
+
+/** A secondary action in a field header: Clear, Paste, Swap, Load sample. */
+export function ToolAction({ icon, children, ...props }: ToolActionProps) {
+  return (
+    <Button type="button" size="sm" variant="ghost" {...props}>
+      <FontAwesomeIcon icon={icon} aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
+interface UploadActionProps {
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  accept?: string;
+  disabled?: boolean;
+  children?: React.ReactNode;
+  /** Pass to reset or read the input from the page. */
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+}
+
+/**
+ * A real button that opens a hidden file input. A `<label>` styled as a button
+ * looks the same but cannot be reached with the keyboard.
+ */
+export function UploadAction({
+  onChange,
+  accept,
+  disabled,
+  children = "Upload",
+  inputRef,
+}: UploadActionProps) {
+  const ownRef = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? ownRef;
+  return (
+    <>
+      <input
+        ref={ref}
+        type="file"
+        tabIndex={-1}
+        accept={accept}
+        className="hidden"
+        onChange={onChange}
+      />
+      <ToolAction
+        icon={faUpload}
+        disabled={disabled}
+        onClick={() => ref.current?.click()}
+      >
+        {children}
+      </ToolAction>
+    </>
+  );
+}
+
+interface ToolActionsProps extends React.PropsWithChildren {
+  /** Short guidance shown beside the buttons, e.g. what the run will do. */
+  hint?: React.ReactNode;
+  hintId?: string;
+  className?: string;
+}
+
+/** The row holding a tool's run button, placed after its inputs. */
+export function ToolActions({
+  children,
+  hint,
+  hintId,
+  className,
+}: ToolActionsProps) {
+  return (
+    <div
+      className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", className)}
+    >
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {hint && (
+        <p
+          id={hintId}
+          className="min-w-0 flex-1 basis-64 text-sm leading-relaxed text-muted-foreground"
+        >
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface ToolEmptyStateProps extends React.PropsWithChildren {
+  icon: IconDefinition;
+  /**
+   * Cover a read-only output field so the layout keeps its height. Leave the
+   * field's own `placeholder` off, or both messages show at once.
+   */
+  overlay?: boolean;
+  className?: string;
+}
+
+/** What an output area shows before there is a result. */
+export function ToolEmptyState({
+  icon,
+  overlay = false,
+  children,
+  className,
+}: ToolEmptyStateProps) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border px-4 py-10 text-center",
+        overlay
+          ? "pointer-events-none absolute inset-0 bg-surface"
+          : "bg-muted/20",
+        className,
+      )}
+    >
+      <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <FontAwesomeIcon icon={icon} className="size-5" aria-hidden="true" />
+      </span>
+      <p className="max-w-sm text-sm text-muted-foreground">{children}</p>
+    </div>
+  );
+}

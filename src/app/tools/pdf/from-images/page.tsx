@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { FileDropZone } from "@/components/tool/FileDropZone";
+import { ToolAction } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -473,18 +474,12 @@ export default function ImagesToPdfTool() {
       <ToolCard>
         <ToolToolbar>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
+            <ToolAction
+              icon={faUpload}
               onClick={() => fileInputRef.current?.click()}
             >
-              <FontAwesomeIcon
-                icon={faUpload}
-                className="h-3 w-3"
-                aria-hidden="true"
-              />
               Add images
-            </Button>
+            </ToolAction>
             {(images.length > 0 || result || error) && (
               <Button type="button" variant="ghost" onClick={clearAll}>
                 <FontAwesomeIcon
@@ -498,19 +493,21 @@ export default function ImagesToPdfTool() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Page size">
-            <SegmentedControl
-              value={pageSize}
-              onChange={(value) => {
-                setPageSize(value);
-                resetOutput();
-              }}
-              options={sizeOptions}
-              ariaLabel="Page size"
-            />
-          </ToolbarGroup>
-        </ToolOptionsBar>
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Page size">
+              <SegmentedControl
+                value={pageSize}
+                onChange={(value) => {
+                  setPageSize(value);
+                  resetOutput();
+                }}
+                options={sizeOptions}
+                ariaLabel="Page size"
+              />
+            </ToolbarGroup>
+          }
+        ></ToolOptionsBar>
 
         <ToolLiveRegion message={liveMessage} />
 

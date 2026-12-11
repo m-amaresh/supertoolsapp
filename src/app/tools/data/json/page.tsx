@@ -2,7 +2,6 @@
 
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
@@ -14,17 +13,20 @@ import {
 } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
 import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
+import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useClipboard } from "@/hooks/useClipboard";
@@ -136,19 +138,21 @@ export default function JsonFormatter() {
       />
 
       <ToolCard>
-        <ToolOptionsBar>
-          <ToolbarGroup label="Output">
-            <SegmentedControl
-              value={outputMode}
-              onChange={setOutputMode}
-              ariaLabel="JSON output mode"
-              options={[
-                { value: "format", label: "Format" },
-                { value: "minify", label: "Minify" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Output">
+              <SegmentedControl
+                value={outputMode}
+                onChange={setOutputMode}
+                ariaLabel="JSON output mode"
+                options={[
+                  { value: "format", label: "Format" },
+                  { value: "minify", label: "Minify" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           <ToolbarGroup label="Indent" htmlFor="json-indentation">
             <ToolbarSelect
               id="json-indentation"
@@ -208,15 +212,12 @@ export default function JsonFormatter() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
-              <ToolLabel htmlFor="json-input" className="mb-0">
-                Input JSON
-              </ToolLabel>
+            <ToolFieldHeader label="Input JSON" htmlFor="json-input">
               <InputActions
                 onPaste={handlePaste}
                 onClear={input || output ? handleClear : undefined}
               />
-            </div>
+            </ToolFieldHeader>
             <Textarea
               id="json-input"
               value={input}
@@ -230,29 +231,16 @@ export default function JsonFormatter() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
-              <ToolLabel htmlFor="json-output" className="mb-0">
-                Output
-              </ToolLabel>
+            <ToolFieldHeader label="Output" htmlFor="json-output">
               {output && (
-                <div className="ml-auto flex flex-wrap items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleUseOutput}
-                  >
-                    <FontAwesomeIcon
-                      icon={faTurnDown}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
+                <>
+                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
                     Use as input
-                  </Button>
+                  </ToolAction>
                   <CopyButton text={output} />
-                </div>
+                </>
               )}
-            </div>
+            </ToolFieldHeader>
 
             <div className="relative">
               <Textarea
@@ -262,24 +250,12 @@ export default function JsonFormatter() {
                 rows={12}
                 aria-label="Formatted output"
                 className="field-sizing-content font-mono min-h-72"
-                placeholder="Formatted output will appear here..."
               />
               {!output && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md border border-border bg-background/88">
-                  <div className="text-center">
-                    <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07] mx-auto">
-                      <FontAwesomeIcon
-                        icon={faFileCode}
-                        className="h-5 w-5 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <p className="text-[13px] text-muted-foreground">
-                      {outputMode === "minify" ? "Minified" : "Formatted"} JSON
-                      appears here as you type
-                    </p>
-                  </div>
-                </div>
+                <ToolEmptyState icon={faFileCode} overlay>
+                  {outputMode === "minify" ? "Minified" : "Formatted"} JSON
+                  appears here as you type
+                </ToolEmptyState>
               )}
             </div>
           </section>

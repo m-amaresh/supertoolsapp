@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox, ToolbarGroup } from "@/components/Toolbar";
+import { ToolAction, ToolEmptyState } from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -348,19 +349,9 @@ export default function RegexTester() {
           <div>
             <div className="mb-2 flex items-center justify-between">
               <ToolLabel htmlFor="regex-test-string">Test String</ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
+              <ToolAction icon={faPaste} onClick={handlePaste}>
                 Paste
-              </Button>
+              </ToolAction>
             </div>
             <Textarea
               id="regex-test-string"
@@ -492,18 +483,9 @@ export default function RegexTester() {
         )}
 
         {!pattern && !testString && (
-          <div className="border-t border-border py-12 text-center">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faAsterisk}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Matches appear here as you type
-            </p>
-          </div>
+          <ToolEmptyState icon={faAsterisk}>
+            Matches appear here as you type
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

@@ -1,17 +1,16 @@
 "use client";
 
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { InputActions } from "@/components/tool/InputActions";
+import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolPage,
@@ -103,15 +102,12 @@ export default function CaseConverter() {
         </ToolStatusStack>
 
         <ToolBody className="pt-0">
-          <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
-            <ToolLabel htmlFor="case-input" className="mb-0">
-              Input Text
-            </ToolLabel>
+          <ToolFieldHeader label="Input Text" htmlFor="case-input">
             <InputActions
               onPaste={handlePaste}
               onClear={input || output ? handleClear : undefined}
             />
-          </div>
+          </ToolFieldHeader>
           <Textarea
             id="case-input"
             value={input}
@@ -166,18 +162,9 @@ export default function CaseConverter() {
             </div>
           </div>
         ) : (
-          <div className="border-t py-12 text-center border-border">
-            <div className="inline-flex items-center justify-center size-10 mb-3 rounded-lg bg-foreground/[0.07]">
-              <FontAwesomeIcon
-                icon={faFont}
-                className="h-5 w-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              Case conversions appear here as you type
-            </p>
-          </div>
+          <ToolEmptyState icon={faFont}>
+            Case conversions appear here as you type
+          </ToolEmptyState>
         )}
         <ToolLiveRegion message={announcement} />
       </ToolCard>

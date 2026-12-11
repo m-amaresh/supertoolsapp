@@ -15,6 +15,7 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
+import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -289,22 +290,24 @@ export default function JwtVerifyPage() {
           </div>
         </ToolToolbar>
 
-        <ToolOptionsBar>
-          <ToolbarGroup label="Operation">
-            <SegmentedControl
-              value={mode}
-              onChange={(value) => {
-                setMode(value as Mode);
-                invalidate();
-              }}
-              ariaLabel="JWT operation"
-              options={[
-                { value: "verify", label: "Verify" },
-                { value: "sign", label: "Sign" },
-              ]}
-            />
-          </ToolbarGroup>
-
+        <ToolOptionsBar
+          primary={
+            <ToolbarGroup label="Operation">
+              <SegmentedControl
+                value={mode}
+                onChange={(value) => {
+                  setMode(value as Mode);
+                  invalidate();
+                }}
+                ariaLabel="JWT operation"
+                options={[
+                  { value: "verify", label: "Verify" },
+                  { value: "sign", label: "Sign" },
+                ]}
+              />
+            </ToolbarGroup>
+          }
+        >
           {mode === "sign" && (
             <ToolbarGroup label="Algorithm" htmlFor="jwt-verify-alg">
               <ToolbarSelect
@@ -359,24 +362,14 @@ export default function JwtVerifyPage() {
           {mode === "verify" ? (
             <>
               <section>
-                <div className="mb-2 flex items-center justify-between">
-                  <ToolLabel htmlFor="jwt-verify-token" className="mb-0">
-                    Token to Verify
-                  </ToolLabel>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handlePasteToken}
-                  >
-                    <FontAwesomeIcon
-                      icon={faPaste}
-                      className="h-2.5 w-2.5"
-                      aria-hidden="true"
-                    />
+                <ToolFieldHeader
+                  label="Token to Verify"
+                  htmlFor="jwt-verify-token"
+                >
+                  <ToolAction icon={faPaste} onClick={handlePasteToken}>
                     Paste
-                  </Button>
-                </div>
+                  </ToolAction>
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-token"
                   value={token}
@@ -513,12 +506,9 @@ export default function JwtVerifyPage() {
               </section>
 
               <section>
-                <div className="mb-2 flex items-center justify-between">
-                  <ToolLabel htmlFor="jwt-verify-output" className="mb-0">
-                    Signed JWT
-                  </ToolLabel>
+                <ToolFieldHeader label="Signed JWT" htmlFor="jwt-verify-output">
                   {signed && <CopyButton text={signed} />}
-                </div>
+                </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-output"
                   ref={resultRef as React.RefObject<HTMLTextAreaElement>}

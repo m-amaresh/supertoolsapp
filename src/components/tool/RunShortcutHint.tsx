@@ -12,7 +12,7 @@ export function RunShortcutHint() {
     // <kbd> triggers Biome's focusable-element rule.
     <span
       aria-hidden="true"
-      className="ml-1 rounded border border-current/25 px-1 py-px font-sans text-[10px] leading-none opacity-70"
+      className="ml-1 rounded border border-current/25 px-1 py-px font-sans text-xs leading-none opacity-80"
     >
       {isMac ? "⌘" : "Ctrl"}↵
     </span>
