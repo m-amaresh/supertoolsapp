@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
 import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { categoryBySlug, toolCategories, toolsInCategory } from "@/lib/tools";
@@ -80,11 +81,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
       <div className="mx-auto w-full max-w-[1500px]">
         <nav aria-label="Breadcrumb" className="mb-3 px-1">
-          <ol className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <li>
               <Link
                 href="/"
-                className="transition-colors hover:text-foreground"
+                className="inline-flex min-h-6 items-center transition-colors hover:text-primary"
               >
                 Home
               </Link>
@@ -98,45 +99,23 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           </ol>
         </nav>
 
-        <header className="glass-panel mb-6 rounded-2xl p-5 sm:p-7">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-primary">
-            {category.name}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <header className="mb-6">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {category.heading}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
             {category.description}
           </p>
         </header>
-
         <section aria-label={`${category.heading} list`}>
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="directory-list">
             {tools.map((tool) => (
-              <Link
-                prefetch={false}
-                key={tool.href}
-                href={tool.href}
-                className="glass-panel group flex min-h-24 items-center justify-between gap-3 rounded-xl p-4 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <div>
-                  <h2 className="text-[15px] font-medium text-foreground">
-                    {tool.name}
-                  </h2>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-                    {tool.description}
-                  </p>
-                </div>
-                <FontAwesomeIcon
-                  icon={faChevronRight}
-                  className="h-3 w-3 flex-shrink-0 text-muted-foreground transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
+              <li key={tool.href}>
+                <ToolDirectoryItem tool={tool} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
-
         <nav aria-label="Other categories" className="mt-8">
           <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Browse other categories
@@ -149,7 +128,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   prefetch={false}
                   key={c.slug}
                   href={`/tools/category/${c.slug}`}
-                  className="inline-flex min-h-8 items-center rounded-full border border-border bg-background px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                  className="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-3 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                 >
                   {c.heading}
                 </Link>

@@ -1,0 +1,86 @@
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faAlignLeft } from "@fortawesome/free-solid-svg-icons/faAlignLeft";
+import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
+import { faCalculator } from "@fortawesome/free-solid-svg-icons/faCalculator";
+import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays";
+import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
+import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
+import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
+import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
+import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
+import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
+import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
+import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
+import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
+import { faFingerprint } from "@fortawesome/free-solid-svg-icons/faFingerprint";
+import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
+import { faHashtag } from "@fortawesome/free-solid-svg-icons/faHashtag";
+import { faHeading } from "@fortawesome/free-solid-svg-icons/faHeading";
+import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
+import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
+import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
+import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
+import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
+import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired";
+import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
+import { faPen } from "@fortawesome/free-solid-svg-icons/faPen";
+import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
+import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
+import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
+import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
+import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
+import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
+import { faTicket } from "@fortawesome/free-solid-svg-icons/faTicket";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { ToolIconKey } from "@/lib/tools";
+
+const iconByKey: Record<ToolIconKey, IconDefinition> = {
+  hash: faHashtag,
+  key: faKey,
+  fingerprint: faFingerprint,
+  alignLeft: faAlignLeft,
+  code2: faCode,
+  calculator: faCalculator,
+  heading2: faHeading,
+  link2: faLink,
+  ticket: faTicket,
+  shield: faShield,
+  lock: faLock,
+  penLine: faPen,
+  fileCode: faFileCode,
+  arrowLeftRight: faRightLeft,
+  palette: faPalette,
+  workflow: faDiagramProject,
+  gitCompareArrows: faCodeCompare,
+  aLargeSmall: faFont,
+  asterisk: faAsterisk,
+  clock: faClock,
+  calendarDays: faCalendarDays,
+  networkWired: faNetworkWired,
+  qrcode: faQrcode,
+  filePdf: faFilePdf,
+  layerGroup: faLayerGroup,
+  scissors: faScissors,
+  compress: faCompress,
+  rotate: faRotateRight,
+  fileImage: faFileImage,
+  images: faImages,
+  eraser: faEraser,
+  signature: faSignature,
+};
+
+export function ToolIcon({
+  icon,
+  className,
+}: {
+  icon: ToolIconKey;
+  className?: string;
+}) {
+  return (
+    <FontAwesomeIcon
+      icon={iconByKey[icon]}
+      className={className}
+      aria-hidden="true"
+    />
+  );
+}

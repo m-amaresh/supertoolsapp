@@ -1,0 +1,155 @@
+"use client";
+
+import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons/faMagnifyingGlass";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useRef, useState } from "react";
+import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
+import { homeTools, toolCategories } from "@/lib/tools";
+
+const tools = homeTools
+  .filter((tool) => tool.available)
+  .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+const shortcuts = [
+  "/tools/data/json",
+  "/tools/encode/base64",
+  "/tools/ids/uuid",
+];
+const quickTools = shortcuts.flatMap((href) =>
+  tools.filter((tool) => tool.href === href),
+);
+
+export function ToolDirectory() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const matches = tools.filter((tool) => {
+    const text = [
+      tool.name,
+      tool.description,
+      tool.sidebarCategory,
+      tool.sidebarLabel,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return (
+      (!category || category === tool.sidebarCategory) &&
+      words.every((word) => text.includes(word))
+    );
+  });
+  const filtered = Boolean(query.trim() || category);
+
+  function clearFilters() {
+    setQuery("");
+    setCategory("");
+    search.current?.focus();
+  }
+
+  return (
+    <div>
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          Tool library
+        </h1>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+          {tools.length} developer tools. Your text and files stay in your
+          browser.
+        </p>
+      </header>
+
+      <search
+        aria-label="Tool directory"
+        className="mb-8 flex flex-col gap-2 sm:flex-row"
+      >
+        <label className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg border border-input bg-surface px-4 text-muted-foreground focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
+          <FontAwesomeIcon
+            icon={faMagnifyingGlass}
+            className="size-4"
+            aria-hidden="true"
+          />
+          <span className="sr-only">Search tools</span>
+          <input
+            ref={search}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search tools by name or task"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
+          />
+        </label>
+        <select
+          aria-label="Filter by category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          className="directory-select min-h-11 rounded-lg border border-input bg-surface py-2 pl-4 pr-10 text-sm font-medium sm:w-48"
+        >
+          <option value="">All categories</option>
+          {toolCategories.map((item) => (
+            <option key={item.slug} value={item.name}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </search>
+
+      {!filtered && (
+        <section
+          id="popular-tools"
+          aria-labelledby="quick-heading"
+          className="mb-8"
+        >
+          <h2
+            id="quick-heading"
+            className="mb-3 text-xl font-semibold tracking-tight"
+          >
+            Quick access
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+            {quickTools.map((tool) => (
+              <ToolDirectoryItem key={tool.href} tool={tool} featured />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section id="all-tools" aria-labelledby="directory-heading">
+        <div className="mb-3 flex min-h-9 flex-wrap items-center gap-3">
+          <h2
+            id="directory-heading"
+            className="text-xl font-semibold tracking-tight"
+          >
+            {filtered ? "Search results" : "All tools"}
+          </h2>
+          <span
+            role="status"
+            className="font-mono text-sm text-muted-foreground"
+          >
+            {matches.length} {matches.length === 1 ? "tool" : "tools"}
+          </span>
+          {filtered && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-auto min-h-9 rounded-md px-2 text-sm font-medium text-primary hover:underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        {matches.length ? (
+          <ul className="directory-list">
+            {matches.map((tool) => (
+              <li key={tool.href}>
+                <ToolDirectoryItem tool={tool} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border border-border bg-surface p-6 text-muted-foreground">
+            No tools match your search. Try another name or category.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

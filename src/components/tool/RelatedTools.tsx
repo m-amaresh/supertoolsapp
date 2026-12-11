@@ -33,8 +33,8 @@ export function RelatedTools({ path }: RelatedToolsProps) {
 
   return (
     <section className="mt-6" aria-label="Related tools">
-      <div className="glass-panel rounded-xl border border-border p-4 sm:p-5">
-        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+      <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Related tools
         </h2>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">

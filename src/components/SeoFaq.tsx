@@ -43,22 +43,22 @@ export function SeoFaq({
       <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
 
       {about && (
-        <div className="glass-panel rounded-xl border border-border p-4 sm:p-5">
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+        <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             About {toolName}
           </h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
             {about}
           </p>
         </div>
       )}
 
       {howToUse && howToUse.length > 0 && (
-        <div className="glass-panel rounded-xl border border-border p-4 sm:p-5">
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+        <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             How to Use {toolName}
           </h2>
-          <ol className="mt-2 list-inside list-decimal space-y-1.5 text-[14px] leading-relaxed text-muted-foreground">
+          <ol className="mt-2 list-inside list-decimal space-y-1.5 max-w-prose text-base leading-relaxed text-muted-foreground">
             {howToUse.map((step, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static ordered list, never reordered
               <li key={i}>{step}</li>
@@ -67,8 +67,8 @@ export function SeoFaq({
         </div>
       )}
 
-      <div className="glass-panel rounded-xl border border-border p-4 sm:p-5">
-        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+      <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
           {title}
         </h2>
         <div className="mt-3 space-y-3">
@@ -77,7 +77,7 @@ export function SeoFaq({
               <h3 className="text-[14px] font-medium text-foreground">
                 {item.question}
               </h3>
-              <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-prose text-base leading-relaxed text-muted-foreground">
                 {item.answer}
               </p>
             </div>

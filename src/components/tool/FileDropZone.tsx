@@ -85,7 +85,7 @@ export function FileDropZone({
         }}
         className={cn(
           "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors",
-          isDragging ? "border-ring bg-muted/50" : "border-border bg-muted/20",
+          isDragging ? "border-ring bg-accent" : "border-input bg-muted/20",
           className,
         )}
       >
@@ -96,12 +96,12 @@ export function FileDropZone({
         />
         {children ?? (
           <>
-            <span className="text-[13px] text-foreground">
+            <span className="text-base text-foreground">
               {prompt}{" "}
               <button
                 type="button"
                 onClick={open}
-                className="cursor-pointer underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="min-h-8 cursor-pointer font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {linkText}
               </button>

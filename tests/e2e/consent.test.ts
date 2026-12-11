@@ -341,7 +341,9 @@ describe("cookie consent", () => {
         exact: true,
       });
       await expect
-        .poll(() => page.getByRole("status").textContent())
+        .poll(() =>
+          page.getByRole("contentinfo").getByRole("status").textContent(),
+        )
         .toContain("Preferences unavailable");
       expect(await button.getAttribute("aria-disabled")).toBe("true");
     } finally {

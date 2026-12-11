@@ -12,14 +12,14 @@ import { toolCategories } from "@/lib/tools";
 // reaches them without depending on the sidebar.
 export function Footer() {
   return (
-    <footer className="mt-10 border-t border-border">
-      <div className="mx-auto w-full max-w-[1680px] px-3 py-8 sm:px-5 lg:px-7">
+    <footer className="mt-10 border-t border-border bg-surface">
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-7 xl:px-10">
         <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
           <div className="max-w-sm">
             <p className="text-[14px] font-semibold tracking-tight text-foreground">
               SuperTools
             </p>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Free developer utilities that run entirely in your browser. Text,
               files, keys, and passwords are processed on your device and are
               never uploaded to a server.
@@ -36,7 +36,7 @@ export function Footer() {
                   <Link
                     prefetch={false}
                     href={`/tools/category/${category.slug}`}
-                    className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {category.name}
                   </Link>
@@ -53,7 +53,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/about"
-                  className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   About
                 </Link>
@@ -61,7 +61,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/privacy"
-                  className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Privacy
                 </Link>
@@ -69,7 +69,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/cookies"
-                  className="inline-flex min-h-6 items-center text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-6 items-center text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Cookies
                 </Link>
@@ -84,7 +84,7 @@ export function Footer() {
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Source on GitHub
                 </a>

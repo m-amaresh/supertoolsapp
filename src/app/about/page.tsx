@@ -51,18 +51,18 @@ export default function AboutPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             About SuperTools
           </h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             {availableCount} developer utilities that run entirely in your
             browser, across {toolCategories.length} categories.
           </p>
         </header>
 
-        <div className="glass-panel space-y-4 rounded-xl border border-border p-5 sm:p-6">
+        <div className="site-panel space-y-4 rounded-xl border border-border p-5 sm:p-6">
           <section>
             <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
               What this is
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               SuperTools is a collection of the small utilities developers reach
               for many times a day — encoding and decoding, hashing, formatting
               JSON and YAML, comparing text, generating IDs and passwords,
@@ -76,7 +76,7 @@ export default function AboutPage() {
             <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
               Why it runs in your browser
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Most online tools of this kind send whatever you paste to a
               server. That is a poor trade when the thing you are pasting is an
               access token, a private key, a customer export, or a password-
@@ -97,7 +97,7 @@ export default function AboutPage() {
             <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
               Who builds it
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               SuperTools is built and maintained by{" "}
               <a
                 href={AUTHOR_URL}
@@ -112,7 +112,7 @@ export default function AboutPage() {
               public — so the claim that nothing is uploaded is something you
               can verify rather than take on trust.
             </p>
-            <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-3 max-w-prose text-base leading-relaxed text-muted-foreground">
               <a
                 href={GITHUB_REPO_URL}
                 target="_blank"
@@ -129,7 +129,7 @@ export default function AboutPage() {
             <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
               How it is built
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Next.js and React, with every page prerendered as static HTML.
               Cryptography uses the browser's native Web Crypto API rather than
               a bundled implementation, and PDF decryption uses a WebAssembly

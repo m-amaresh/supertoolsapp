@@ -1,12 +1,11 @@
 "use client";
 
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolBody,
   ToolCard,
@@ -17,7 +16,6 @@ import {
   ToolMeta,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -87,21 +85,6 @@ export default function CaseConverter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="ml-auto flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolStatusStack>
           {pasteError && (
             <AlertBox variant="error">
@@ -120,21 +103,14 @@ export default function CaseConverter() {
         </ToolStatusStack>
 
         <ToolBody className="pt-0">
-          <div className="mb-2 flex items-center justify-between">
-            <ToolLabel htmlFor="case-input">Input Text</ToolLabel>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handlePaste}
-            >
-              <FontAwesomeIcon
-                icon={faPaste}
-                className="h-2.5 w-2.5"
-                aria-hidden="true"
-              />
-              Paste
-            </Button>
+          <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
+            <ToolLabel htmlFor="case-input" className="mb-0">
+              Input Text
+            </ToolLabel>
+            <InputActions
+              onPaste={handlePaste}
+              onClear={input || output ? handleClear : undefined}
+            />
           </div>
           <Textarea
             id="case-input"

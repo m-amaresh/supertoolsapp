@@ -19,7 +19,7 @@ export default function CookiesPage() {
         <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Cookie preferences
         </h1>
-        <div className="glass-panel space-y-5 rounded-xl border border-border p-5 text-[14px] leading-relaxed text-muted-foreground sm:p-6">
+        <div className="site-panel space-y-5 rounded-xl border border-border p-5 max-w-prose text-base leading-relaxed text-muted-foreground sm:p-6">
           <p>
             Vercel measures page views and loading performance without cookies.
             This measurement continues whatever you choose here.

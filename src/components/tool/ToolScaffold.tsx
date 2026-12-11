@@ -13,7 +13,7 @@ interface ClassNameProps {
 interface ToolPageProps extends React.PropsWithChildren, ClassNameProps {}
 
 export function ToolPage({ children, className }: ToolPageProps) {
-  return <div className={cn("p-1 lg:p-2", className)}>{children}</div>;
+  return <div className={cn("px-1", className)}>{children}</div>;
 }
 
 interface ToolHeaderProps extends ClassNameProps {
@@ -24,10 +24,10 @@ interface ToolHeaderProps extends ClassNameProps {
 export function ToolHeader({ title, description, className }: ToolHeaderProps) {
   return (
     <header className={cn("mb-6", className)}>
-      <h1 className="text-xl font-semibold tracking-tight text-foreground">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
         {title}
       </h1>
-      <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
         {description}
       </p>
     </header>
@@ -41,7 +41,7 @@ export function ToolCard({ children, className }: ToolCardProps) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm",
+        "flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground",
         className,
       )}
     >
@@ -58,7 +58,7 @@ export function ToolToolbar({ children, className }: ToolToolbarProps) {
       data-slot="tool-toolbar"
       className={cn(
         // Hide the bar when its conditional controls leave it empty.
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-3 [&>div]:flex-wrap",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/40 px-4 py-3 [&>div]:flex-wrap",
         "[&:not(:has(button,a,label,input,select,[role=radio]))]:hidden",
         className,
       )}
@@ -85,7 +85,7 @@ export function ToolOptionsBar({ children, className }: ToolOptionsBarProps) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-[13px] font-semibold tracking-wide text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:hidden"
+        className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-sm font-semibold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:hidden"
       >
         Settings
         <span
@@ -133,7 +133,7 @@ export function ToolBody({ children, className }: ToolBodyProps) {
   return (
     <div
       className={cn(
-        "space-y-4 p-4 peer-data-[slot=tool-status-stack]:pt-0",
+        "space-y-4 p-4 [&.grid]:space-y-0 peer-data-[slot=tool-status-stack]:pt-0",
         className,
       )}
     >
@@ -160,7 +160,7 @@ export function ToolHint({ id, children, className }: ToolHintProps) {
     <p
       id={id}
       className={cn(
-        "mt-2 text-[12px] leading-relaxed text-muted-foreground",
+        "mt-2 text-sm leading-relaxed text-muted-foreground",
         className,
       )}
     >
@@ -203,7 +203,7 @@ export function ToolFootnote({ children, className }: ToolFootnoteProps) {
   return (
     <p
       className={cn(
-        "mt-4 text-[12px] leading-relaxed text-muted-foreground",
+        "mt-4 text-sm leading-relaxed text-muted-foreground",
         className,
       )}
     >
@@ -220,10 +220,7 @@ export function ToolLabel({ children, className, htmlFor }: ToolLabelProps) {
   return (
     <Label
       htmlFor={htmlFor}
-      className={cn(
-        "mb-2 text-[13px] font-semibold tracking-wide text-muted-foreground",
-        className,
-      )}
+      className={cn("mb-2 text-sm font-semibold text-foreground", className)}
     >
       {children}
     </Label>
@@ -248,7 +245,7 @@ export function ToolCodeBlock({ children, className }: ToolCodeBlockProps) {
   return (
     <pre
       className={cn(
-        "overflow-x-auto rounded-md border border-border bg-muted/25 p-3 font-mono text-[13px] leading-relaxed text-foreground",
+        "overflow-x-auto rounded-md border border-border bg-muted/25 p-3 font-mono text-sm leading-relaxed text-foreground",
         className,
       )}
     >

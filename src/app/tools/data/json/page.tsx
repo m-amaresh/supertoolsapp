@@ -1,9 +1,7 @@
 "use client";
 
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
-import { faPaste } from "@fortawesome/free-solid-svg-icons/faPaste";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
@@ -14,6 +12,7 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolBody,
   ToolCard,
@@ -24,7 +23,6 @@ import {
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
-  ToolToolbar,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -138,21 +136,6 @@ export default function JsonFormatter() {
       />
 
       <ToolCard>
-        <ToolToolbar>
-          <div className="flex items-center gap-2">
-            {(input || output) && (
-              <Button type="button" variant="ghost" onClick={handleClear}>
-                <FontAwesomeIcon
-                  icon={faXmark}
-                  className="h-3 w-3"
-                  aria-hidden="true"
-                />
-                Clear
-              </Button>
-            )}
-          </div>
-        </ToolToolbar>
-
         <ToolOptionsBar>
           <ToolbarGroup label="Output">
             <SegmentedControl
@@ -225,23 +208,14 @@ export default function JsonFormatter() {
 
         <ToolBody className="grid divide-y divide-border p-0 md:grid-cols-2 md:divide-x md:divide-y-0">
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
+            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
               <ToolLabel htmlFor="json-input" className="mb-0">
                 Input JSON
               </ToolLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handlePaste}
-              >
-                <FontAwesomeIcon
-                  icon={faPaste}
-                  className="h-2.5 w-2.5"
-                  aria-hidden="true"
-                />
-                Paste
-              </Button>
+              <InputActions
+                onPaste={handlePaste}
+                onClear={input || output ? handleClear : undefined}
+              />
             </div>
             <Textarea
               id="json-input"
@@ -256,26 +230,28 @@ export default function JsonFormatter() {
           </section>
 
           <section className="p-4">
-            <div className="mb-2 flex min-h-8 items-center justify-between">
+            <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
               <ToolLabel htmlFor="json-output" className="mb-0">
                 Output
               </ToolLabel>
               {output && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleUseOutput}
-                >
-                  <FontAwesomeIcon
-                    icon={faTurnDown}
-                    className="h-3 w-3"
-                    aria-hidden="true"
-                  />
-                  Use as input
-                </Button>
+                <div className="ml-auto flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleUseOutput}
+                  >
+                    <FontAwesomeIcon
+                      icon={faTurnDown}
+                      className="h-3 w-3"
+                      aria-hidden="true"
+                    />
+                    Use as input
+                  </Button>
+                  <CopyButton text={output} />
+                </div>
               )}
-              {output && <CopyButton text={output} />}
             </div>
 
             <div className="relative">

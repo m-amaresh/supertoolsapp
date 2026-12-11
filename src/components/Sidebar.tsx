@@ -1,82 +1,12 @@
 "use client";
 
-import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
-import { faAlignLeft } from "@fortawesome/free-solid-svg-icons/faAlignLeft";
-import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
-import { faCalculator } from "@fortawesome/free-solid-svg-icons/faCalculator";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays";
-import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
-import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
-import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
-import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
-import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
-import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
-import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
-import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
-import { faFingerprint } from "@fortawesome/free-solid-svg-icons/faFingerprint";
-import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
-import { faHashtag } from "@fortawesome/free-solid-svg-icons/faHashtag";
-import { faHeading } from "@fortawesome/free-solid-svg-icons/faHeading";
-import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
-import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
-import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
-import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
-import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
-import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired";
-import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
-import { faPen } from "@fortawesome/free-solid-svg-icons/faPen";
-import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
-import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
-import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
-import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
-import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
-import { faTicket } from "@fortawesome/free-solid-svg-icons/faTicket";
+import { faTableCellsLarge } from "@fortawesome/free-solid-svg-icons/faTableCellsLarge";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
-import {
-  sidebarToolGroups,
-  slugForCategory,
-  type ToolIconKey,
-} from "@/lib/tools";
-
-const iconByKey: Record<ToolIconKey, IconDefinition> = {
-  hash: faHashtag,
-  key: faKey,
-  fingerprint: faFingerprint,
-  alignLeft: faAlignLeft,
-  code2: faCode,
-  calculator: faCalculator,
-  heading2: faHeading,
-  link2: faLink,
-  ticket: faTicket,
-  shield: faShield,
-  lock: faLock,
-  penLine: faPen,
-  fileCode: faFileCode,
-  arrowLeftRight: faRightLeft,
-  palette: faPalette,
-  workflow: faDiagramProject,
-  gitCompareArrows: faCodeCompare,
-  aLargeSmall: faFont,
-  asterisk: faAsterisk,
-  clock: faClock,
-  calendarDays: faCalendarDays,
-  networkWired: faNetworkWired,
-  qrcode: faQrcode,
-  filePdf: faFilePdf,
-  layerGroup: faLayerGroup,
-  scissors: faScissors,
-  compress: faCompress,
-  rotate: faRotateRight,
-  fileImage: faFileImage,
-  images: faImages,
-  eraser: faEraser,
-  signature: faSignature,
-};
+import { ToolIcon } from "@/components/tool/ToolIcon";
+import { sidebarToolGroups, slugForCategory } from "@/lib/tools";
 
 /** Below Tailwind's `lg`, the sidebar is an overlay drawer, not a column. */
 const DRAWER_QUERY = "(max-width: 1023.98px)";
@@ -166,7 +96,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       {isOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 w-full touch-none border-none bg-foreground/44 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 w-full touch-none border-none bg-black/40 lg:hidden"
           onClick={onClose}
           aria-label="Close sidebar"
         />
@@ -175,14 +105,27 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <aside
         id="sidebar-nav"
         aria-label="Tool navigation"
-        className={`fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-background/94 backdrop-blur-sm transition-transform duration-200 ease-out lg:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-surface transition-transform duration-200 ease-out lg:visible lg:translate-x-0 ${
+          isOpen ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
         <nav
           aria-label="Tools"
-          className="h-full overflow-y-auto overscroll-contain px-4 py-4"
+          className="h-full overflow-y-auto overscroll-contain px-3 py-4"
         >
+          <Link
+            href="/"
+            onClick={onClose}
+            aria-current={pathname === "/" ? "page" : undefined}
+            className="mb-5 flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+          >
+            <FontAwesomeIcon
+              icon={faTableCellsLarge}
+              className="size-4"
+              aria-hidden="true"
+            />
+            Tool library
+          </Link>
           <div className="space-y-5">
             {sidebarToolGroups.map((category) => (
               <div key={category.name}>
@@ -191,7 +134,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     screen reader's heading outline. */}
                 <div
                   id={`nav-group-${slugForCategory(category.name)}`}
-                  className="mb-1.5 border-b border-border px-2 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                  className="mb-1 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-foreground"
                 >
                   {category.name}
                 </div>
@@ -204,7 +147,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   {category.tools.map((tool) => {
                     const isActive = pathname === tool.href;
                     const isAvailable = tool.available;
-                    const icon = iconByKey[tool.icon];
 
                     return (
                       <li key={tool.href}>
@@ -214,10 +156,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                             href={tool.href}
                             onClick={onClose}
                             aria-current={isActive ? "page" : undefined}
-                            className={`flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                            className={`flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                               isActive
-                                ? "bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/25"
-                                : "text-foreground/88 hover:bg-muted/80 hover:text-foreground"
+                                ? "bg-accent font-semibold text-accent-foreground"
+                                : "font-medium text-foreground hover:bg-muted"
                             }`}
                           >
                             <span
@@ -225,22 +167,14 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                                 isActive ? "opacity-100" : "opacity-90"
                               }
                             >
-                              <FontAwesomeIcon
-                                icon={icon}
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
+                              <ToolIcon icon={tool.icon} className="size-4" />
                             </span>
                             {tool.sidebarLabel}
                           </Link>
                         ) : (
                           <span className="flex min-h-10 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground">
                             <span className="opacity-65">
-                              <FontAwesomeIcon
-                                icon={icon}
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
+                              <ToolIcon icon={tool.icon} className="size-4" />
                             </span>
                             {tool.sidebarLabel}
                           </span>

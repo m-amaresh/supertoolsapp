@@ -41,10 +41,10 @@ export function ToolPresets({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="inline-flex min-h-6 items-center gap-1.5 rounded-md text-[13px] font-semibold tracking-wide text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         {label}
-        <span className="font-normal opacity-70">({count})</span>
+        <span className="font-normal">({count})</span>
         <FontAwesomeIcon
           icon={faChevronDown}
           className={cn(

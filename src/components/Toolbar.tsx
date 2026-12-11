@@ -31,7 +31,7 @@ export function ToolbarGroup({ label, htmlFor, children }: ToolbarGroupProps) {
       {label && (
         <Label
           htmlFor={htmlFor}
-          className="text-[13px] font-semibold tracking-[0.06em] text-muted-foreground"
+          className="text-sm font-medium text-foreground"
         >
           {label}
         </Label>
@@ -104,7 +104,7 @@ export function ToolbarCheckbox({
       />
       <Label
         htmlFor={id}
-        className="cursor-pointer text-[13px] font-normal text-muted-foreground transition-colors hover:text-foreground"
+        className="cursor-pointer text-sm font-normal text-muted-foreground transition-colors hover:text-foreground"
       >
         {label}
       </Label>
