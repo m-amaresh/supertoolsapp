@@ -23,7 +23,8 @@ step and fails outright if there is no production build to serve. A green
 - Package manager: `pnpm` `12.29.0`, pinned only in `package.json`'s
   `packageManager` field; CI reads it from there. The lockfile records the
   version too, so commit the lockfile change that `pnpm install` produces.
-- Node: `26.15.0`, pinned in `.github/workflows/ci.yml`. `package.json`'s
+- Node: `26.15.0`, pinned in `.github/actions/setup/action.yml`, the setup
+  step every CI job shares. `package.json`'s
   `engines` stays at `26.x`, the form Vercel uses to pick the runtime's major
   version.
 - Framework: Next.js 16 App Router

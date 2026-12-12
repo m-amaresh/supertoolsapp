@@ -126,7 +126,9 @@ pnpm build
 pnpm test:e2e
 ```
 
-All five must pass before merging; CI runs the same steps on every push and pull request to `preview` and `main`. `test:e2e` serves the build from the step before it.
+All five must pass before merging. `test:e2e` serves the build from the step before it.
+
+CI runs only on `preview`, and only when code that ships or its build and test setup changes (`src/`, `public/`, `tests/`, `scripts/`, dependencies, config); docs-only pushes start nothing. Each run does lint, type check, unit tests, the build and the browser tests. Pushing `main` runs nothing: it is promoted from `preview`, so its commits were already checked. A run can also be started by hand (**Actions → CI → Run workflow**).
 
 ## Documentation
 

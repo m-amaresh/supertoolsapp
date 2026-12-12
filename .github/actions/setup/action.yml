@@ -1,0 +1,21 @@
+name: Setup
+description: Install pnpm, Node.js and dependencies, with the pnpm store cached.
+
+runs:
+  using: composite
+  steps:
+    # The version comes from "packageManager" in package.json. Setting it
+    # here as well fails the step whenever the two disagree.
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v6
+
+    # Keep in step with "engines" in package.json and the devcontainer.
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26.15.0
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

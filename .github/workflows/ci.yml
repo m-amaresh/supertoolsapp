@@ -1,21 +1,90 @@
 name: CI
 
+# preview is the default branch and the only one CI watches. main is promoted
+# from preview locally, so pushing it runs nothing: those commits were already
+# checked here. Only a change to code that ships, or to how it is built and
+# tested, starts a run; docs and repo settings do not.
 on:
-  pull_request:
-    branches:
-      - preview
-      - main
   push:
     branches:
       - preview
-      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "next.config.ts"
+      - "postcss.config.mjs"
+      - "tsconfig.json"
+      - "biome.json"
+      - "vitest.config.mts"
+      - "vitest.config.e2e.mts"
+      - ".github/actions/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches:
+      - preview
+    paths:
+      - "src/**"
+      - "public/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "next.config.ts"
+      - "postcss.config.mjs"
+      - "tsconfig.json"
+      - "biome.json"
+      - "vitest.config.mts"
+      - "vitest.config.e2e.mts"
+      - ".github/actions/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch or PR supersedes the run in flight.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Biome check
+        run: pnpm -s lint
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm -s test:run
+
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-results
+          path: test-results/vitest.xml
+          if-no-files-found: ignore
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     env:
       NEXT_PUBLIC_SITE_URL: https://www.supertoolsapp.com
@@ -30,51 +99,49 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The version comes from "packageManager" in package.json. Setting it
-      # here as well fails the step whenever the two disagree.
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup
+        uses: ./.github/actions/setup
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      # Reuse Next's build cache across runs. Dependencies are cached by
+      # setup-node; this is only .next/cache.
+      - name: Cache Next.js build
+        uses: actions/cache@v6
         with:
-          node-version: 26.15.0
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Biome check
-        run: pnpm -s lint
-
-      - name: Unit tests
-        run: pnpm -s test:run
-
-      - name: Upload test results artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: vitest-results
-          path: test-results/vitest.xml
-          if-no-files-found: ignore
-
-      - name: Type check
-        run: pnpm typecheck
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Production build
         run: pnpm -s build
 
-      - name: Install Chromium for layout tests
-        # Preview is the E2E gate; promoting it to main does not rerun browsers.
-        if: github.ref == 'refs/heads/preview' || github.base_ref == 'preview'
+      # The browser tests serve this build with `next start`, so they stay in
+      # this job; handing .next to another job costs more than it saves.
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright-core --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        id: chromium-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
         run: pnpm -s exec playwright-core install --with-deps chromium
 
+      # The browser is cached, but its system libraries live outside the cache.
+      - name: Install Chromium system dependencies
+        if: steps.chromium-cache.outputs.cache-hit == 'true'
+        run: pnpm -s exec playwright-core install-deps chromium
+
       - name: Layout and behaviour tests
-        if: github.ref == 'refs/heads/preview' || github.base_ref == 'preview'
         run: pnpm -s test:e2e
 
-      - name: Upload layout test results artifact
-        if: always() && (github.ref == 'refs/heads/preview' || github.base_ref == 'preview')
+      - name: Upload browser test results
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: vitest-e2e-results

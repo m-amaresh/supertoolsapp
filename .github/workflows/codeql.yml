@@ -1,17 +1,36 @@
 name: CodeQL
 
+# Scans preview, the default branch, when its code changes. main is promoted
+# from preview locally and scans nothing of its own.
 on:
   workflow_dispatch:
   push:
     branches:
       - preview
-      - main
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "*.ts"
+      - "*.mts"
+      - "*.mjs"
   pull_request:
     branches:
       - preview
-      - main
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "*.ts"
+      - "*.mts"
+      - "*.mjs"
+  # The weekly scan picks up new queries even when the code has not changed.
   schedule:
     - cron: "30 3 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   actions: read
@@ -38,9 +57,8 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: security-and-quality
-
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+          # JavaScript and TypeScript are analysed from source; no build needed.
+          build-mode: none
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

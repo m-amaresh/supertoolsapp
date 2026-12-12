@@ -4,7 +4,16 @@ on:
   pull_request:
     branches:
       - preview
-      - main
+    # Only a change to the dependency graph has anything to review.
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
