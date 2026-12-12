@@ -2,7 +2,7 @@
   "name": "supertools",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": "26.x"
   },
@@ -48,7 +48,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
