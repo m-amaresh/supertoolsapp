@@ -100,6 +100,12 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     refill: "hello there world",
   },
   {
+    route: "/tools/data/json-to-ts",
+    selector: "#json-ts-input",
+    fill: '{"id":1}',
+    refill: '{"name":"x"}',
+  },
+  {
     route: "/tools/data/sql",
     selector: "#sql-input",
     fill: "select a from t",

@@ -36,6 +36,8 @@ describe("searchTools", () => {
     ["flatten form", "/tools/pdf/flatten"],
     ["compare pdf", "/tools/pdf/compare"],
     ["sql", "/tools/data/sql"],
+    ["json to typescript", "/tools/data/json-to-ts"],
+    ["typescript interface", "/tools/data/json-to-ts"],
     ["dedupe", "/tools/text/lines"],
     ["word count", "/tools/text/count"],
     ["page numbers", "/tools/pdf/page-numbers"],

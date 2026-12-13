@@ -107,6 +107,12 @@ const ALIASES: Record<string, string[]> = {
   "/tools/data/xml": ["xml lint", "prettify xml"],
   "/tools/data/csv": ["tsv", "json to csv"],
   "/tools/data/baseconv": ["binary", "octal", "decimal", "radix"],
+  "/tools/data/json-to-ts": [
+    "json to ts",
+    "typescript interface",
+    "json to interface",
+    "quicktype",
+  ],
   "/tools/data/sql": [
     "sql beautifier",
     "pretty print sql",

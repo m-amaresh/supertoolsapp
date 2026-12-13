@@ -527,6 +527,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 7,
     icon: "database",
   },
+  {
+    name: "JSON to TypeScript Converter",
+    description: "Interfaces or types inferred from a JSON sample",
+    href: "/tools/data/json-to-ts",
+    available: true,
+    featured: false,
+    sidebarCategory: "Data",
+    sidebarLabel: "JSON to TypeScript",
+    sidebarOrder: 8,
+    icon: "code2",
+  },
 
   // ── Text ──
   {
@@ -692,7 +703,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "data",
     heading: "Data Tools",
     description:
-      "Format, validate, and convert structured data: JSON, YAML, XML, CSV/TSV, SQL, number bases, and color formats.",
+      "Format, validate, and convert structured data: JSON, YAML, XML, CSV/TSV, SQL, number bases, and color formats, and turn JSON into TypeScript types.",
   },
   {
     name: "Text",

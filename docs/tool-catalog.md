@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-51 public tools
+52 public tools
 
 ## Routes by Category
 
@@ -76,6 +76,7 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/data/baseconv`
 - `/tools/data/color`
 - `/tools/data/sql`
+- `/tools/data/json-to-ts`
 
 ### Text (`/tools/category/text`)
 

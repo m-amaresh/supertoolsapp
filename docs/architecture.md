@@ -57,7 +57,7 @@ _Conforming._ No live tool carries a filled button that recomputes what is alrea
 
 **Split when the tool turns one text into another; stacked when the output is a set of values.**
 
-Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `json`, `yaml`, `xml`, `csv`, `sql`, `lines`, `diff`, `escape` and the paired encoders `base64`, `base32`, `base58`, `hex` and `url`. Stacked suits several results the user picks from — hashes, checksums, case conversion, CIDR details. Split layouts collapse to stacked below `md`.
+Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `json`, `yaml`, `xml`, `csv`, `sql`, `json-to-ts`, `lines`, `diff`, `escape` and the paired encoders `base64`, `base32`, `base58`, `hex` and `url`. Stacked suits several results the user picks from — hashes, checksums, case conversion, CIDR details. Split layouts collapse to stacked below `md`.
 
 In a split layout the output's header is always rendered, so it does not move when a result appears; an empty output is covered by `ToolEmptyState overlay` and its read-only field leaves the tab order (`tabIndex={output ? undefined : -1}`). Editors start at `min-h-40` on phones and grow with their content, so a one-line input leaves the output and its `Copy` on the first screen.
 

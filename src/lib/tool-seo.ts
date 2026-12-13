@@ -339,6 +339,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "business days calculator",
     "add days to date",
   ],
+  "/tools/data/json-to-ts": [
+    "json to typescript",
+    "json to typescript interface",
+    "generate typescript types from json",
+    "json to ts converter",
+  ],
 };
 
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
@@ -2512,6 +2518,42 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is anything sent to a server?",
         answer: "No. The calculation runs entirely in your browser.",
+      },
+    ],
+  },
+  "/tools/data/json-to-ts": {
+    about:
+      "Turn a JSON sample, such as an API response, into TypeScript interfaces or type aliases. Nested objects become their own named types, named after their keys, and array items get the singular name (users becomes User). When an array holds several objects, their shapes are merged: a key missing from some items becomes optional, and a key with different value types becomes a union such as string | null. Identical shapes share one declaration. Choose interface or type, the root type's name, and whether to export the declarations. Everything runs locally in your browser.",
+    howToUse: [
+      "Paste JSON into the input, such as a response from your API.",
+      "Choose Interface or Type.",
+      "Set the root type's name and whether to export, in the options.",
+      "Copy the generated types into your code.",
+    ],
+    items: [
+      {
+        question: "Are the generated types guaranteed to match my API?",
+        answer:
+          "They match the sample you paste. A field the sample never shows, or a value type it never shows, will not be in the types, so paste a representative response, ideally an array with several items, and review the result.",
+      },
+      {
+        question: "How are optional fields detected?",
+        answer:
+          "When an array holds several objects, a key that is missing from some of them is marked optional with ?. A key that is present but null in some items stays required and gets null in its union.",
+      },
+      {
+        question: "Why is a field typed unknown[]?",
+        answer:
+          "The array was empty in the sample, so there is nothing to infer its items from. Replace unknown with the item type, or paste a sample where the array has items.",
+      },
+      {
+        question: "Does it detect dates or enums?",
+        answer:
+          "No. JSON has no date type, so dates are strings, and a field with a few fixed values is typed string. Narrow those by hand, for example to a union of literal values.",
+      },
+      {
+        question: "Is my JSON sent anywhere?",
+        answer: "No. Parsing and type generation run entirely in your browser.",
       },
     ],
   },
