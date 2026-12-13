@@ -15,7 +15,7 @@ export default function AppError({
   }, [error]);
   return (
     <div>
-      <div className="site-panel max-w-3xl rounded-xl p-5 sm:p-6">
+      <div className="bg-surface max-w-3xl rounded-xl border p-5 sm:p-6">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Something went wrong
         </h2>

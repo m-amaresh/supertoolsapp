@@ -23,9 +23,9 @@ export const OG_SIZE = { width: 1200, height: 630 };
 // theme's tokens in globals.css (`--background`, `--primary`,
 // `--primary-foreground`, `--muted-foreground`), so change both together.
 const BACKGROUND = "#ffffff";
-const PRIMARY = "#171717";
-const PRIMARY_FOREGROUND = "#fafafa";
-const MUTED = "#3d3d3d";
+const PRIMARY = "#1c2230";
+const PRIMARY_FOREGROUND = "#ffffff";
+const MUTED = "#505b6d";
 
 const assets = join(process.cwd(), "src/assets/brand");
 

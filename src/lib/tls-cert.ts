@@ -429,7 +429,7 @@ function parseCertificateDer(
   }
 
   const serialNode = tbsCertificate.children[cursor++];
-  const _tbsSignatureNode = tbsCertificate.children[cursor++];
+  cursor++; // Skip the inner signature algorithm. We display the outer one.
   const issuerNode = tbsCertificate.children[cursor++];
   const validityNode = tbsCertificate.children[cursor++];
   const subjectNode = tbsCertificate.children[cursor++];

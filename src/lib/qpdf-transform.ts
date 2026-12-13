@@ -20,7 +20,7 @@ import {
   stripProgramPrefix,
 } from "./qpdf";
 
-export const TRANSFORM_WORKER_URL = "/pdf/qpdf-transform-worker.js";
+const TRANSFORM_WORKER_URL = "/pdf/qpdf-transform-worker.js";
 
 /** Scratch paths inside the worker's Emscripten filesystem. */
 export const TRANSFORM_INPUT_PATH = "in.pdf";
@@ -32,7 +32,7 @@ export const TRANSFORM_OUTPUT_PATH = "out.pdf";
  */
 export type TransformOperation = "compress" | "rotate" | "metadata" | "check";
 
-export type TransformErrorCode =
+type TransformErrorCode =
   | "not-a-pdf"
   | "encrypted"
   | "damaged"
@@ -41,7 +41,7 @@ export type TransformErrorCode =
   | "worker-failed"
   | "unknown";
 
-export interface TransformSuccess {
+interface TransformSuccess {
   ok: true;
   bytes: Uint8Array;
   /** Non-fatal qpdf warnings, if any (e.g. a repaired cross-reference table). */
@@ -59,7 +59,7 @@ export interface TransformFailure {
 export type TransformResult = TransformSuccess | TransformFailure;
 
 /** Message posted to the worker. `bytes` is transferred, not copied. */
-export interface TransformWorkerRequest {
+interface TransformWorkerRequest {
   op: TransformOperation;
   bytes: ArrayBuffer;
   /** Flags, then `--`, then the input and output paths. */

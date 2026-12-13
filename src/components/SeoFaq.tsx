@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export interface SeoFaqItem {
+interface SeoFaqItem {
   question: string;
   answer: string;
 }
@@ -43,7 +43,7 @@ export function SeoFaq({
       <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
 
       {about && (
-        <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+        <div className="bg-surface rounded-xl border p-4 sm:p-5">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">
             About {toolName}
           </h2>
@@ -54,7 +54,7 @@ export function SeoFaq({
       )}
 
       {howToUse && howToUse.length > 0 && (
-        <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+        <div className="bg-surface rounded-xl border p-4 sm:p-5">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">
             How to Use {toolName}
           </h2>
@@ -67,7 +67,7 @@ export function SeoFaq({
         </div>
       )}
 
-      <div className="site-panel rounded-xl border border-border p-4 sm:p-5">
+      <div className="bg-surface rounded-xl border p-4 sm:p-5">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           {title}
         </h2>

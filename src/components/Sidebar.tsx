@@ -6,10 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { ToolIcon } from "@/components/tool/ToolIcon";
-import { sidebarToolGroups, slugForCategory } from "@/lib/tools";
-
-/** Below Tailwind's `lg`, the sidebar is an overlay drawer, not a column. */
-const DRAWER_QUERY = "(max-width: 1023.98px)";
+import { sidebarToolGroups } from "@/lib/tools";
 
 /**
  * Freeze the page behind the open drawer. `overflow: hidden` alone does not
@@ -77,7 +74,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
   // the user starts where they are. At lg the sidebar is a permanent column
   // and opening is not a thing the user did, so focus stays put.
   useEffect(() => {
-    if (!isOpen || !window.matchMedia(DRAWER_QUERY).matches) return;
+    if (!isOpen) return;
     const aside = asideRef.current;
     const target =
       aside?.querySelector<HTMLElement>('a[aria-current="page"]') ??
@@ -89,22 +86,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
   // sidebar is a permanent column and the page must keep scrolling. Release
   // during layout cleanup, before the router restores the destination scroll.
   useLayoutEffect(() => {
-    if (!isOpen) return;
-    const query = window.matchMedia(DRAWER_QUERY);
-    let unlock: (() => void) | null = null;
-    const sync = () => {
-      if (query.matches && !unlock) unlock = lockPageScroll();
-      else if (!query.matches && unlock) {
-        unlock();
-        unlock = null;
-      }
-    };
-    sync();
-    query.addEventListener("change", sync);
-    return () => {
-      query.removeEventListener("change", sync);
-      unlock?.();
-    };
+    if (isOpen) return lockPageScroll();
   }, [isOpen]);
 
   return (
@@ -122,7 +104,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
         ref={asideRef}
         id="sidebar-nav"
         aria-label="Tool navigation"
-        className={`fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-surface transition-transform duration-200 ease-out lg:visible lg:translate-x-0 ${
+        className={`print:hidden fixed bottom-0 left-0 top-14 z-40 w-64 border-r border-border bg-surface transition-transform duration-200 ease-out lg:visible lg:translate-x-0 ${
           isOpen ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
@@ -150,7 +132,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
                     they put eight entries ahead of the page's <h1> in every
                     screen reader's heading outline. */}
                 <div
-                  id={`nav-group-${slugForCategory(category.name)}`}
+                  id={`nav-group-${category.slug}`}
                   className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-foreground"
                 >
                   {category.name}
@@ -158,7 +140,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
                 {/* Named rather than role="group": that role would replace the
                     native list semantics, losing the item count. */}
                 <ul
-                  aria-labelledby={`nav-group-${slugForCategory(category.name)}`}
+                  aria-labelledby={`nav-group-${category.slug}`}
                   className="space-y-0.5"
                 >
                   {category.tools.map((tool) => {

@@ -1,7 +1,6 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Inter } from "next/font/google";
+import localFont from "next/font/local";
+import { Measurement } from "@/components/Measurement";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { ConsentManager } from "@/components/ConsentManager";
@@ -18,17 +17,23 @@ import {
 import { GLOBAL_KEYWORDS } from "@/lib/seo";
 import { AUTHOR_NAME, AUTHOR_URL, getSiteUrl } from "@/lib/site";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "../assets/brand/inter.woff2",
+  weight: "100 900",
   variable: "--font-inter",
   display: "swap",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
+const ibmPlexMono = localFont({
+  preload: false,
+  src: [
+    { path: "../assets/brand/plex-mono-400.woff2", weight: "400" },
+    { path: "../assets/brand/plex-mono-500.woff2", weight: "500" },
+    { path: "../assets/brand/plex-mono-600.woff2", weight: "600" },
+    { path: "../assets/brand/plex-mono-700.woff2", weight: "700" },
+  ],
   variable: "--font-ibm-plex-mono",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -64,8 +69,7 @@ export default function RootLayout({
           <AppShell footer={<Footer />}>{children}</AppShell>
         </ThemeProvider>
         {/* Vercel measurement runs independently of Google cookie consent. */}
-        <Analytics />
-        <SpeedInsights />
+        <Measurement />
         {isAnalyticsConfigured() && <ConsentManager />}
       </body>
     </html>

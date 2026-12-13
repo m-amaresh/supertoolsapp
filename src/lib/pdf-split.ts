@@ -17,17 +17,7 @@ import {
   stripProgramPrefix,
 } from "./qpdf";
 
-export {
-  declaresEncryption,
-  extractWarnings,
-  formatBytes,
-  isNotEncrypted,
-  isQpdfSuccess,
-  looksLikePdf,
-  MAX_PDF_BYTES,
-  redactQpdfSecrets,
-  stripProgramPrefix,
-};
+export { declaresEncryption, formatBytes, isNotEncrypted, MAX_PDF_BYTES };
 
 export const SPLIT_INPUT_PATH = "in.pdf";
 export const SPLIT_OUTPUT_PATH = "out.pdf";
@@ -36,7 +26,7 @@ export const SPLIT_OUTPUT_PATH = "out.pdf";
  * Use a fixed stem so filenames such as `--encrypt` never reach qpdf argv.
  * Map qpdf's chunk names back to the reader's filename for downloads.
  */
-export const SPLIT_OUTPUT_STEM = "out";
+const SPLIT_OUTPUT_STEM = "out";
 
 /** Limit browser memory and UI rows, not qpdf's splitting ability. */
 export const MAX_SPLIT_OUTPUTS = 200;
@@ -46,7 +36,7 @@ export const MAX_CHUNK_SIZE = 1000;
 
 export type PdfSplitMode = "extract" | "chunks";
 
-export type PdfSplitErrorCode =
+type PdfSplitErrorCode =
   | "empty-file"
   | "too-large"
   | "not-a-pdf"
@@ -68,12 +58,12 @@ export interface PdfSplitFailure {
   detail: string;
 }
 
-export interface PdfSplitPiece {
+interface PdfSplitPiece {
   name: string;
   bytes: Uint8Array;
 }
 
-export interface PdfSplitSuccess {
+interface PdfSplitSuccess {
   ok: true;
   pieces: PdfSplitPiece[];
   /** Non-fatal qpdf warnings, e.g. a cross-reference table it had to repair. */
@@ -91,7 +81,7 @@ export interface PdfSplitWorkerRequest {
   args?: string[];
 }
 
-export interface PdfSplitWorkerFile {
+interface PdfSplitWorkerFile {
   /** qpdf's own name, e.g. "out-01-02.pdf". */
   name: string;
   bytes: ArrayBuffer;

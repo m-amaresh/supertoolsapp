@@ -1,0 +1,204 @@
+/* Footer preferences replace Silktide’s floating icon. */
+#stcm-icon {
+  /* biome-ignore lint/complexity/noImportantStyles: the banner sets
+     `display: flex` as an inline style on this element and offers no config to
+     disable it, so nothing weaker than !important can win. */
+  display: none !important;
+}
+
+/* Outrank the vendor IDs regardless of stylesheet load order. */
+html #stcm-wrapper {
+  --fontFamily: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --backgroundColor: var(--card);
+  --textColor: var(--foreground);
+  --primaryColor: var(--primary);
+  --backdropBackgroundColor: oklch(0 0 0 / 0.45);
+  --backdropBackgroundBlur: 2px;
+  --boxShadow: 0 12px 32px -12px oklch(0 0 0 / 0.28);
+  --iconColor: var(--primary-foreground);
+  --iconBackgroundColor: var(--primary);
+}
+
+/* Match the card treatment used everywhere else: 1px border, site radius. */
+html #stcm-banner,
+html #stcm-modal {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--boxShadow);
+}
+
+/* The dialog matches the site's 14px body copy. */
+html #stcm-modal p,
+html #stcm-modal label,
+html #stcm-wrapper .stcm-button,
+html #stcm-banner .stcm-preferences-button span {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+html #stcm-wrapper .stcm-button {
+  border-radius: var(--radius-md);
+  border-width: 1px;
+  padding: 8px 16px;
+  font-weight: 500;
+}
+
+/* Layout and sizing are shared with amaresh.me; colour and shape are not. */
+html #stcm-banner {
+  padding: 1.125rem;
+  width: 30rem;
+  /* Never cover more than half a short screen; the banner scrolls instead. */
+  max-height: min(50dvh, 24rem);
+}
+html #stcm-banner strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+html #stcm-banner p {
+  margin: 0.375rem 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+/* Accept and Decline side by side at every width, Preferences below. */
+html #stcm-banner .stcm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0.875rem;
+  gap: 0.375rem 0.75rem;
+}
+html #stcm-banner .stcm-button {
+  min-height: 2.75rem;
+  height: 100%;
+  padding: 0.5rem;
+}
+html #stcm-banner .stcm-actions-row {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+html #stcm-banner .stcm-preferences-button {
+  padding: 0.5rem 0;
+}
+/* Accept and decline both ship as `stcm-button-primary` and keep that one
+   style on purpose, here and in the preferences dialog. Refusing must be as
+   prominent as accepting, so neither choice is styled as the default. */
+
+/* Silktide's mark in the banner. The credit stays in the modal footer. */
+html #stcm-banner a.stcm-logo {
+  /* biome-ignore lint/complexity/noImportantStyles: the vendor link rule sets
+     `display: inline-block` at the same specificity. */
+  display: none !important;
+}
+
+/* A dismissal control should not be the heaviest thing in the dialog. Kept
+   above the focus rules, which are more specific and set none of these. */
+html #stcm-modal .stcm-modal-close {
+  background: transparent;
+  border-radius: var(--radius-md);
+  padding: 8px;
+}
+
+/* Focus rings follow the site's, rather than the banner's two-tone shadow.
+   The vendored rule is on `:focus`, not `:focus-visible`, and the modal moves
+   focus to its close button on open — so targeting only `:focus-visible` left
+   a bright box painted around the ✕ every time the dialog opened. */
+html #stcm-wrapper .stcm-button:focus,
+html #stcm-banner:focus,
+html #stcm-banner .stcm-preferences-button:focus,
+html #stcm-modal .stcm-modal-close:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Listed after the `:focus` reset above, which it has to outrank. Splitting
+   the two is what keeps the ring for keyboard users while not painting a box
+   around the ✕ every time the dialog opens and moves focus there itself. */
+html #stcm-wrapper .stcm-button:focus-visible,
+html #stcm-banner .stcm-preferences-button:focus-visible,
+html #stcm-modal .stcm-modal-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* The toggle is a label around a hidden checkbox, so the vendor rings it on
+   `:focus-within`, which includes mouse clicks. Ring it for keyboard only. */
+html #stcm-modal .stcm-toggle:focus-within {
+  box-shadow: none;
+}
+html #stcm-modal .stcm-toggle:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+html #stcm-modal .stcm-modal-close svg {
+  fill: var(--muted-foreground);
+}
+
+html #stcm-modal .stcm-modal-close:hover {
+  background: var(--accent);
+}
+
+html #stcm-modal .stcm-modal-close:hover svg {
+  fill: var(--foreground);
+}
+
+/* Attribution, not a call to action. */
+html #stcm-modal footer a.stcm-credit-link {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+html #stcm-modal footer a.stcm-credit-link:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+@media (width < 600px) {
+  html #stcm-banner {
+    bottom: 0.5rem;
+    right: 0.5rem;
+    max-width: calc(100% - 1rem);
+    padding: 0.75rem;
+  }
+  html #stcm-modal {
+    padding: 1rem;
+    max-height: 95dvh;
+  }
+}
+@media print {
+  html #stcm-wrapper {
+    display: none;
+  }
+}
+/* Keep the nonmodal prompt away from the drawer, popups and modal tools. */
+body:has(main[inert], [data-slot="dialog-content"], [role="listbox"])
+  #stcm-banner {
+  display: none;
+}
+
+/* Leave enough scroll range to bring footer links above the fixed prompt.
+   Measured banner plus offset: about 16rem on desktop, 17.5rem at 320px. */
+@media screen {
+  html:has(#stcm-banner) {
+    --prompt-space: min(50dvh + 1rem, 16.5rem);
+    scroll-padding-bottom: var(--prompt-space);
+  }
+  @media (width < 600px) {
+    html:has(#stcm-banner) {
+      --prompt-space: min(50dvh + 1rem, 18rem);
+    }
+  }
+  body:has(#stcm-banner) {
+    padding-bottom: var(--prompt-space);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html #stcm-banner,
+  html #stcm-modal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

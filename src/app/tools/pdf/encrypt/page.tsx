@@ -47,6 +47,7 @@ import {
   type PdfEncryptionStrength,
   type PdfEncryptOptions,
   type PdfEncryptPermissions,
+  type PdfEncryptWorkerRequest,
   type PdfEncryptWorkerResponse,
   passwordTruncationWarning,
   protectedFileName,
@@ -279,7 +280,10 @@ export default function PdfEncryptTool() {
       const args = buildEncryptArgs(options, INPUT_PATH, OUTPUT_PATH);
 
       const buffer = bytes.buffer as ArrayBuffer;
-      worker.postMessage({ bytes: buffer, args }, [buffer]);
+      worker.postMessage(
+        { bytes: buffer, args } satisfies PdfEncryptWorkerRequest,
+        [buffer],
+      );
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);

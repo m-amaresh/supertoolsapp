@@ -44,7 +44,7 @@ function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
-export function convertCase(input: string, targetCase: CaseType): string {
+function convertCase(input: string, targetCase: CaseType): string {
   if (targetCase === "upper") return input.toUpperCase();
   if (targetCase === "lower") return input.toLowerCase();
 

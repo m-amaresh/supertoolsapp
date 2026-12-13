@@ -44,6 +44,7 @@ import {
   mergedFileName,
   moveItem,
   type PdfMergeErrorCode,
+  type PdfMergeWorkerRequest,
   type PdfMergeWorkerResponse,
   previewableFiles,
   validateBytes,
@@ -355,7 +356,7 @@ export default function PdfMergeTool() {
         );
       };
 
-      worker.postMessage({ buffers }, buffers);
+      worker.postMessage({ buffers } satisfies PdfMergeWorkerRequest, buffers);
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       failWith(

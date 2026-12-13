@@ -32,7 +32,7 @@ export function crc32Finalize(crc: number): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export function crc32HexFromBytes(bytes: Uint8Array, uppercase = true): string {
+function crc32HexFromBytes(bytes: Uint8Array, uppercase = true): string {
   const hex = crc32FromBytes(bytes).toString(16).padStart(8, "0");
   return uppercase ? hex.toUpperCase() : hex;
 }

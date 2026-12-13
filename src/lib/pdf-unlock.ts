@@ -32,7 +32,7 @@ export {
 /** Passwords longer than this are rejected before reaching the worker. */
 export const MAX_PASSWORD_LENGTH = 2048;
 
-export type PdfUnlockErrorCode =
+type PdfUnlockErrorCode =
   | "invalid-password"
   | "not-a-pdf"
   | "not-encrypted"
@@ -43,13 +43,7 @@ export type PdfUnlockErrorCode =
   | "worker-failed"
   | "unknown";
 
-export interface PdfUnlockRequest {
-  bytes: Uint8Array;
-  /** User or owner password. Empty string means "try with no password". */
-  password: string;
-}
-
-export interface PdfUnlockSuccess {
+interface PdfUnlockSuccess {
   ok: true;
   bytes: Uint8Array;
   /** Non-fatal qpdf warnings, if any (e.g. a repaired cross-reference table). */

@@ -44,6 +44,7 @@ import {
   interpretWorkerResponse,
   MAX_PDF_BYTES,
   type PdfSplitMode,
+  type PdfSplitWorkerRequest,
   type PdfSplitWorkerResponse,
   parsePageRange,
   SPLIT_INPUT_PATH,
@@ -213,7 +214,10 @@ export default function PdfSplitTool() {
       };
 
       const buffer = bytes.buffer as ArrayBuffer;
-      worker.postMessage({ bytes: buffer, mode: "count" }, [buffer]);
+      worker.postMessage(
+        { bytes: buffer, mode: "count" } satisfies PdfSplitWorkerRequest,
+        [buffer],
+      );
     } catch (e) {
       if (attempt !== countAttemptRef.current) return;
       setIsCounting(false);
@@ -463,7 +467,10 @@ export default function PdfSplitTool() {
       };
 
       const buffer = bytes.buffer as ArrayBuffer;
-      worker.postMessage({ bytes: buffer, mode, args }, [buffer]);
+      worker.postMessage(
+        { bytes: buffer, mode, args } satisfies PdfSplitWorkerRequest,
+        [buffer],
+      );
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);

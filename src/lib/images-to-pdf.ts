@@ -22,7 +22,7 @@
 export type PageSize = "fit" | "a4" | "letter";
 
 /** Points (1/72 inch) for the fixed sizes, portrait. */
-export const PAGE_SIZES: Record<Exclude<PageSize, "fit">, [number, number]> = {
+const PAGE_SIZES: Record<Exclude<PageSize, "fit">, [number, number]> = {
   a4: [595.28, 841.89],
   letter: [612, 792],
 };
@@ -35,7 +35,7 @@ export const PAGE_MARGIN = 36;
  * most screenshot tools assume, so a 1920-px-wide screenshot becomes a page
  * 20 inches wide rather than 26.
  */
-export const POINTS_PER_PIXEL = 72 / 96;
+const POINTS_PER_PIXEL = 72 / 96;
 
 /** PDF readers refuse pages over 200 inches on a side (ISO 32000 C.2). */
 export const MAX_PAGE_POINTS = 14_400;

@@ -2,7 +2,11 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ANALYTICS_CONSENT_KEY } from "../../src/lib/analytics-consent";
+import {
+  ANALYTICS_CONSENT_KEY,
+  CONSENT_LIFETIME,
+  CONSENT_VERSION,
+} from "../../src/lib/consent-record";
 import { resolveChromiumPath } from "./chromium";
 import { type RunningServer, startProductionServer } from "./server";
 
@@ -220,9 +224,8 @@ describe("cookie consent", () => {
         "a visitor who has already chosen must not be asked again",
       ).toBe(false);
 
-      const replayed = (await consentCalls(page)).filter(
-        (c) => c.action === "update",
-      );
+      const replayed = await consentCalls(page);
+      expect(replayed).toHaveLength(1);
       expect(
         replayed.at(-1)?.payload.analytics_storage,
         "the stored grant must be replayed on the next page load",
@@ -399,15 +402,20 @@ describe("cookie consent", () => {
       if (!(await analyticsEnabled(page))) return;
       // The banner blocks nothing, so it must not hold focus until answered.
       // Silktide's own trap wraps last → first and first → last.
-      const focusables = `${BANNER} :is(button, a[href], input, [tabindex]:not([tabindex="-1"]))`;
-      await page.locator(focusables).last().focus();
+      // Visible only: the Silktide logo link stays in the markup, hidden.
+      const focusables = page
+        .locator(
+          `${BANNER} :is(button, a[href], input, [tabindex]:not([tabindex="-1"]))`,
+        )
+        .filter({ visible: true });
+      await focusables.last().focus();
       await page.keyboard.press("Tab");
       expect(
         await focusInside(page, BANNER),
         "Tab from the banner's last control must leave the banner",
       ).toBe(false);
 
-      await page.locator(focusables).first().focus();
+      await focusables.first().focus();
       await page.keyboard.press("Shift+Tab");
       expect(
         await focusInside(page, BANNER),
@@ -487,7 +495,7 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("does not warn about saving when the browser blocks storage", async () => {
+  it("keeps preferences usable and reports unavailable storage", async () => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
     });
@@ -517,7 +525,9 @@ describe("cookie consent", () => {
       await page.locator(REJECT).click();
       await page.waitForTimeout(400);
       expect(dialogs).toEqual([]);
-      expect(await page.getByText("could not be saved").count()).toBe(0);
+      expect(
+        await page.getByText(/Storage unavailable/).count(),
+      ).toBeGreaterThan(0);
       const button = page.getByRole("button", {
         name: "Cookie preferences",
         exact: true,
@@ -539,16 +549,23 @@ describe("cookie consent", () => {
       // A grant saved while there was room, then a full quota: reads and
       // removals still work, every write throws — including Silktide's probe,
       // which therefore reports storage as unavailable.
-      await context.addInitScript((key) => {
-        const setItem = Storage.prototype.setItem;
-        if (!sessionStorage.getItem("seeded")) {
-          setItem.call(localStorage, key, "true");
-          setItem.call(sessionStorage, "seeded", "1");
-        }
-        Storage.prototype.setItem = () => {
-          throw new DOMException("Quota exceeded", "QuotaExceededError");
-        };
-      }, ANALYTICS_CONSENT_KEY);
+      await context.addInitScript(
+        ({ key, version }) => {
+          const setItem = Storage.prototype.setItem;
+          if (!sessionStorage.getItem("seeded")) {
+            setItem.call(
+              localStorage,
+              key,
+              JSON.stringify({ version, granted: true, decidedAt: Date.now() }),
+            );
+            setItem.call(sessionStorage, "seeded", "1");
+          }
+          Storage.prototype.setItem = () => {
+            throw new DOMException("Quota exceeded", "QuotaExceededError");
+          };
+        },
+        { key: ANALYTICS_CONSENT_KEY, version: CONSENT_VERSION },
+      );
       const page = await context.newPage();
       await page.goto(`${server.baseUrl}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(600);
@@ -558,15 +575,19 @@ describe("cookie consent", () => {
         "precondition: the earlier grant is replayed",
       ).toBe("granted");
 
-      await page.locator(REJECT).click();
-      await page.waitForTimeout(400);
+      await page
+        .getByRole("button", { name: "Cookie preferences", exact: true })
+        .click();
+      await page.locator(".stcm-modal-reject-all").click();
       expect(
         await page.evaluate(
           (key) => localStorage.getItem(key),
           ANALYTICS_CONSENT_KEY,
         ),
       ).toBeNull();
-      expect(await page.getByText("could not be saved").count()).toBe(0);
+      expect(
+        await page.getByText(/Storage unavailable/).count(),
+      ).toBeGreaterThan(0);
 
       await page.reload({ waitUntil: "networkidle" });
       expect(
@@ -577,4 +598,126 @@ describe("cookie consent", () => {
       await context.close();
     }
   }, 120_000);
+
+  it.each([true, false])(
+    "expires an open tab without extending a saved choice (grant %s)",
+    async (granted) => {
+      const { context, page } = await freshVisit();
+      try {
+        if (!(await analyticsEnabled(page))) return;
+        await page.clock.install();
+        const raw = await page.evaluate(
+          ({ key, version, granted, lifetime }) => {
+            const value = JSON.stringify({
+              version,
+              granted,
+              decidedAt: Date.now() - lifetime + 60_000,
+            });
+            localStorage.setItem(key, value);
+            return value;
+          },
+          {
+            key: ANALYTICS_CONSENT_KEY,
+            version: CONSENT_VERSION,
+            granted,
+            lifetime: CONSENT_LIFETIME,
+          },
+        );
+        await page.reload({ waitUntil: "networkidle" });
+        expect(
+          await page.evaluate(
+            (key) => localStorage.getItem(key),
+            ANALYTICS_CONSENT_KEY,
+          ),
+        ).toBe(raw);
+        expect(await page.locator(BANNER).count()).toBe(0);
+        await page.clock.fastForward(61_000);
+        await expect.poll(() => page.locator(BANNER).isVisible()).toBe(true);
+        expect(
+          (await consentCalls(page)).at(-1)?.payload.analytics_storage,
+        ).toBe("denied");
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  it("ignores obsolete grants and partial Silktide writes", async () => {
+    const { context, page } = await freshVisit();
+    try {
+      if (!(await analyticsEnabled(page))) return;
+      await page.evaluate(
+        ({ key, version }) => {
+          localStorage.setItem(
+            key,
+            JSON.stringify({
+              version: version - 1,
+              granted: true,
+              decidedAt: Date.now(),
+            }),
+          );
+          localStorage.setItem(
+            "stcm.supertools_consent.consent.analytics",
+            "true",
+          );
+          localStorage.setItem("stcm.supertools_consent.hasConsented", "true");
+        },
+        { key: ANALYTICS_CONSENT_KEY, version: CONSENT_VERSION },
+      );
+      await page.reload({ waitUntil: "networkidle" });
+      expect(await page.locator(BANNER).isVisible()).toBe(true);
+      expect(
+        await page.evaluate(() =>
+          Object.keys(localStorage).filter((key) =>
+            key.startsWith("stcm.supertools_consent."),
+          ),
+        ),
+      ).toEqual([]);
+      expect(
+        (await consentCalls(page)).every(
+          (call) => call.payload.analytics_storage === "denied",
+        ),
+      ).toBe(true);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("queues exactly one sanitized destination per navigation, including Back and Forward", async () => {
+    const { context, page } = await freshVisit();
+    try {
+      if (!(await analyticsEnabled(page))) return;
+      const views = () =>
+        page.evaluate(() => {
+          const { dataLayer } = window as unknown as {
+            dataLayer: ArrayLike<unknown>[];
+          };
+          return dataLayer
+            .filter((entry) => entry[0] === "event" && entry[1] === "page_view")
+            .map((entry) => entry[2]);
+        });
+      const expected: AnalyticsPage[] = [];
+      async function expectView(path: string) {
+        expected.push({
+          page_location: server.baseUrl + path,
+          page_referrer: "",
+        });
+        await expect.poll(views).toEqual(expected);
+      }
+      await expectView("/");
+      await page.locator(REJECT).click();
+      await page.locator('input[type="search"]').fill("private-query");
+      await page.waitForURL("**/?q=private-query");
+      await page.locator('footer a[href="/privacy"]').click();
+      await expectView("/privacy");
+      await page.locator('main a[href="/cookies"]').click();
+      await expectView("/cookies");
+      await page.goBack();
+      await expectView("/privacy");
+      await page.goForward();
+      await expectView("/cookies");
+    } finally {
+      await context.close();
+    }
+  });
 });

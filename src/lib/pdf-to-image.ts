@@ -25,7 +25,7 @@ export const IMAGE_FORMATS: Record<
 /** Quality passed to `canvas.toBlob` for JPEG. High: these are page scans. */
 export const JPEG_QUALITY = 0.92;
 
-export const DPI_PRESETS = [72, 150, 300] as const;
+const DPI_PRESETS = [72, 150, 300] as const;
 export type Dpi = (typeof DPI_PRESETS)[number];
 
 /**

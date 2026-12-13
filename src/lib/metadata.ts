@@ -64,7 +64,7 @@ type PageMetadataOptions = {
  * The Open Graph and Twitter cards for one URL. Shared by the root layout and
  * `createPageMetadata`, so every card carries the same site name and image.
  */
-export function socialMetadata({
+function socialMetadata({
   title,
   description,
   path,

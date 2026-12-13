@@ -11,8 +11,9 @@ import {
 } from "./analytics";
 import {
   ANALYTICS_CONSENT_KEY,
-  ANALYTICS_CONSENT_SIGNAL,
-} from "./analytics-consent";
+  CONSENT_LIFETIME,
+  CONSENT_VERSION,
+} from "./consent-record";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -109,14 +110,15 @@ describe("analytics: external hosts", () => {
     expect(GA_CONNECT_HOSTS).toContain("https://*.google-analytics.com");
     expect(GA_CONNECT_HOSTS).toContain("https://*.analytics.google.com");
   });
-
-  it("controls the signal the banner toggles", () => {
-    expect(ANALYTICS_CONSENT_SIGNAL).toBe("analytics_storage");
-  });
 });
 
 function replayBootstrap(saved: string | null, storageThrows = false) {
   const context = {
+    location: {
+      origin: "https://example.org",
+      pathname: "/",
+      search: "?q=secret",
+    },
     window: {},
     dataLayer: [] as unknown[][],
     localStorage: {
@@ -132,18 +134,41 @@ function replayBootstrap(saved: string | null, storageThrows = false) {
 }
 
 describe("analytics: restoring consent before Google configuration", () => {
-  it.each([null, "false", "invalid"])(
-    "denies storage for saved value %s",
-    (saved) => {
-      expect(replayBootstrap(saved)[0]).toEqual([
-        "consent",
-        "default",
-        expect.objectContaining({ analytics_storage: "denied" }),
-      ]);
-    },
-  );
+  it.each([
+    null,
+    "false",
+    "true",
+    "invalid",
+    ...[
+      { version: 0 },
+      { decidedAt: Date.now() + 60000 },
+      { decidedAt: Date.now() - CONSENT_LIFETIME },
+      { granted: "true" },
+      { decidedAt: null },
+      { granted: false },
+    ].map((overrides) =>
+      JSON.stringify({
+        version: CONSENT_VERSION,
+        granted: true,
+        decidedAt: Date.now(),
+        ...overrides,
+      }),
+    ),
+  ])("denies storage for saved value %s", (saved) => {
+    expect(replayBootstrap(saved)[0]).toEqual([
+      "consent",
+      "default",
+      expect.objectContaining({ analytics_storage: "denied" }),
+    ]);
+  });
   it("restores an existing namespaced grant in the first consent command", () => {
-    const commands = replayBootstrap("true");
+    const commands = replayBootstrap(
+      JSON.stringify({
+        version: CONSENT_VERSION,
+        granted: true,
+        decidedAt: Date.now(),
+      }),
+    );
     expect(commands[0]).toEqual([
       "consent",
       "default",
@@ -155,9 +180,14 @@ describe("analytics: restoring consent before Google configuration", () => {
       }),
     ]);
     expect(commands[2]).toEqual([
+      "set",
+      { page_location: "https://example.org/", page_referrer: "" },
+    ]);
+    expect(commands[3]).toEqual([
       "config",
       "G-ABC1234567",
       {
+        send_page_view: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
       },

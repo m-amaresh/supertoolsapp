@@ -18,7 +18,7 @@ import { classifyPreviewError } from "@/lib/pdf-preview";
  */
 
 /** pdf.js types, kept local so the module's own types stay out of the bundle. */
-export interface PdfPageProxy {
+interface PdfPageProxy {
   getViewport: (options: { scale: number }) => {
     width: number;
     height: number;
@@ -55,7 +55,7 @@ export interface PdfDocumentProxy {
  * documents leaked a worker per failure: three malformed files left three live
  * workers behind, Clear included.
  */
-export interface PdfLoadingTask {
+interface PdfLoadingTask {
   promise: Promise<unknown>;
   destroy: () => Promise<void>;
 }
@@ -82,7 +82,7 @@ function releaseTask(task: PdfLoadingTask | null): void {
   }
 }
 
-export type PdfDocumentStatus = "idle" | "loading" | "ready" | "failed";
+type PdfDocumentStatus = "idle" | "loading" | "ready" | "failed";
 
 interface UsePdfDocumentOptions {
   /**

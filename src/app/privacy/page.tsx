@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
 import { isAnalyticsConfigured } from "@/lib/analytics";
+import { RENEWAL_DAYS } from "@/lib/consent-record";
 import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 
@@ -47,8 +48,25 @@ export default function PrivacyPage() {
             limits.
           </p>
         </header>
+        <nav
+          aria-label="On this page"
+          className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-sm print:hidden"
+        >
+          <a className="text-link" href="#analytics">
+            Analytics
+          </a>
+          <a className="text-link" href="#pdf">
+            PDF passwords
+          </a>
+          <a className="text-link" href="#storage">
+            Browser storage
+          </a>
+          <a className="text-link" href="#verify">
+            Verification
+          </a>
+        </nav>
 
-        <div className="site-panel space-y-5 rounded-xl border border-border p-5 sm:p-6">
+        <div className="bg-surface space-y-5 rounded-xl border p-5 sm:p-6">
           <section>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               The core promise
@@ -77,7 +95,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="analytics">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Analytics
             </h2>
@@ -85,8 +103,10 @@ export default function PrivacyPage() {
               Vercel Analytics and Speed Insights record page views and
               performance timings without cookies. Web Analytics uses a
               temporary hash derived from the request to distinguish visitors.
-              These services run independently of your Google Analytics cookie
-              preference. Tool input is not included in these measurements.
+              Directory searches appear in the address bar and browser history.
+              Avoid entering private data there. These services run
+              independently of your Google Analytics cookie preference. Tool
+              input is not included in these measurements.
             </p>
             {isAnalyticsConfigured() && (
               <>
@@ -103,7 +123,9 @@ export default function PrivacyPage() {
                   visits and connect activity across pages. Google can set _ga
                   and _ga_ followed by the measurement stream ID. These cookies
                   normally expire after two years, subject to browser limits and
-                  Google settings. Advertising features are disabled.
+                  Google settings. Advertising features are disabled. With
+                  consent we also count tool selections and successful copies by
+                  tool ID. We never include clipboard contents in these events.
                 </p>
                 <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
                   You can turn Analytics cookies off and save using Cookie
@@ -130,7 +152,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="pdf">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               The PDF password remover
             </h2>
@@ -162,12 +184,12 @@ export default function PrivacyPage() {
               </li>
             </ul>
             <p className="mt-3 max-w-prose text-base leading-relaxed text-muted-foreground">
-              Once the page has loaded, unlocking works with no network
-              connection at all — you can disconnect and try it.
+              Your browser may need a connection to fetch the worker and qpdf
+              when you start a new operation.
             </p>
           </section>
 
-          <section>
+          <section id="storage">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Browser storage
             </h2>
@@ -180,16 +202,19 @@ export default function PrivacyPage() {
             </p>
             {isAnalyticsConfigured() && (
               <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                Silktide stores preferences in localStorage under keys beginning
-                stcm.supertools_consent., including a necessary-storage flag
-                before you answer. Your analytics consent state is communicated
-                to Google. Your choice is specific to this browser and site
-                origin; clearing site storage resets it.
+                We store your latest choice, its date and the consent version in
+                localStorage under supertools.analytics. Silktide also saves an
+                essential storage flag. We ask again after {RENEWAL_DAYS} days
+                for either choice, when the version changes or when you clear
+                site data. Visiting again does not extend the period. If saving
+                fails, cookies stay off in this tab and an earlier choice may
+                return on reload. Clear site data to remove it. Google receives
+                your consent state.
               </p>
             )}
           </section>
 
-          <section>
+          <section id="verify">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Verifying any of this
             </h2>

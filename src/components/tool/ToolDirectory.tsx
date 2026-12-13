@@ -1,5 +1,6 @@
 "use client";
 
+import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons/faMagnifyingGlass";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -7,12 +8,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
 import { ToolAction } from "@/components/tool/ToolFields";
+import { trackTool } from "@/lib/tool-events";
 import { searchTools } from "@/lib/tool-search";
-import { homeTools, toolCategories } from "@/lib/tools";
+import { toolCategories, homeTools as tools } from "@/lib/tools";
 
-const tools = homeTools
-  .filter((tool) => tool.available)
-  .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 const shortcuts = [
   "/tools/data/json",
   "/tools/encode/base64",
@@ -146,6 +145,7 @@ function Directory({ urlQuery, urlCategory, syncUrl = false }: DirectoryProps) {
             onKeyDown={(event) => {
               // With one result left, Enter is the obvious next step.
               if (event.key === "Enter" && matches.length === 1) {
+                trackTool("tool_select", matches[0].href);
                 router.push(matches[0].href);
               }
             }}
@@ -154,19 +154,26 @@ function Directory({ urlQuery, urlCategory, syncUrl = false }: DirectoryProps) {
             className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
           />
         </label>
-        <select
-          aria-label="Filter by category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value)}
-          className="directory-select min-h-11 rounded-lg border border-input bg-surface py-2 pl-4 pr-10 text-sm font-medium sm:w-48"
-        >
-          <option value="">All categories</option>
-          {toolCategories.map((item) => (
-            <option key={item.slug} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative flex sm:w-48">
+          <select
+            aria-label="Filter by category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className="min-h-11 w-full appearance-none rounded-lg border border-input bg-surface py-2 pr-10 pl-4 text-sm font-medium forced-colors:appearance-auto"
+          >
+            <option value="">All categories</option>
+            {toolCategories.map((item) => (
+              <option key={item.slug} value={item.name}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <FontAwesomeIcon
+            icon={faChevronDown}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-4 size-3 -translate-y-1/2 text-muted-foreground forced-colors:hidden"
+          />
+        </div>
       </search>
 
       {!filtered && (

@@ -10,7 +10,7 @@ import {
   stripProgramPrefix,
 } from "./qpdf";
 
-export { formatBytes, looksLikePdf, MAX_PDF_BYTES };
+export { formatBytes, MAX_PDF_BYTES };
 
 /** Merging one file is a no-op, so the action needs at least two. */
 export const MIN_MERGE_FILES = 2;
@@ -57,7 +57,7 @@ export interface PdfMergeInput {
   size: number;
 }
 
-export interface PdfMergeSuccess {
+interface PdfMergeSuccess {
   ok: true;
   bytes: Uint8Array;
   /** Pages in the result, or null when qpdf would not report it. */

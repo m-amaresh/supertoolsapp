@@ -1,4 +1,4 @@
-import { toolCategories, toolDefinitions } from "./tools";
+import { toolDefinitions } from "./tools";
 
 /**
  * When each page's content last changed in a way a reader would notice, for
@@ -14,7 +14,7 @@ import { toolCategories, toolDefinitions } from "./tools";
  * Tool pages share one date unless listed in PAGE_LAST_MODIFIED. Bump it for
  * changes that touch every tool page (shared FAQ, schema or layout copy).
  */
-export const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
+const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
 
 /**
  * Every non-tool page in the sitemap needs an entry here; a missing one
@@ -23,8 +23,8 @@ export const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/": "2026-12-11",
-  "/about": "2026-11-08",
-  "/privacy": "2026-09-15",
+  "/about": "2026-12-12",
+  "/privacy": "2026-12-12",
   "/tools/category/generators": "2026-11-07",
   "/tools/category/encode-decode": "2026-11-07",
   "/tools/category/crypto": "2026-11-20",
@@ -59,17 +59,4 @@ export function lastModifiedFor(path: string): string {
     return assertCalendarDate(TOOL_PAGES_LAST_MODIFIED, path);
   }
   throw new Error(`No lastmod date for ${path}; add it to PAGE_LAST_MODIFIED`);
-}
-
-/** Every page the sitemap lists, each of which must resolve a date above. */
-export function sitemapPaths(): string[] {
-  return [
-    "/",
-    "/about",
-    "/privacy",
-    ...toolCategories.map((category) => `/tools/category/${category.slug}`),
-    ...toolDefinitions
-      .filter((tool) => tool.available)
-      .map((tool) => tool.href),
-  ];
 }

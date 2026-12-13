@@ -86,7 +86,7 @@ const SPECS: Record<JwsAlgorithm, AlgorithmSpec> = {
 /** RFC 7518 §3.3: RSA keys for RS* and PS* must be at least 2048 bits. */
 const MIN_RSA_BITS = 2048;
 
-export function isJwsAlgorithm(value: unknown): value is JwsAlgorithm {
+function isJwsAlgorithm(value: unknown): value is JwsAlgorithm {
   return (
     typeof value === "string" &&
     (JWS_ALGORITHMS as readonly string[]).includes(value)
@@ -99,7 +99,7 @@ export function usesSecret(alg: JwsAlgorithm): boolean {
 }
 
 /** What kind of key an algorithm needs, phrased for an error message. */
-export function keyRequirement(alg: JwsAlgorithm): string {
+function keyRequirement(alg: JwsAlgorithm): string {
   const spec = SPECS[alg];
   switch (spec.family) {
     case "hmac":

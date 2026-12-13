@@ -250,7 +250,7 @@ export async function generateAllHashes(
   });
 }
 
-export async function generateHashFromBytes(
+async function generateHashFromBytes(
   inputBytes: Uint8Array,
   algorithm: HashAlgorithm,
   options: ByteHashOptions = {},
@@ -314,7 +314,7 @@ export async function generateAllHmacs(
   );
 }
 
-export async function generateHmacFromBytes(
+async function generateHmacFromBytes(
   inputBytes: Uint8Array,
   key: string,
   algorithm: HashAlgorithm,

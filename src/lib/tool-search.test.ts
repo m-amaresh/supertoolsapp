@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aliasRoutes, normalizeSearchText, searchTools } from "./tool-search";
-import { homeTools } from "./tools";
+import { homeTools as tools } from "./tools";
 
-const tools = homeTools.filter((tool) => tool.available);
 const top = (query: string) => searchTools(tools, query)[0]?.href;
 
 describe("normalizeSearchText", () => {

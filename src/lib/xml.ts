@@ -24,7 +24,7 @@ interface Span {
   end: number;
 }
 
-export interface XmlAttribute {
+interface XmlAttribute {
   name: string;
   /** The value as written, without quotes and without entity expansion. */
   raw: string;
@@ -33,7 +33,7 @@ export interface XmlAttribute {
   defaulted?: boolean;
 }
 
-export type XmlNode =
+type XmlNode =
   | (Span & {
       type: "element";
       name: string;
@@ -76,7 +76,7 @@ const NMTOKEN_AT = new RegExp(`[${NAME_REST}]+`, "uy");
  * levels by default; this is generous for real documents and far from the
  * browser's stack limit.
  */
-export const MAX_ENTITY_DEPTH = 256;
+const MAX_ENTITY_DEPTH = 256;
 /**
  * Re-checking entities under new namespace bindings re-reads their text.
  * Past this many characters, the document is reported rather than checked:
@@ -109,7 +109,7 @@ const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 
 /** Formatted output larger than this is refused rather than built. */
-export const MAX_XML_OUTPUT_CHARS = 10_000_000;
+const MAX_XML_OUTPUT_CHARS = 10_000_000;
 
 /** Thrown when serializing would produce more than MAX_XML_OUTPUT_CHARS. */
 export class XmlOutputTooLargeError extends Error {}
@@ -181,7 +181,7 @@ class XmlSyntaxError extends Error {
   }
 }
 
-export function positionOf(
+function positionOf(
   source: string,
   offset: number,
 ): { line: number; column: number } {

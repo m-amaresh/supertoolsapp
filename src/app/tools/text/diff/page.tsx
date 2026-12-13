@@ -256,11 +256,7 @@ export default function TextDiff() {
               Compare
               <RunShortcutHint />
             </Button>
-            <ToolAction
-              icon={faRightLeft}
-              onClick={handleSwap}
-              aria-label="Swap original and modified text"
-            >
+            <ToolAction icon={faRightLeft} onClick={handleSwap}>
               Swap sides
             </ToolAction>
             {left && right && (

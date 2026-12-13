@@ -26,7 +26,7 @@ export const GLOBAL_KEYWORDS = [
   "qr code generator",
 ];
 
-export const TOOLS_KEYWORDS = [
+const TOOLS_KEYWORDS = [
   "browser developer tools",
   "local processing",
   "no upload tools",

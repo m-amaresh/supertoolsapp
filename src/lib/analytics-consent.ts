@@ -1,39 +1,121 @@
-/**
- * Browser-side consent helpers and the constants that name the stored choice.
- *
- * These keys deliberately live here rather than in `analytics.ts`. `ConsentManager`
- * is a client component, so anything it imports is pulled into the client bundle —
- * and `analytics.ts` reads `VERCEL_ENV`, which only exists on the server. Keeping
- * this module as the one thing the banner imports is what keeps `analytics.ts`
- * server-only, so that read cannot silently evaluate to `undefined` in a browser.
- *
- * Import direction is therefore one-way: `analytics.ts` may import from here,
- * never the reverse.
- */
+import {
+  ANALYTICS_CONSENT_KEY,
+  CONSENT_LIFETIME,
+  readDecision,
+  saveDecision,
+} from "./consent-record";
 
-export const CONSENT_NAMESPACE = "supertools_consent";
-
-/**
- * Silktide derives both keys from the namespace: `stcm.<ns>.consent.<typeId>`
- * and `stcm.<ns>.hasConsented`. The analytics type ID in `ConsentManager` must
- * stay "analytics" for these to line up.
- */
-export const ANALYTICS_CONSENT_KEY = `stcm.${CONSENT_NAMESPACE}.consent.analytics`;
-export const HAS_CONSENTED_KEY = `stcm.${CONSENT_NAMESPACE}.hasConsented`;
-
-export const ANALYTICS_CONSENT_SIGNAL = "analytics_storage";
+let decision = typeof window === "undefined" ? null : readDecision();
+let applied: boolean | undefined;
+let expiry: number | undefined;
+let unsaved = false;
 
 export function hasAnalyticsConsent(): boolean {
-  try {
-    return localStorage.getItem(ANALYTICS_CONSENT_KEY) === "true";
-  } catch {
-    return false;
+  return (
+    !unsaved && decision?.granted === true && readDecision()?.granted === true
+  );
+}
+
+function applyDecision(
+  next: ReturnType<typeof readDecision>,
+  explicit = false,
+) {
+  decision = next;
+  const granted = next?.granted === true;
+  applied ??= window.consentDefaults?.analytics_storage === "granted";
+  if (explicit || applied !== granted) {
+    applied = granted;
+    window.gtag?.("consent", "update", {
+      analytics_storage: granted ? "granted" : "denied",
+    });
+  }
+  if (!granted) clearAnalyticsCookies();
+  window.clearTimeout(expiry);
+  if (next) {
+    // Browser timeouts overflow beyond ~24.8 days.
+    const remaining = next.decidedAt + CONSENT_LIFETIME - Date.now();
+    expiry = window.setTimeout(reconcile, Math.min(remaining, 2_147_483_647));
   }
 }
 
+function reconcile() {
+  if (unsaved) return;
+  const next = readDecision();
+  const changed =
+    next?.decidedAt !== decision?.decidedAt ||
+    next?.granted !== decision?.granted;
+  applyDecision(next, changed);
+  if (changed) refreshPreferences();
+}
+
+export function watchConsent() {
+  function onStorage(event: StorageEvent) {
+    if (event.key !== null && event.key !== ANALYTICS_CONSENT_KEY) return;
+    try {
+      if (event.storageArea !== window.localStorage) return;
+    } catch {
+      // A blocked read must revoke any active grant.
+    }
+    const reset = unsaved;
+    unsaved = false;
+    if (getConsentStatus() === "unsaved") setConsentStatus("ready");
+    reconcile();
+    if (reset && !decision) refreshPreferences();
+  }
+  reconcile();
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", reconcile);
+  document.addEventListener("visibilitychange", reconcile);
+  return () => {
+    window.clearTimeout(expiry);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", reconcile);
+    document.removeEventListener("visibilitychange", reconcile);
+  };
+}
+
+// Silktide v2 sends every explicit banner and modal answer through this batch
+// method. Adapt the instance after each init so its separate legacy flags can
+// neither restore consent nor publish a half-written decision to another tab.
+export function connectPreferences() {
+  const instance = window.silktideConsentManager?.getInstance();
+  if (!instance) throw new Error("Missing consent manager");
+  // Discard the unversioned choice without migrating it into a grant.
+  try {
+    for (const key of [
+      "consent.analytics",
+      "consent.necessary",
+      "hasConsented",
+    ]) {
+      localStorage.removeItem(`stcm.supertools_consent.${key}`);
+    }
+  } catch {
+    // Blocked storage must not prevent the visitor from opening preferences.
+  }
+  instance.setHasConsented = () => {};
+  instance.getConsentChoice = (id) =>
+    id === "necessary" || (decision?.granted ?? null);
+  instance.batchUpdateConsents = ({ analytics }) => {
+    const saved = saveDecision(analytics === true);
+    unsaved = !saved;
+    applyDecision(saved, true);
+    setConsentStatus(saved ? "ready" : "unsaved");
+    return true;
+  };
+  if (decision || unsaved) instance.removeBanner();
+  instance.updateCheckboxState(false);
+  enhanceConsentUi();
+}
+
 /** Remove GA cookies at the host and parent-domain scopes used by gtag.js. */
-export function clearAnalyticsCookies(): void {
-  const names = document.cookie
+function clearAnalyticsCookies(): void {
+  let cookies: string;
+  try {
+    cookies = document.cookie;
+  } catch {
+    return;
+  }
+  const names = cookies
     .split(";")
     .map((cookie) => cookie.trim().split("=")[0])
     .filter((name) => name === "_ga" || name.startsWith("_ga_"));
@@ -46,62 +128,6 @@ export function clearAnalyticsCookies(): void {
       document.cookie = `${name}=; Max-Age=0; Path=/${domain ? `; Domain=${domain}` : ""}`;
     }
   }
-}
-
-/** The stored analytics choice, or `undefined` when storage cannot be read. */
-function readStoredChoice(): string | null | undefined {
-  try {
-    return localStorage.getItem(ANALYTICS_CONSENT_KEY);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Make a withdrawal survive a reload.
- *
- * Silktide swallows failed localStorage writes, so a refused "false" can leave
- * an earlier "true" in place, and the bootstrap would grant consent again on
- * the next load. Removing the key is the fallback: a missing choice reads as
- * denied in both the bootstrap and Silktide, and removal cannot hit a quota.
- *
- * Returns true only when the stored value is verifiably not a grant.
- */
-export function persistWithdrawal(): boolean {
-  const before = readStoredChoice();
-  if (before === "false" || before === null) return true;
-  try {
-    localStorage.removeItem(ANALYTICS_CONSENT_KEY);
-  } catch {
-    // Reported through the check below.
-  }
-  const after = readStoredChoice();
-  return after === "false" || after === null;
-}
-
-/**
- * Runs after Silktide records a refusal: on save, and on every load.
- *
- * Removal is always attempted first. Silktide's `localStorageAvailable` comes
- * from a write probe, so a full quota reports it false while an earlier grant
- * is still readable — and the bootstrap would replay that grant on reload.
- *
- * Only when storage cannot even be read is the warning suppressed: then the
- * bootstrap cannot read a grant either, and warning would be a false alarm on
- * every visit for anyone who blocks site data.
- */
-export function onAnalyticsReject(): void {
-  clearAnalyticsCookies();
-  if (persistWithdrawal() || readStoredChoice() === undefined) {
-    clearUnsavedStatus();
-    return;
-  }
-  setConsentStatus("unsaved");
-}
-
-/** Clear a withdrawal warning once a later choice has been stored. */
-export function clearUnsavedStatus(): void {
-  if (consentStatus === "unsaved") setConsentStatus("ready");
 }
 
 /**
@@ -160,37 +186,10 @@ function reclaimFocus(event: FocusEvent): void {
   });
 }
 
-/**
- * One opening of the preferences dialog: what opened it, and whether the
- * visitor answered (saved or rejected) before it closed.
- */
-interface PreferencesSession {
-  opener: HTMLElement | null;
-  answered: boolean;
-}
-let pendingOpener: HTMLElement | null = null;
-let session: PreferencesSession | null = null;
-
-const ANSWER_CONTROLS = ".stcm-modal-save, .stcm-modal-reject-all";
-
-/**
- * Record an answer before Silktide's own click handler closes the dialog.
- * Register on document in the capture phase so this runs first.
- */
-export function noteConsentAnswer(event: MouseEvent): void {
-  if (
-    session &&
-    event.target instanceof Element &&
-    event.target.closest(ANSWER_CONTROLS)
-  ) {
-    session.answered = true;
-  }
-}
+let opener: HTMLElement | null = null;
 
 export function isolatePreferences(): void {
   releasePreferences();
-  session = { opener: pendingOpener, answered: false };
-  pendingOpener = null;
   const wrapper = document.getElementById("stcm-wrapper");
   for (const child of Array.from(document.body.children)) {
     if (child === wrapper || child.hasAttribute("inert")) continue;
@@ -204,7 +203,7 @@ export function isolatePreferences(): void {
   isolated = true;
 }
 
-export function releasePreferences(): void {
+function releasePreferences(): void {
   isolated = false;
   document.removeEventListener("mousedown", holdFocus, true);
   document.removeEventListener("keydown", closeOnEscape, true);
@@ -212,53 +211,23 @@ export function releasePreferences(): void {
   for (const child of inertedByModal.splice(0)) child.removeAttribute("inert");
 }
 
-/**
- * Silktide fires its close hook on every `toggleModal(false)`, including the
- * one inside a banner choice when the dialog was never open. Only a real
- * session is handed on, and handling is deferred because Silktide's own close
- * handler still touches the instance after the hook returns.
- */
 export function onPreferencesClosed(): void {
+  if (!isolated) return;
   releasePreferences();
-  const closed = session;
-  session = null;
-  if (closed) queueMicrotask(() => handlePreferencesClosed(closed));
+  const target = opener;
+  opener = null;
+  queueMicrotask(() => {
+    refreshPreferences();
+    if (target?.isConnected) target.focus();
+    else
+      document
+        .querySelector<HTMLElement>("#stcm-banner .stcm-preferences-button")
+        ?.focus();
+  });
 }
 
-/**
- * Silktide removes the banner when preferences open and does not bring it
- * back when they close unanswered; its replacement icon is hidden by site CSS.
- * Restore the banner after an unanswered close on a first visit, then return
- * focus to whatever opened the dialog.
- *
- * An answered close never restores it, even if Silktide could not store the
- * answer (a full quota): the visitor would see their click undone.
- */
-function handlePreferencesClosed(closed: PreferencesSession): void {
-  const instance = window.silktideConsentManager?.getInstance();
-  if (!instance) return;
-  if (
-    !closed.answered &&
-    !instance.getHasConsented() &&
-    // Without storage nothing can be answered, so restoring would never end.
-    instance.localStorageAvailable
-  ) {
-    reinitConsentManager();
-  }
-  if (closed.opener?.isConnected) {
-    closed.opener.focus();
-  } else if (!instance.getHasConsented()) {
-    // Opened from the banner, whose button is gone: the visitor was working in
-    // the banner, so continue there. (Build-time focus is off, see `mode`.)
-    document
-      .querySelector<HTMLElement>("#stcm-banner .stcm-accept-all")
-      ?.focus();
-  }
-}
-
-/** Open the preferences dialog, returning focus to `opener` when it closes. */
-export function openConsentPreferences(opener: HTMLElement): void {
-  pendingOpener = opener;
+export function openConsentPreferences(target: HTMLElement): void {
+  opener = target;
   window.silktideConsentManager?.getInstance()?.toggleModal(true);
 }
 
@@ -266,7 +235,7 @@ export function openConsentPreferences(opener: HTMLElement): void {
  * Fill the accessibility gaps in Silktide's generated markup. It rebuilds its
  * DOM on every `init`/`update`, so this runs after each of them.
  */
-export function enhanceConsentUi(): void {
+function enhanceConsentUi(): void {
   const banner = document.getElementById("stcm-banner");
   if (banner) {
     banner.setAttribute("role", "region");
@@ -308,35 +277,17 @@ export function enhanceConsentUi(): void {
   }
 }
 
-/** Rebuild Silktide's UI from its current config, keeping our patches. */
-export function reinitConsentManager(): void {
-  // A rebuild destroys an open modal without running its close hook.
-  releasePreferences();
-  session = null;
-  window.silktideConsentManager?.update({});
-  enhanceConsentUi();
-}
-
-/** Synchronize storage permission without stopping cookieless measurement. */
-export function syncAnalyticsConsent(): void {
-  const granted = hasAnalyticsConsent();
-  window.gtag?.("consent", "update", {
-    analytics_storage: granted ? "granted" : "denied",
-  });
-  if (!granted) clearAnalyticsCookies();
+function refreshPreferences() {
   const instance = window.silktideConsentManager?.getInstance();
   if (!instance) return;
   instance.updateCheckboxState(false);
-  if (instance.getHasConsented()) {
-    instance.removeBanner();
-  } else if (!document.getElementById("stcm-banner")) {
-    // Reinitialization restores the prompt and its listeners after storage
-    // clearing. Ordinary answers preserve any open preferences modal.
-    reinitConsentManager();
+  if (decision || unsaved) instance.removeBanner();
+  else if (!isolated && !document.getElementById("stcm-banner")) {
+    window.silktideConsentManager?.update({});
+    connectPreferences();
   }
 }
 
-/** `unsaved`: a withdrawal could not be stored; the manager still works. */
 export type ConsentStatus = "loading" | "ready" | "unavailable" | "unsaved";
 let consentStatus: ConsentStatus = "loading";
 const statusListeners = new Set<() => void>();

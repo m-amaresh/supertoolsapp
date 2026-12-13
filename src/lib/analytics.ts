@@ -5,9 +5,13 @@
  * is not a `NEXT_PUBLIC_` variable and therefore reads as `undefined` in a
  * browser — so importing this module from a client component would make it
  * quietly report "configured" on preview deployments. The constants the banner
- * needs live in `analytics-consent.ts` precisely so it never has to.
+ * needs live in `consent-record.ts` precisely so it never has to.
  */
-import { ANALYTICS_CONSENT_KEY } from "./analytics-consent";
+import {
+  ANALYTICS_CONSENT_KEY,
+  CONSENT_LIFETIME,
+  CONSENT_VERSION,
+} from "./consent-record";
 
 export const GA_MEASUREMENT_ID =
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? "";
@@ -55,14 +59,18 @@ export function buildConsentBootstrap(id: string): string {
     "window.dataLayer=window.dataLayer||[];",
     "function gtag(){dataLayer.push(arguments);}",
     `var consentDefaults=${defaults};`,
-    `try{if(localStorage.getItem(${JSON.stringify(ANALYTICS_CONSENT_KEY)})==='true')consentDefaults.analytics_storage='granted';}catch(e){}`,
+    `try{
+      const record=JSON.parse(localStorage.getItem(${JSON.stringify(ANALYTICS_CONSENT_KEY)}));
+      if(record && record.version===${CONSENT_VERSION} && record.granted===true &&
+        Number.isSafeInteger(record.decidedAt) && record.decidedAt<=Date.now() &&
+        Date.now()-record.decidedAt<${CONSENT_LIFETIME}) consentDefaults.analytics_storage='granted';
+    }catch{}`,
     "gtag('consent','default',consentDefaults);",
     "gtag('js',new Date());",
-    // No `anonymize_ip`: that is a Universal Analytics setting. GA4 ignores it
-    // and drops the IP unconditionally after deriving coarse geography, so
-    // passing it anonymises nothing and lands on every hit as a meaningless
-    // custom event parameter (`ep.anonymize_ip=true`, visible on the wire).
-    `gtag('config',${JSON.stringify(id.trim())},{allow_google_signals:false,allow_ad_personalization_signals:false});`,
+    // Keep raw URLs out of early events. Measurement supplies the vetted
+    // destination on the initial view and each committed route change.
+    "gtag('set',{page_location:location.origin+'/',page_referrer:''});",
+    `gtag('config',${JSON.stringify(id.trim())},{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});`,
   ].join("");
 }
 

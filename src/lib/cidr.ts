@@ -1,4 +1,4 @@
-export type IpVersion = 4 | 6;
+type IpVersion = 4 | 6;
 
 export interface CidrInfo {
   version: IpVersion;

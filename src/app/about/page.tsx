@@ -55,9 +55,15 @@ export default function AboutPage() {
             {availableCount} developer utilities that run entirely in your
             browser, across {toolCategories.length} categories.
           </p>
+          <a
+            href="#categories"
+            className="text-link mt-3 inline-block text-sm print:hidden"
+          >
+            Browse tool categories
+          </a>
         </header>
 
-        <div className="site-panel space-y-4 rounded-xl border border-border p-5 sm:p-6">
+        <div className="bg-surface space-y-4 rounded-xl border p-5 sm:p-6">
           <section>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               What this is
@@ -136,7 +142,7 @@ export default function AboutPage() {
           </section>
         </div>
 
-        <nav aria-label="Tool categories" className="mt-8">
+        <nav id="categories" aria-label="Tool categories" className="mt-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Browse the tools
           </h2>

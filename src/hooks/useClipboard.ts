@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { trackTool } from "@/lib/tool-events";
 
 // Wraps the Clipboard API with transient "copied" / "pasteError" states
 // that auto-reset after a timeout, so callers get feedback without managing timers.
@@ -21,6 +22,7 @@ export function useClipboard(timeout = 2000) {
     async (text: string) => {
       try {
         await navigator.clipboard.writeText(text);
+        trackTool("tool_copy", location.pathname);
         setCopied(true);
         if (timerRef.current) {
           clearTimeout(timerRef.current);

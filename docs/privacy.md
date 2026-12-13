@@ -34,71 +34,85 @@ The important boundary is between serving the app and processing your payload.
 
 ## Telemetry
 
-Two kinds, and they are treated differently because they behave differently.
-
 ### Vercel Analytics and Speed Insights
 
-Always on. Both are cookieless: they store nothing on your device and set no
-identifier, which is why they sit outside the consent banner. They record page
-views and Core Web Vitals.
+These run independently of the Google preference and measure page visits
+and performance without analytics cookies. The client filters event URLs
+through the public route list. Hosting logs and HTTP request headers are
+separate from those event fields.
 
 ### Google Analytics
 
-Runs only where `NEXT_PUBLIC_GA_MEASUREMENT_ID` is configured. Where it is not
-— local development, or anyone running their own copy — there is no Google
-Analytics, no cookie banner, and the Content-Security-Policy names no external
-host at all.
+A valid `NEXT_PUBLIC_GA_MEASUREMENT_ID` enables **direct gtag.js** outside
+Vercel previews. The script host is googletagmanager.com. There is no GTM
+container. Use only this installation for the stream.
 
-Where it is configured, the site uses Google Consent Mode v2 and the deployment
-is **default-denied**:
+The inline bootstrap queues [Advanced Consent Mode defaults](https://developers.google.com/tag-platform/security/guides/consent)
+before configuration. Advertising storage, ad user data, ad personalization
+and personalization storage stay denied. Functionality and security storage
+are granted. Analytics storage starts denied unless a current affirmative
+choice can be read. Google Signals and ad personalization signals are disabled.
 
-- `gtag.js` loads on every page, but the first thing queued for it sets
-  `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization` and
-  `personalization_storage` to `denied`. Ordering is the whole point, and it is
-  asserted in `tests/e2e/consent.test.ts`: if the property were configured
-  before the defaults were queued, gtag would replay a measured hit from
-  someone who never agreed.
-- Nothing is written to your device, and no analytics cookie is set, unless you
-  accept in the banner.
-- **Being honest about what default-denied still does:** with Consent Mode v2,
-  a declined session still sends Google a `page_view`. Inspected on the wire, it
-  carries the page URL and title, screen size, language, browser and platform,
-  your IP as with any request, and a client id — _and_ the signal `gcs=G100`,
-  telling Google that both ad and analytics storage were refused. Google uses
-  these for aggregate modelling.
+Google can receive [cookieless measurements](https://developers.google.com/tag-platform/security/concepts/consent-mode)
+before a choice, after rejection and after withdrawal. These can include
+page information, browser details and temporary identifiers. A network
+connection also reveals an IP address. Blocking the script leaves tools usable.
 
-  The client id is the part worth being precise about: because no cookie is
-  written, a fresh one — and a fresh session id — is generated for every page
-  view, including moves between pages that do not reload the page. Each page
-  view therefore arrives looking like a first visit, and the ids cannot link
-  your page views or visits to each other. They are not the persistent
-  identifier an accepted session gets. But this is a real page view report,
-  not a contentless ping.
+The self-hosted Silktide v2 UI collects decisions. The adapter in
+`src/lib/analytics-consent.ts` connects the instance's batch save and checkbox
+reads to a single localStorage record. Recheck these methods and selectors
+when updating the vendor. `src/lib/consent-record.ts` defines the policy
+version and 180-day renewal period. Bump the version for a material change
+of purpose or notice. Preserve a dated copy of each notice and configuration.
 
-  What it never contains is anything you put _into_ a tool.
+- Only explicit answers update the decision timestamp. Grants and refusals
+  expire equally. Old boolean keys, unknown versions, malformed records,
+  future dates and expired decisions cannot authorize cookies.
+- Same-origin tabs read the current record on storage changes and resume.
+  Timers recheck expiry while open. Suspended tabs and incorrect device clocks
+  can delay expiry. Withdrawal clears accessible root-path `_ga` and `_ga_*`
+  cookies on the host and parent domains. It cannot erase past reports.
+- A failed save leaves the current tab denied. On withdrawal the adapter also
+  attempts to remove a stale grant. If removal fails, other tabs or a reload
+  may still see it. Clear site data in browser settings to reset the choice.
 
-  If you want _no_ contact with Google whatsoever, block
-  `googletagmanager.com`; the site is fully functional without it, and every
-  tool keeps working.
-- You can change your mind at any time through **Cookie preferences** in the
-  footer of every page.
+### GA4 Admin and launch checks
 
-The consent banner itself is [Silktide Consent
-Manager](https://github.com/silktide/consent-manager) (MIT), vendored into
-`public/consent/` and served from this origin. It is not loaded from a CDN,
-because adding a cookie banner should not mean granting a third party script
-execution on every page.
+1. **Before deploying**, go to **Data streams → Web → Enhanced measurement →
+   Page views → Show advanced settings** and turn off **Page changes based on
+   browser history events**. Keep other reviewed measurement features enabled.
+   The app sets `send_page_view: false` and sends an explicit `page_view` on
+   initial render and each pathname change. [Google's page view guide](https://developers.google.com/analytics/devguides/collection/ga4/views)
+   explains why the stream setting is also required. Confirm one event per
+   destination in DebugView, including Back and Forward. Query and hash
+   changes should not trigger a new view. The app sends no manual scroll,
+   outbound click or file download events.
+2. Disable site search and form interactions. Disable automatic user-provided
+   data collection. Review outbound and download tracking with local blob
+   links and disable any rule exposing private filenames, destinations or
+   link labels. Never register tool content as an event parameter.
+3. Enable [email and query redaction](https://support.google.com/analytics/answer/13544947)
+   for `q`, `category` and any sensitive parameters used upstream. App-supplied
+   page locations use known paths only and the GA referrer is blank.
+   Directory search is still present in browser history. Enhanced Measurement
+   can supply its own URL fields. Verify actual stream requests for query,
+   fragment, referrer and search leakage before rollout.
+4. Register **tool_id** as an event-scoped custom dimension. Values come
+   exclusively from the registry, for example `data/json`. **tool_select**
+   records a directory selection, including a single-match Enter shortcut.
+   **tool_copy** records a successful shared clipboard write. Both require
+   verified analytics consent. Consider only `tool_copy` as a key event if
+   copying is a meaningful outcome. It does not measure every successful use.
+5. Verify these settings with Tag Assistant and a separate test stream.
+   Check consent transitions, cookies, duplicate tags, DebugView, retention,
+   linked products and advertising settings. Never test with real secrets.
 
-### The boundary that matters
-
-Analytics sees page views: which tool pages are visited, and roughly from
-where. It never sees what you put _into_ a tool. Tool payloads — text, files,
-keys, passwords, PDFs — are processed in your browser and are not sent
-anywhere, whether or not you accept cookies. Accepting analytics does not
-change what a tool does with your data.
-
-If you add telemetry, keep that boundary intact: raw tool payloads must never
-be logged as analytics data.
+The device stores only the latest choice. It can be edited or deleted and
+provides no independent audit trail, identity verification or proof of the
+notice displayed. Have the site owner assess regional requirements for
+cookieless traffic, disclosures, retention, transfers and evidence of consent.
+If durable proof is required, design a minimized receipt and deletion policy
+before collecting additional data.
 
 ## The PDF Tools
 
@@ -138,7 +152,7 @@ the exception.
 SuperTools keeps browser-stored state minimal. In practice that means:
 
 - your theme preference
-- your consent choice, under the `supertools_consent` key
+- where enabled, `supertools.analytics` with `version`, `granted` and `decidedAt` (Unix milliseconds), plus Silktide’s necessary-storage flag
 - the browser's normal cache for fetched assets
 
 and, only if you accept analytics, Google Analytics' own cookies. Tool input is

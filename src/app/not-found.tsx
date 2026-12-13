@@ -21,7 +21,7 @@ export default function NotFound() {
   return (
     <div>
       <div className="w-full max-w-3xl">
-        <section className="site-panel rounded-xl p-6 sm:p-8">
+        <section className="bg-surface rounded-xl border p-6 sm:p-8">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <FontAwesomeIcon
               icon={faMagnifyingGlass}

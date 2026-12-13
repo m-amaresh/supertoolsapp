@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Next.js-16.x.x-black?style=for-the-badge&logo=next.js&logoColor=white" />
 </p>
 
-A fast, privacy-first suite of developer utilities that run entirely in your browser. No data leaves your machine.
+A fast, privacy-first suite of developer utilities that run entirely in your browser. Tool inputs and files stay on your device.
 
 ## What You Get
 
@@ -64,9 +64,9 @@ Open `http://localhost:3100`.
 
 Tool payloads — JSON, YAML, CSV, regex input, secrets, tokens, ciphertext, passphrases, generated passwords, uploaded files — are processed locally in the browser. The app does not send them to any backend service.
 
-Network activity is limited to serving app assets (HTML, JS, CSS, fonts), optional Vercel analytics metadata, and — where a measurement ID is configured — Google Analytics with a cookie preference banner and cookieless measurement before acceptance. The important boundary is between _serving the app_ and _processing your data_: analytics counts page views, and never sees what you paste into a tool.
+Vercel Analytics and Speed Insights measure visits and performance. Where configured, Google Analytics uses Advanced Consent Mode v2 for limited cookieless measurement before a decision and after refusal or withdrawal. Accepting enables analytics cookies and tool selection and copy events. The browser remembers either decision for 180 days.
 
-Full policy: [docs/privacy.md](docs/privacy.md)
+Deployments with Google Analytics require the [GA4 launch checklist](#ga4-launch-checklist).
 
 ## Project Layout
 
@@ -77,7 +77,8 @@ src/
   components/ui/    shadcn/ui primitives (button, input, select, etc.)
   hooks/            Shared client hooks (tool state, clipboard, announcements,
                     run shortcut, pdf.js document loading)
-  lib/              Pure logic — parsers, encoders, generators, validators, SEO
+  lib/              Tool logic, navigation, SEO, consent and analytics
+  assets/brand/     Self-hosted Inter and IBM Plex Mono plus SIL OFL licenses
 
 public/pdf/         qpdf Web Workers (hand-written, tracked); qpdf.js / qpdf.wasm
                     copied in at dev/build time
@@ -109,12 +110,13 @@ docs/               Project documentation
 
 Local development works without configuration.
 
-| Variable                        | Purpose                                                                                                                                                                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`          | Canonical metadata, sitemap output, and structured data. Set this for any real deployment.                                                                                                                        |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 measurement ID (`G-XXXXXXXXXX`). **Disabled on Vercel preview deployments. Leave unset and there is no Google Analytics, no cookie banner, and no CSP relaxation at all** — the build stays same-origin only. |
+| Variable                        | Purpose                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`          | HTTP(S) origin for canonicals, sitemap and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`.  |
+| `NEXT_PUBLIC_GITHUB_REPO_URL`   | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                            |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional direct GA4 ID such as `G-XXXXXXXXXX`. Missing or invalid IDs and Vercel previews disable Google, its CSP hosts and Silktide. |
 
-The measurement ID is validated, not just read: a malformed value is treated as unset, so a typo cannot ship a cookie banner that reports to nothing.
+The site uses checked-in shadcn/ui components. Building requires neither the shadcn CLI nor a connection to Google Fonts.
 
 ## Pre-Merge Checklist
 
@@ -128,7 +130,15 @@ pnpm test:e2e
 
 All five must pass before merging. `test:e2e` serves the build from the step before it.
 
-CI runs only on `preview`, and only when code that ships or its build and test setup changes (`src/`, `public/`, `tests/`, `scripts/`, dependencies, config); docs-only pushes start nothing. Each run does lint, type check, unit tests, the build and the browser tests. Pushing `main` runs nothing: it is promoted from `preview`, so its commits were already checked. A run can also be started by hand (**Actions → CI → Run workflow**).
+The CI workflow runs on matching pushes to `preview` and pull requests targeting it. Its path filters cover source, public assets, tests, scripts, dependencies, build configuration and the CI workflow. Documentation-only changes and pushes to `main` skip automatic CI. Manual dispatch is available.
+
+The quality job runs Biome, TypeScript and unit tests. The build job sets the canonical origin and a placeholder GA4 ID, builds static pages and runs the existing Chromium suite against `next start`. Use a test ID for local consent checks. Without an ID the browser suite skips GA-specific assertions. Install Chromium locally with `pnpm exec playwright-core install chromium` if needed.
+
+## GA4 Launch Checklist
+
+- [ ] **Before deployment**, open the production web stream in GA4 Admin. Under **Enhanced measurement → Page views → Show advanced settings**, turn off **Page changes based on browser history events** and save. SuperTools sends its own page views. Leaving this on can double-count navigation.
+- [ ] In a separate test stream with the same settings, use DebugView or Tag Assistant to confirm one `page_view` per initial load, link navigation, Back and Forward. Check that `page_location` matches the destination. Query-only and fragment-only changes should produce no new views.
+- [ ] Complete the [consent, redaction and event checks](docs/privacy.md#ga4-admin-and-launch-checks).
 
 ## Documentation
 

@@ -13,13 +13,9 @@ export function GoogleAnalytics({ measurementId }: { measurementId: string }) {
        * The raw script is parsed synchronously; the external tag remains
        * `afterInteractive` so it cannot overtake the defaults.
        */}
-      <script
-        id="ga-consent-default"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: fixed bootstrap with a validated measurement ID
-        dangerouslySetInnerHTML={{
-          __html: buildConsentBootstrap(measurementId),
-        }}
-      />
+      <script id="ga-consent-default">
+        {buildConsentBootstrap(measurementId)}
+      </script>
       <Script src={gtagScriptUrl(measurementId)} strategy="afterInteractive" />
     </>
   );

@@ -35,6 +35,7 @@ import {
   interpretWorkerResponse,
   MAX_PDF_BYTES,
   type PdfEncryptionInfo,
+  type PdfUnlockWorkerRequest,
   type PdfUnlockWorkerResponse,
   unlockedFileName,
   validateRequest,
@@ -213,7 +214,10 @@ export default function PdfUnlockTool() {
       };
 
       const buffer = bytes.buffer as ArrayBuffer;
-      worker.postMessage({ bytes: buffer, password }, [buffer]);
+      worker.postMessage(
+        { bytes: buffer, password } satisfies PdfUnlockWorkerRequest,
+        [buffer],
+      );
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);

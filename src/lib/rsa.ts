@@ -51,9 +51,7 @@ export function parsePem(pem: string): { label: string; der: Uint8Array } {
   };
 }
 
-export async function importRsaPrivateKeyFromPem(
-  pem: string,
-): Promise<CryptoKey> {
+async function importRsaPrivateKeyFromPem(pem: string): Promise<CryptoKey> {
   const subtle = requireSubtle();
   const { label, der } = parsePem(pem);
 
@@ -66,9 +64,7 @@ export async function importRsaPrivateKeyFromPem(
   ]);
 }
 
-export async function importRsaPublicKeyFromPem(
-  pem: string,
-): Promise<CryptoKey> {
+async function importRsaPublicKeyFromPem(pem: string): Promise<CryptoKey> {
   const subtle = requireSubtle();
   const { label, der } = parsePem(pem);
 
@@ -81,7 +77,7 @@ export async function importRsaPublicKeyFromPem(
   ]);
 }
 
-export function encodeSignature(
+function encodeSignature(
   signature: Uint8Array,
   encoding: RsaSignatureEncoding,
 ): string {
@@ -93,7 +89,7 @@ export function encodeSignature(
   return encoding === "base64" ? base64 : base64ToBase64Url(base64);
 }
 
-export function decodeSignature(
+function decodeSignature(
   input: string,
   encoding: RsaSignatureEncoding,
 ): Uint8Array {

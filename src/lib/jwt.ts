@@ -1,6 +1,6 @@
 import { base64ToBytes, base64UrlToBase64 } from "./bytes";
 
-export interface JwtDecoded {
+interface JwtDecoded {
   header: Record<string, unknown>;
   payload: Record<string, unknown>;
   signature: string;

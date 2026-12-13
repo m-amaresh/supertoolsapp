@@ -22,7 +22,7 @@ export function CookiePreferencesButton({ className }: { className?: string }) {
     status === "unavailable"
       ? "Preferences unavailable. Reload to try again. To reset a saved choice, clear this site’s data in your browser settings."
       : status === "unsaved"
-        ? "Your choice to turn off analytics cookies could not be saved in this browser. It applies until this tab is reloaded or closed. To withdraw consent permanently, clear this site’s data in your browser settings."
+        ? "Storage unavailable. Analytics cookies are off in this tab. Your choice may be lost on reload. Clear site data to remove any previous choice."
         : null;
   return (
     <span>

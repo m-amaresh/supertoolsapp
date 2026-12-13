@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { lastModifiedFor, sitemapPaths } from "@/lib/last-modified";
+import { lastModifiedFor } from "@/lib/last-modified";
+import { sitemapPaths } from "@/lib/public-paths";
 import { getSiteUrl } from "@/lib/site";
 
 // Google ignores <changefreq> and <priority>; <lastmod> is what it uses to

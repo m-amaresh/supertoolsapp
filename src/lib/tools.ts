@@ -48,28 +48,11 @@ export interface ToolDefinition {
   href: string;
   available: boolean;
   featured: boolean;
-  homeOrder: number;
   sidebarCategory: SidebarToolCategory;
   sidebarLabel: string;
   sidebarOrder: number;
   icon: ToolIconKey;
 }
-
-export interface SidebarToolGroup {
-  name: SidebarToolCategory;
-  tools: ToolDefinition[];
-}
-
-const sidebarCategoryOrder: SidebarToolCategory[] = [
-  "Generators",
-  "Encode / Decode",
-  "Crypto",
-  "PDF",
-  "Data",
-  "Text",
-  "Network",
-  "Time",
-];
 
 export const toolDefinitions: ToolDefinition[] = [
   // ── Generators ──
@@ -79,7 +62,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/ids/uuid",
     available: true,
     featured: true,
-    homeOrder: 1,
     sidebarCategory: "Generators",
     sidebarLabel: "UUID",
     sidebarOrder: 1,
@@ -91,7 +73,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/ids/password",
     available: true,
     featured: true,
-    homeOrder: 2,
     sidebarCategory: "Generators",
     sidebarLabel: "Password",
     sidebarOrder: 2,
@@ -103,7 +84,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/text/lorem",
     available: true,
     featured: false,
-    homeOrder: 21,
     sidebarCategory: "Generators",
     sidebarLabel: "Lorem Ipsum",
     sidebarOrder: 3,
@@ -115,7 +95,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/ids/qrcode",
     available: true,
     featured: true,
-    homeOrder: 27,
     sidebarCategory: "Generators",
     sidebarLabel: "QR Code",
     sidebarOrder: 4,
@@ -129,7 +108,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/base64",
     available: true,
     featured: true,
-    homeOrder: 3,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "Base64",
     sidebarOrder: 1,
@@ -141,7 +119,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/base32",
     available: true,
     featured: true,
-    homeOrder: 8,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "Base32",
     sidebarOrder: 2,
@@ -153,7 +130,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/base58",
     available: true,
     featured: false,
-    homeOrder: 22,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "Base58",
     sidebarOrder: 3,
@@ -165,7 +141,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/hex",
     available: true,
     featured: true,
-    homeOrder: 9,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "Hex",
     sidebarOrder: 4,
@@ -177,7 +152,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/url",
     available: true,
     featured: false,
-    homeOrder: 7,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "URL Encode",
     sidebarOrder: 5,
@@ -189,7 +163,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/url-parser",
     available: true,
     featured: false,
-    homeOrder: 15,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "URL Parser",
     sidebarOrder: 6,
@@ -201,7 +174,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/escape",
     available: true,
     featured: false,
-    homeOrder: 14,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "String Escape",
     sidebarOrder: 7,
@@ -213,7 +185,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/jwt",
     available: true,
     featured: false,
-    homeOrder: 6,
     sidebarCategory: "Encode / Decode",
     sidebarLabel: "JWT Decoder",
     sidebarOrder: 8,
@@ -227,7 +198,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/hash",
     available: true,
     featured: true,
-    homeOrder: 5,
     sidebarCategory: "Crypto",
     sidebarLabel: "Hash",
     sidebarOrder: 1,
@@ -239,7 +209,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/crc32",
     available: true,
     featured: false,
-    homeOrder: 17,
     sidebarCategory: "Crypto",
     sidebarLabel: "CRC32",
     sidebarOrder: 2,
@@ -251,7 +220,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/aes",
     available: true,
     featured: false,
-    homeOrder: 16,
     sidebarCategory: "Crypto",
     sidebarLabel: "AES-GCM",
     sidebarOrder: 3,
@@ -263,7 +231,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/rsa",
     available: true,
     featured: false,
-    homeOrder: 18,
     sidebarCategory: "Crypto",
     sidebarLabel: "RSA Sign & Verify",
     sidebarOrder: 4,
@@ -275,7 +242,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/jwt-verify",
     available: true,
     featured: false,
-    homeOrder: 33,
     sidebarCategory: "Crypto",
     sidebarLabel: "JWT Verify & Sign",
     sidebarOrder: 5,
@@ -287,7 +253,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/encode/tls-cert",
     available: true,
     featured: false,
-    homeOrder: 23,
     sidebarCategory: "Crypto",
     sidebarLabel: "TLS Cert Decoder",
     sidebarOrder: 6,
@@ -301,7 +266,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/unlock",
     available: true,
     featured: true,
-    homeOrder: 29,
     sidebarCategory: "PDF",
     sidebarLabel: "Password Remover",
     sidebarOrder: 1,
@@ -313,7 +277,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/encrypt",
     available: true,
     featured: true,
-    homeOrder: 30,
     sidebarCategory: "PDF",
     sidebarLabel: "Password Protector",
     sidebarOrder: 2,
@@ -325,7 +288,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/merge",
     available: true,
     featured: true,
-    homeOrder: 31,
     sidebarCategory: "PDF",
     sidebarLabel: "Merger",
     sidebarOrder: 3,
@@ -337,7 +299,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/split",
     available: true,
     featured: true,
-    homeOrder: 32,
     sidebarCategory: "PDF",
     sidebarLabel: "Splitter",
     sidebarOrder: 4,
@@ -350,7 +311,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/compress",
     available: true,
     featured: true,
-    homeOrder: 35,
     sidebarCategory: "PDF",
     sidebarLabel: "Compressor",
     sidebarOrder: 5,
@@ -362,7 +322,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/rotate",
     available: true,
     featured: true,
-    homeOrder: 36,
     sidebarCategory: "PDF",
     sidebarLabel: "Rotate Pages",
     sidebarOrder: 6,
@@ -374,7 +333,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/to-image",
     available: true,
     featured: true,
-    homeOrder: 37,
     sidebarCategory: "PDF",
     sidebarLabel: "PDF to Image",
     sidebarOrder: 7,
@@ -386,7 +344,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/from-images",
     available: true,
     featured: true,
-    homeOrder: 38,
     sidebarCategory: "PDF",
     sidebarLabel: "Image to PDF",
     sidebarOrder: 8,
@@ -398,7 +355,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/pdf/metadata",
     available: true,
     featured: true,
-    homeOrder: 39,
     sidebarCategory: "PDF",
     sidebarLabel: "Metadata Remover",
     sidebarOrder: 9,
@@ -412,7 +368,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/json",
     available: true,
     featured: true,
-    homeOrder: 4,
     sidebarCategory: "Data",
     sidebarLabel: "JSON",
     sidebarOrder: 1,
@@ -424,7 +379,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/yaml",
     available: true,
     featured: false,
-    homeOrder: 19,
     sidebarCategory: "Data",
     sidebarLabel: "YAML",
     sidebarOrder: 2,
@@ -436,7 +390,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/xml",
     available: true,
     featured: false,
-    homeOrder: 34,
     sidebarCategory: "Data",
     sidebarLabel: "XML",
     sidebarOrder: 3,
@@ -448,7 +401,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/csv",
     available: true,
     featured: false,
-    homeOrder: 20,
     sidebarCategory: "Data",
     sidebarLabel: "CSV/TSV ↔ JSON",
     sidebarOrder: 4,
@@ -460,7 +412,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/baseconv",
     available: true,
     featured: false,
-    homeOrder: 24,
     sidebarCategory: "Data",
     sidebarLabel: "Number Base",
     sidebarOrder: 5,
@@ -472,7 +423,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/data/color",
     available: true,
     featured: false,
-    homeOrder: 25,
     sidebarCategory: "Data",
     sidebarLabel: "Color Converter",
     sidebarOrder: 6,
@@ -486,7 +436,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/text/diff",
     available: true,
     featured: false,
-    homeOrder: 10,
     sidebarCategory: "Text",
     sidebarLabel: "Diff",
     sidebarOrder: 1,
@@ -498,7 +447,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/text/case",
     available: true,
     featured: false,
-    homeOrder: 13,
     sidebarCategory: "Text",
     sidebarLabel: "Case Converter",
     sidebarOrder: 2,
@@ -510,7 +458,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/text/regex",
     available: true,
     featured: false,
-    homeOrder: 12,
     sidebarCategory: "Text",
     sidebarLabel: "Regex Tester",
     sidebarOrder: 3,
@@ -524,7 +471,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/network/cidr",
     available: true,
     featured: false,
-    homeOrder: 28,
     sidebarCategory: "Network",
     sidebarLabel: "CIDR / Subnet",
     sidebarOrder: 1,
@@ -538,7 +484,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/time/timestamp",
     available: true,
     featured: false,
-    homeOrder: 11,
     sidebarCategory: "Time",
     sidebarLabel: "Timestamp",
     sidebarOrder: 1,
@@ -550,7 +495,6 @@ export const toolDefinitions: ToolDefinition[] = [
     href: "/tools/time/cron",
     available: true,
     featured: false,
-    homeOrder: 26,
     sidebarCategory: "Time",
     sidebarLabel: "Cron Parser / Builder",
     sidebarOrder: 2,
@@ -558,21 +502,9 @@ export const toolDefinitions: ToolDefinition[] = [
   },
 ];
 
-// Pre-sorted views over the tool registry for the home page and sidebar.
-export const homeTools = [...toolDefinitions].sort(
-  (a, b) => a.homeOrder - b.homeOrder,
-);
-
-export const featuredTools = homeTools.filter((tool) => tool.featured);
-
-export const sidebarToolGroups: SidebarToolGroup[] = sidebarCategoryOrder.map(
-  (category) => ({
-    name: category,
-    tools: toolDefinitions
-      .filter((tool) => tool.sidebarCategory === category)
-      .sort((a, b) => a.sidebarOrder - b.sidebarOrder),
-  }),
-);
+export const homeTools = toolDefinitions
+  .filter((tool) => tool.available)
+  .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
 export interface ToolCategoryPage {
   name: SidebarToolCategory;
@@ -641,6 +573,14 @@ export const toolCategories: ToolCategoryPage[] = [
       "Work with time: convert Unix timestamps to and from dates, and parse cron expressions into human-readable schedules.",
   },
 ];
+
+export const sidebarToolGroups = toolCategories.map(({ name, slug }) => ({
+  name,
+  slug,
+  tools: toolDefinitions
+    .filter((tool) => tool.sidebarCategory === name)
+    .sort((a, b) => a.sidebarOrder - b.sidebarOrder),
+}));
 
 export function categoryBySlug(slug: string): ToolCategoryPage | undefined {
   return toolCategories.find((category) => category.slug === slug);

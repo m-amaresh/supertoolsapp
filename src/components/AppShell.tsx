@@ -1,8 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 
@@ -55,22 +54,6 @@ export function AppShell({ children, footer }: AppShellProps) {
     setSidebarOpen(false);
     document.getElementById("sidebar-toggle")?.focus();
   };
-  // Wait until mount before reading the resolved theme.
-  const [mounted, setMounted] = useState(false);
-  const { setTheme, resolvedTheme } = useTheme();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const themeMode =
-    mounted && resolvedTheme === "dark" ? "dark" : mounted ? "light" : "light";
-  const isDarkMode = mounted ? resolvedTheme === "dark" : false;
-
-  const cycleThemeMode = () => {
-    setTheme(themeMode === "dark" ? "light" : "dark");
-  };
-
   return (
     <div className="relative min-h-screen overflow-x-clip bg-shell-bg">
       <a
@@ -82,25 +65,35 @@ export function AppShell({ children, footer }: AppShellProps) {
 
       <Header
         onMenuClick={() => setSidebarOpen(!sidebarOpen)}
-        isSidebarOpen={sidebarOpen}
-        mounted={mounted}
-        themeMode={themeMode}
-        isDarkMode={isDarkMode}
-        onThemeToggle={cycleThemeMode}
+        isSidebarOpen={overlay}
       />
       <Sidebar
-        isOpen={sidebarOpen}
+        isOpen={overlay}
         onClose={() => setSidebarOpen(false)}
         onDismiss={dismissSidebar}
       />
 
-      <main id="main-content" className="pt-14 lg:pl-64" inert={overlay}>
+      <main
+        id="main-content"
+        className="pt-14 print:pt-0 lg:pl-64 print:pl-0"
+        inert={overlay}
+      >
         <div className="mx-auto min-h-[calc(100vh-3.5rem)] w-full max-w-[1440px] px-4 py-5 sm:px-7 sm:py-7 xl:px-10 xl:py-9">
+          <noscript>
+            <p className="mb-4 rounded-lg border bg-surface p-3">
+              You can browse the{" "}
+              <a href="/#all-tools" className="text-link">
+                tool library
+              </a>{" "}
+              without JavaScript. Enable JavaScript to use interactive tools and
+              filters.
+            </p>
+          </noscript>
           {children}
         </div>
       </main>
       {footer ? (
-        <div className="lg:pl-64" inert={overlay}>
+        <div className="lg:pl-64 print:pl-0" inert={overlay}>
           {footer}
         </div>
       ) : null}

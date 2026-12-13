@@ -10,16 +10,7 @@
  * Ghostscript pipeline might reach.
  */
 
-import {
-  extractWarnings,
-  formatBytes,
-  isNotEncrypted,
-  isQpdfSuccess,
-  looksLikePdf,
-  MAX_PDF_BYTES,
-  redactQpdfSecrets,
-  stripProgramPrefix,
-} from "./qpdf";
+import { formatBytes, MAX_PDF_BYTES } from "./qpdf";
 import {
   classifyTransformError,
   interpretTransformResponse,
@@ -27,10 +18,8 @@ import {
   runTransform,
   TRANSFORM_INPUT_PATH,
   TRANSFORM_OUTPUT_PATH,
-  type TransformErrorCode,
   type TransformFailure,
   type TransformResult,
-  type TransformSuccess,
   type TransformWording,
   type TransformWorkerResponse,
   validateTransformInput,
@@ -38,16 +27,7 @@ import {
 } from "./qpdf-transform";
 
 // Keep shared qpdf helpers available through the tool module.
-export {
-  extractWarnings,
-  formatBytes,
-  isNotEncrypted,
-  isQpdfSuccess,
-  looksLikePdf,
-  MAX_PDF_BYTES,
-  redactQpdfSecrets,
-  stripProgramPrefix,
-};
+export { formatBytes, MAX_PDF_BYTES };
 
 /**
  * - `lossless`: structure only, every pixel and glyph untouched.
@@ -115,8 +95,6 @@ export function buildCompressArgs(
   return args;
 }
 
-export type PdfCompressErrorCode = TransformErrorCode;
-export type PdfCompressSuccess = TransformSuccess;
 export type PdfCompressFailure = TransformFailure;
 export type PdfCompressResult = TransformResult;
 export type PdfCompressWorkerResponse = TransformWorkerResponse;

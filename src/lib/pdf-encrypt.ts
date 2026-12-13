@@ -14,16 +14,7 @@ import {
 } from "./qpdf";
 
 // Keep shared qpdf helpers available through the tool module.
-export {
-  extractWarnings,
-  formatBytes,
-  isNotEncrypted,
-  isQpdfSuccess,
-  looksLikePdf,
-  MAX_PDF_BYTES,
-  redactQpdfSecrets,
-  stripProgramPrefix,
-};
+export { formatBytes, isNotEncrypted, MAX_PDF_BYTES };
 
 export const MAX_PASSWORD_LENGTH = 2048;
 
@@ -74,7 +65,7 @@ export const DEFAULT_PERMISSIONS: PdfEncryptPermissions = {
   annotate: true,
 };
 
-export type PdfEncryptErrorCode =
+type PdfEncryptErrorCode =
   | "no-password"
   | "password-mismatch"
   | "password-too-long"
@@ -86,7 +77,7 @@ export type PdfEncryptErrorCode =
   | "worker-failed"
   | "unknown";
 
-export interface PdfEncryptSuccess {
+interface PdfEncryptSuccess {
   ok: true;
   bytes: Uint8Array;
   /** Non-fatal qpdf warnings, if any (e.g. a repaired cross-reference table). */
@@ -243,7 +234,7 @@ function passwordByteLength(
 }
 
 /** Bytes the PDF format will actually hash for the chosen cipher. */
-export function passwordByteLimit(strength: PdfEncryptionStrength): number {
+function passwordByteLimit(strength: PdfEncryptionStrength): number {
   return strength === "aes256" ? AES256_PASSWORD_BYTES : AES128_PASSWORD_BYTES;
 }
 

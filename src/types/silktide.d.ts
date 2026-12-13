@@ -12,10 +12,6 @@ interface SilktideConsentType {
   /** Cannot be switched off, and is granted on first load. */
   required?: boolean;
   defaultValue?: boolean;
-  /** Consent Mode signal(s) this type grants; the library calls gtag itself. */
-  gtag?: string | string[];
-  onAccept?: () => void;
-  onReject?: () => void;
 }
 
 interface SilktideConfig {
@@ -56,20 +52,25 @@ interface SilktideConfig {
 }
 
 interface SilktideInstance {
-  /** Probed once at construction; false means choices cannot persist. */
-  localStorageAvailable: boolean;
+  setHasConsented(): void;
+  getConsentChoice(id: string): boolean | null;
+  batchUpdateConsents(states: { analytics: boolean }): boolean;
   /** Opens or closes the preferences modal. */
   toggleModal(show: boolean): void;
   updateCheckboxState(save: boolean): void;
-  getHasConsented(): boolean;
   removeBanner(): void;
 }
 
+type AnalyticsPage = { page_location: string; page_referrer: string };
+
 interface Window {
+  consentDefaults?: { analytics_storage: string };
   gtag?: (
-    command: "consent",
-    action: "update",
-    values: { analytics_storage: "granted" | "denied" },
+    ...args:
+      | ["consent", "update", { analytics_storage: "granted" | "denied" }]
+      | ["event", "tool_select" | "tool_copy", { tool_id: string }]
+      | ["set", AnalyticsPage]
+      | ["event", "page_view", AnalyticsPage]
   ) => void;
   silktideConsentManager?: {
     init(config: SilktideConfig): void;

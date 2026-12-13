@@ -11,12 +11,6 @@ function Dialog({
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-function DialogTrigger({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
-}
-
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Close>) {
@@ -73,9 +67,8 @@ function DialogContent({
 }
 
 /**
- * Every dialog needs a title for its accessible name. Where the design has no
- * visible heading, wrap this in `DialogTitleHidden` rather than omitting it —
- * Radix warns, and a screen reader announces an unnamed dialog.
+ * Every dialog needs a title for its accessible name. Use `sr-only` when
+ * the design calls for a visually hidden heading.
  */
 function DialogTitle({
   className,
@@ -93,25 +86,4 @@ function DialogTitle({
   );
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
-      className={cn("text-[12px] text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
-
-export {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogOverlay,
-  DialogTitle,
-  DialogTrigger,
-};
+export { Dialog, DialogClose, DialogContent, DialogTitle };

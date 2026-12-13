@@ -10,7 +10,7 @@ export interface HSL {
   l: number;
 }
 
-export interface OKLCH {
+interface OKLCH {
   l: number; // 0–1
   c: number; // 0–~0.4
   h: number; // 0–360
@@ -85,7 +85,7 @@ export function rgbToHsl(r: number, g: number, b: number): HSL {
 }
 
 // Convert HSL (h: 0–360, s/l: 0–100) back to RGB (0–255 per channel).
-export function hslToRgb(h: number, s: number, l: number): RGB {
+function hslToRgb(h: number, s: number, l: number): RGB {
   const sn = s / 100;
   const ln = l / 100;
   const hn = h / 360;
@@ -126,7 +126,7 @@ function delinearize(c: number): number {
 
 // Convert sRGB to OKLCH via the OKLab intermediate.
 // Pipeline: sRGB → linear RGB → XYZ → LMS (cube root) → OKLab → LCH polar.
-export function rgbToOklch(r: number, g: number, b: number): OKLCH {
+function rgbToOklch(r: number, g: number, b: number): OKLCH {
   const lr = linearize(r / 255);
   const lg = linearize(g / 255);
   const lb = linearize(b / 255);
@@ -152,7 +152,7 @@ export function rgbToOklch(r: number, g: number, b: number): OKLCH {
 
 // Reverse of rgbToOklch: OKLCH polar → OKLab → LMS → XYZ → linear RGB → sRGB.
 // Out-of-gamut values are clamped to 0–255.
-export function oklchToRgb(l: number, c: number, h: number): RGB {
+function oklchToRgb(l: number, c: number, h: number): RGB {
   const hRad = (h * Math.PI) / 180;
   const a = c * Math.cos(hRad);
   const bk = c * Math.sin(hRad);

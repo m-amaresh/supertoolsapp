@@ -1,4 +1,4 @@
-export interface ToolSeoFaqItem {
+interface ToolSeoFaqItem {
   question: string;
   answer: string;
 }

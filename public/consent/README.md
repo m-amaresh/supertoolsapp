@@ -19,5 +19,13 @@ for f in silktide-consent-manager.js silktide-consent-manager.css; do
 done
 ```
 
-Re-run `pnpm test:e2e` afterwards: `tests/e2e/consent.test.ts` drives the real
-banner, so an API change in a new version fails there rather than in production.
+## Upgrade checks
+
+`connectPreferences` in `src/lib/analytics-consent.ts` overrides three
+instance methods after every initialization. Verify that `setHasConsented`
+can still be suppressed, `getConsentChoice` still drives the checkbox, and
+all banner and modal answers still go through `batchUpdateConsents`.
+Check for new calls to `handleDefaultConsent` or `updateCheckboxState(true)`
+that would bypass this adapter. Keep the vendor files unchanged.
+
+Build with a test GA4 ID and run `pnpm test:e2e` to exercise the real UI.

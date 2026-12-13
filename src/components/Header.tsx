@@ -7,32 +7,21 @@ import { faSun } from "@fortawesome/free-solid-svg-icons/faSun";
 import { faWrench } from "@fortawesome/free-solid-svg-icons/faWrench";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
+import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { GITHUB_REPO_URL } from "@/lib/site";
 
 interface HeaderProps {
   onMenuClick: () => void;
   isSidebarOpen: boolean;
-  mounted: boolean;
-  themeMode: "light" | "dark";
-  isDarkMode: boolean;
-  onThemeToggle: () => void;
 }
 
-export function Header({
-  onMenuClick,
-  isSidebarOpen,
-  mounted,
-  themeMode,
-  isDarkMode,
-  onThemeToggle,
-}: HeaderProps) {
-  const nextThemeMode = themeMode === "light" ? "dark" : "light";
-  const currentThemeLabel = themeMode === "dark" ? "Dark" : "Light";
-  const themeIcon = isDarkMode ? faSun : faMoon;
-
+export function Header({ onMenuClick, isSidebarOpen }: HeaderProps) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const nextThemeMode = isDark ? "light" : "dark";
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-surface">
+    <header className="print:hidden fixed top-0 left-0 right-0 z-50 border-b border-border bg-surface">
       <div className="flex h-14 w-full items-center gap-2 px-3 sm:px-5">
         <Button
           variant="ghost"
@@ -84,23 +73,21 @@ export function Header({
             </a>
           </Button>
 
-          {mounted ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onThemeToggle}
-              aria-label={`Theme is ${currentThemeLabel}. Switch to ${nextThemeMode} mode.`}
-              title={`Theme: ${currentThemeLabel} (click for ${nextThemeMode})`}
-            >
-              <FontAwesomeIcon
-                icon={themeIcon}
-                className="h-3.5 w-3.5"
-                aria-hidden="true"
-              />
-            </Button>
-          ) : (
-            <div className="h-8 w-8" aria-hidden="true" />
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Toggle light and dark mode"
+            onClick={() => setTheme(nextThemeMode)}
+          >
+            <span className="dark:hidden">
+              <FontAwesomeIcon icon={faMoon} aria-hidden="true" />
+              <span className="sr-only">Switch to dark mode</span>
+            </span>
+            <span className="hidden dark:inline">
+              <FontAwesomeIcon icon={faSun} aria-hidden="true" />
+              <span className="sr-only">Switch to light mode</span>
+            </span>
+          </Button>
         </div>
       </div>
     </header>

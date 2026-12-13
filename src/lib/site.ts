@@ -5,16 +5,30 @@ const LOCALHOST_URL = "http://localhost:3100";
  * the Organization `sameAs` entry, which has to agree with the visible links for
  * a search engine to tie the site to the GitHub profile as one entity.
  */
-export const GITHUB_REPO_URL =
-  process.env.NEXT_PUBLIC_GITHUB_REPO_URL?.trim() ||
-  "https://github.com/m-amaresh/supertoolsapp";
+function repositoryUrl(): string {
+  const url = new URL(
+    process.env.NEXT_PUBLIC_GITHUB_REPO_URL?.trim() ||
+      "https://github.com/m-amaresh/supertoolsapp",
+  );
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("NEXT_PUBLIC_GITHUB_REPO_URL must be a public HTTPS URL");
+  }
+  return url.href;
+}
+export const GITHUB_REPO_URL = repositoryUrl();
 const PRODUCTION_SITE_URL = "https://www.supertoolsapp.com";
 
 /**
  * Bump when the Open Graph card's *design* changes. Why the URL needs a manual
  * version at all is explained on `socialImages` in `src/lib/metadata.ts`.
  */
-export const OG_IMAGE_VERSION = "1";
+export const OG_IMAGE_VERSION = "2";
 
 /**
  * The person behind the site. `AUTHOR_ID` is the exact `@id` amaresh.me gives
@@ -38,7 +52,18 @@ export const authorSchema = {
 } as const;
 
 function normalizeUrl(url: string): string {
-  return url.endsWith("/") ? url.slice(0, -1) : url;
+  const parsed = new URL(url);
+  if (
+    !["https:", "http:"].includes(parsed.protocol) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error("NEXT_PUBLIC_SITE_URL must be an HTTP(S) origin");
+  }
+  return parsed.origin;
 }
 
 // Resolve the canonical site URL and keep CI/Vercel builds strict about config.

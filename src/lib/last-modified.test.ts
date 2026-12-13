@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  lastModifiedFor,
-  PAGE_LAST_MODIFIED,
-  sitemapPaths,
-} from "./last-modified";
+import { lastModifiedFor, PAGE_LAST_MODIFIED } from "./last-modified";
+import { sitemapPaths } from "./public-paths";
 
 describe("lastModifiedFor", () => {
   it("dates every sitemap URL with a real day that is not in the future", () => {
