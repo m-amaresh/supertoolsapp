@@ -29,6 +29,10 @@ interface PdfPageProxy {
     viewport: { width: number; height: number };
   }) => { promise: Promise<void>; cancel: () => void };
   cleanup: () => void;
+  /** The page's text layer; read by PDF to Text and Compare PDFs. */
+  getTextContent: () => Promise<{
+    items: { str?: string; hasEOL?: boolean }[];
+  }>;
 }
 
 export interface PdfDocumentProxy {

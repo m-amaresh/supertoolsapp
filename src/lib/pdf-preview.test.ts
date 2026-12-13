@@ -6,6 +6,7 @@ import {
   MAX_PREVIEW_PAGES,
   previewNotice,
   previewPageNumbers,
+  rotationTransform,
   THUMBNAIL_WIDTH,
   thumbnailScale,
 } from "./pdf-preview";
@@ -131,5 +132,15 @@ describe("pdf-preview: cover thumbnails", () => {
 
   it("scales a page down to the cover width", () => {
     expect(thumbnailScale(400, COVER_WIDTH)).toBeCloseTo(0.1);
+  });
+});
+
+describe("rotationTransform", () => {
+  it("shrinks quarter turns so a sideways page fits its cell", () => {
+    expect(rotationTransform(90)).toBe("rotate(90deg) scale(0.75)");
+    expect(rotationTransform(270)).toBe("rotate(270deg) scale(0.75)");
+    expect(rotationTransform(-90)).toBe("rotate(-90deg) scale(0.75)");
+    expect(rotationTransform(180)).toBe("rotate(180deg)");
+    expect(rotationTransform(0)).toBe("rotate(0deg)");
   });
 });

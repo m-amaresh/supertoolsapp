@@ -118,3 +118,15 @@ export function classifyPreviewError(error: unknown): {
     message: "Page previews are unavailable for this file.",
   };
 }
+
+/**
+ * CSS transform that turns a thumbnail, shrinking it on a quarter turn so a
+ * portrait page laid on its side still fits the portrait cell it was drawn
+ * for.
+ */
+export function rotationTransform(degrees: number): string {
+  const quarter = Math.abs(degrees % 180) === 90;
+  return quarter
+    ? `rotate(${degrees}deg) scale(0.75)`
+    : `rotate(${degrees}deg)`;
+}

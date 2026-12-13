@@ -1,14 +1,13 @@
 "use client";
 
-import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
-import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox } from "@/components/Toolbar";
+import { DiffView } from "@/components/tool/DiffView";
 import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
@@ -22,7 +21,6 @@ import {
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolPane,
@@ -47,8 +45,6 @@ const MAX_LINES = 3000;
 // LCS uses an O(m×n) DP table — cap the product to prevent out-of-memory
 // on low-end devices while still handling most real-world diffs.
 const MAX_LINE_PRODUCT = 250_000;
-// Only render the first N diff lines initially; remaining load on demand.
-const DIFF_RENDER_LIMIT = 500;
 
 export default function TextDiff() {
   const { readText, pasteError } = useClipboard();
@@ -58,7 +54,6 @@ export default function TextDiff() {
   const [announcement, announce] = useAnnouncer();
   const [diff, setDiff] = useState<DiffLine[] | null>(null);
   const [lineWarning, setLineWarning] = useState<string | null>(null);
-  const [showAllDiff, setShowAllDiff] = useState(false);
   const [options, setOptions] = useState<DiffOptions>({
     ignoreWhitespace: false,
     ignoreCase: false,
@@ -86,7 +81,6 @@ export default function TextDiff() {
       return;
     }
     setLineWarning(null);
-    setShowAllDiff(false);
     const result = computeDiff(left, right, options);
     setDiff(result);
     focusResultOnNextRender();
@@ -141,8 +135,6 @@ export default function TextDiff() {
     const text = await readText();
     if (text !== null) editRight(text);
   }, [editRight, readText]);
-
-  const stats = useMemo(() => (diff ? getDiffStats(diff) : null), [diff]);
 
   return (
     <ToolPage>
@@ -267,123 +259,7 @@ export default function TextDiff() {
           </ToolActions>
         </div>
 
-        {diff && (
-          // tabIndex -1 so focus can be moved here programmatically after
-          // Compare without adding the region to the tab order.
-          <div
-            ref={resultRef}
-            tabIndex={-1}
-            className="border-t border-border outline-none"
-          >
-            <div className="bg-muted/40 flex items-center justify-between px-4 py-2">
-              <ToolFieldHeader label="Diff Result" className="mb-0 w-full">
-                {stats && (
-                  <ToolMeta className="mr-2 tabular-nums">
-                    <span className="text-success-foreground">
-                      +{stats.added}
-                    </span>
-                    {" / "}
-                    <span className="text-error-foreground">
-                      -{stats.removed}
-                    </span>
-                    {" / "}
-                    {stats.unchanged} unchanged
-                  </ToolMeta>
-                )}
-                <CopyButton
-                  text={diff
-                    .map(
-                      (l) =>
-                        `${l.type === "added" ? "+" : l.type === "removed" ? "-" : " "} ${l.text}`,
-                    )
-                    .join("\n")}
-                />
-              </ToolFieldHeader>
-            </div>
-            <div className="max-h-96 overflow-y-auto font-mono text-sm leading-relaxed">
-              {diff.length === 0 ? (
-                <div className="py-8 text-center text-sm text-muted-foreground">
-                  Both texts are empty
-                </div>
-              ) : stats && stats.added === 0 && stats.removed === 0 ? (
-                <div className="py-8 text-center">
-                  <div className="bg-success/12 mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg">
-                    <FontAwesomeIcon
-                      icon={faCheck}
-                      className="text-success h-4 w-4"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Texts are identical
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {(showAllDiff ? diff : diff.slice(0, DIFF_RENDER_LIMIT)).map(
-                    (line) => (
-                      <div
-                        key={`${line.type}-${line.leftNum ?? "x"}-${line.rightNum ?? "x"}`}
-                        className={`flex ${
-                          line.type === "added"
-                            ? "bg-success/12"
-                            : line.type === "removed"
-                              ? "bg-destructive/10"
-                              : ""
-                        }`}
-                      >
-                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-xs text-muted-foreground">
-                          {line.leftNum ?? ""}
-                        </span>
-                        <span className="border-border w-10 flex-shrink-0 select-none border-r py-0.5 pr-2 text-right text-xs text-muted-foreground">
-                          {line.rightNum ?? ""}
-                        </span>
-                        <span
-                          className={`w-6 flex-shrink-0 select-none py-0.5 text-center font-semibold ${
-                            line.type === "added"
-                              ? "text-success"
-                              : line.type === "removed"
-                                ? "text-destructive"
-                                : "text-muted-foreground"
-                          }`}
-                        >
-                          {line.type === "added"
-                            ? "+"
-                            : line.type === "removed"
-                              ? "-"
-                              : " "}
-                        </span>
-                        <span
-                          className={`flex-1 py-0.5 pr-4 ${
-                            line.type === "added"
-                              ? "text-success"
-                              : line.type === "removed"
-                                ? "text-destructive"
-                                : "text-foreground"
-                          }`}
-                        >
-                          {line.text || "\u00A0"}
-                        </span>
-                      </div>
-                    ),
-                  )}
-                  {!showAllDiff && diff.length > DIFF_RENDER_LIMIT && (
-                    <div className="border-border border-t px-4 py-3 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowAllDiff(true)}
-                      >
-                        Show {diff.length - DIFF_RENDER_LIMIT} more lines
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
+        {diff && <DiffView diff={diff} resultRef={resultRef} />}
 
         {!diff && !left && !right && (
           <ToolEmptyState icon={faCodeCompare} className="mx-4 mb-4">
