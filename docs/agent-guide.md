@@ -134,16 +134,16 @@ surface silently missing.
 
 Add one `ToolDefinition` in its category block:
 
-| Field             | Rule                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `name`            | The query people search ("JSON Formatter & Validator"). This is the `<h1>`.          |
-| `description`     | One short line, sentence case, no full stop. Shown in sidebar cards and JSON-LD.     |
-| `href`            | `/tools/<folder>/<slug>`, kebab-case slug.                                            |
-| `available`       | `true` only when the page is complete; `false` hides it from sitemap, search, nav.   |
-| `featured`        | Whether it appears in featured lists.                                                 |
-| `sidebarCategory` | One of the eight categories.                                                          |
-| `sidebarLabel`    | Short label for the sidebar ("JSON", "Password Remover").                             |
-| `sidebarOrder`    | Next integer in that category; do not reshuffle others without reason.               |
+| Field             | Rule                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | The query people search ("JSON Formatter & Validator"). This is the `<h1>`.                                                                           |
+| `description`     | One short line, sentence case, no full stop. Shown in sidebar cards and JSON-LD.                                                                      |
+| `href`            | `/tools/<folder>/<slug>`, kebab-case slug.                                                                                                            |
+| `available`       | `true` only when the page is complete; `false` hides it from sitemap, search, nav.                                                                    |
+| `featured`        | Whether it appears in featured lists.                                                                                                                 |
+| `sidebarCategory` | One of the eight categories.                                                                                                                          |
+| `sidebarLabel`    | Short label for the sidebar ("JSON", "Password Remover").                                                                                             |
+| `sidebarOrder`    | Next integer in that category; do not reshuffle others without reason.                                                                                |
 | `icon`            | A `ToolIconKey`. A new key also needs an entry in `iconByKey` in `ToolIcon.tsx`, imported per-icon from `@fortawesome/free-solid-svg-icons/<faName>`. |
 
 The sidebar, home directory, category hubs, sitemap, related tools, search
@@ -178,12 +178,15 @@ import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
   title: "<Search-shaped title> | SuperTools",
-  description: "<~150 chars: what it does, that it is free and runs client-side>",
+  description:
+    "<~150 chars: what it does, that it is free and runs client-side>",
   path: "/tools/<folder>/<slug>",
   // keywords: [...] — optional extras beyond TOOL_INTENT_KEYWORDS
 });
 
-export default function ToolLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default function ToolLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <>
       <ToolBreadcrumbs path="/tools/<folder>/<slug>" />
@@ -278,16 +281,16 @@ Every tool reads top to bottom in this order and no other:
 
 Reference implementations to copy from:
 
-| Pattern                                   | Look at                                     |
-| ----------------------------------------- | ------------------------------------------- |
-| Live, stacked, text + file upload         | `src/app/tools/encode/crc32/page.tsx`       |
-| Live, split, paired encoder               | `src/app/tools/encode/base64/page.tsx`      |
-| Live, split, formatter                    | `src/app/tools/data/json/page.tsx`          |
-| Manual generator, outdated note, shortcut | `src/app/tools/ids/uuid/page.tsx`           |
-| Manual with secret, verdict going stale   | `src/app/tools/encode/rsa/page.tsx`         |
-| Several copyable regions                  | `src/app/tools/encode/hash/page.tsx`        |
-| Worker + attempt counter + form submit    | `src/app/tools/pdf/unlock/page.tsx`         |
-| Web Worker for untrusted-pattern work     | `src/app/tools/text/regex/regex.worker.ts`  |
+| Pattern                                   | Look at                                    |
+| ----------------------------------------- | ------------------------------------------ |
+| Live, stacked, text + file upload         | `src/app/tools/encode/crc32/page.tsx`      |
+| Live, split, paired encoder               | `src/app/tools/encode/base64/page.tsx`     |
+| Live, split, formatter                    | `src/app/tools/data/json/page.tsx`         |
+| Manual generator, outdated note, shortcut | `src/app/tools/ids/uuid/page.tsx`          |
+| Manual with secret, verdict going stale   | `src/app/tools/encode/rsa/page.tsx`        |
+| Several copyable regions                  | `src/app/tools/encode/hash/page.tsx`       |
+| Worker + attempt counter + form submit    | `src/app/tools/pdf/unlock/page.tsx`        |
+| Web Worker for untrusted-pattern work     | `src/app/tools/text/regex/regex.worker.ts` |
 
 ### 4.1 The six UI rules (summary — full text in architecture.md)
 

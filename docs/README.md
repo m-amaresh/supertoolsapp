@@ -6,14 +6,14 @@ private, consistent, honest about limits, and accessible.
 
 ## Which Doc to Read
 
-| Doc                                        | Read it for                                                                  |
-| ------------------------------------------ | ---------------------------------------------------------------------------- |
-| [Agent Guide](agent-guide.md)              | **Start here** for any change: rules, new-tool checklist, definition of done |
-| [Getting Started](getting-started.md)      | Setup, commands, stack, environment variables, CI                            |
-| [Architecture](architecture.md)            | Why: core decisions, the six tool UI rules, the PDF/WASM design              |
-| [Technical Reference](technical-reference.md) | Hooks API, SEO and indexing details, testing strategy                     |
-| [Privacy](privacy.md)                      | What stays in the browser, storage, consent and GA4 launch checks            |
-| [Tool Catalog](tool-catalog.md)            | Route inventory, product direction, non-goals                                |
+| Doc                                           | Read it for                                                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Agent Guide](agent-guide.md)                 | **Start here** for any change: rules, new-tool checklist, definition of done |
+| [Getting Started](getting-started.md)         | Setup, commands, stack, environment variables, CI                            |
+| [Architecture](architecture.md)               | Why: core decisions, the six tool UI rules, the PDF/WASM design              |
+| [Technical Reference](technical-reference.md) | Hooks API, SEO and indexing details, testing strategy                        |
+| [Privacy](privacy.md)                         | What stays in the browser, storage, consent and GA4 launch checks            |
+| [Tool Catalog](tool-catalog.md)               | Route inventory, product direction, non-goals                                |
 
 ## Ground Rules for the Docs
 

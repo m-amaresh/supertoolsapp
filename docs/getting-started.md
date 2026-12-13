@@ -25,16 +25,16 @@ engine and the pdf.js worker into `public/` (see
 
 ## Commands
 
-| Command          | Purpose                                      |
-| ---------------- | -------------------------------------------- |
-| `pnpm dev`       | Start dev server on port 3100                |
-| `pnpm build`     | Production build                             |
-| `pnpm start`     | Serve production build                       |
-| `pnpm lint`      | Lint and format check (Biome)                |
-| `pnpm format`    | Auto-format (Biome)                          |
-| `pnpm test:run`  | Unit tests (`src/lib`)                       |
-| `pnpm test:e2e`  | Browser tests (needs `pnpm build` first)     |
-| `pnpm typecheck` | Type-check without emitting                  |
+| Command          | Purpose                                  |
+| ---------------- | ---------------------------------------- |
+| `pnpm dev`       | Start dev server on port 3100            |
+| `pnpm build`     | Production build                         |
+| `pnpm start`     | Serve production build                   |
+| `pnpm lint`      | Lint and format check (Biome)            |
+| `pnpm format`    | Auto-format (Biome)                      |
+| `pnpm test:run`  | Unit tests (`src/lib`)                   |
+| `pnpm test:e2e`  | Browser tests (needs `pnpm build` first) |
+| `pnpm typecheck` | Type-check without emitting              |
 
 `test:e2e` refuses to run against `next dev`: the layout defects it guards are
 properties of the built CSS. Install Chromium locally with
@@ -56,29 +56,29 @@ layout, focus or announcements.
 
 ## Stack
 
-| Layer           | Technology                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------- |
-| Framework       | Next.js 16 (App Router), React 19                                                                       |
-| Language        | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                         |
-| Styling         | Tailwind CSS 4 + checked-in shadcn/ui components (no shadcn CLI needed)                                 |
-| Fonts           | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)       |
-| Icons           | Font Awesome 7 (tree-shaken path imports)                                                               |
-| Theming         | next-themes (light, dark, system)                                                                       |
-| Crypto          | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                   |
-| PDF             | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews and rendering                          |
-| Lint & Format   | Biome                                                                                                   |
-| Tests           | Vitest (unit); Vitest + playwright-core with Chromium (browser)                                         |
-| Deployment      | Vercel, with Vercel Analytics and Speed Insights                                                        |
-| Consent         | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/` |
+| Layer         | Technology                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| Framework     | Next.js 16 (App Router), React 19                                                                            |
+| Language      | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                              |
+| Styling       | Tailwind CSS 4 + checked-in shadcn/ui components (no shadcn CLI needed)                                      |
+| Fonts         | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)            |
+| Icons         | Font Awesome 7 (tree-shaken path imports)                                                                    |
+| Theming       | next-themes (light, dark, system)                                                                            |
+| Crypto        | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                        |
+| PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews and rendering                               |
+| Lint & Format | Biome                                                                                                        |
+| Tests         | Vitest (unit); Vitest + playwright-core with Chromium (browser)                                              |
+| Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                             |
+| Consent       | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/` |
 
 ## Environment Variables
 
 Local development works without a `.env` file.
 
-| Variable                        | Purpose                                                                                                                               |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`          | HTTP(S) origin for canonicals, sitemap, robots and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`. |
-| `NEXT_PUBLIC_GITHUB_REPO_URL`   | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                            |
+| Variable                        | Purpose                                                                                                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`          | HTTP(S) origin for canonicals, sitemap, robots and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`.                                      |
+| `NEXT_PUBLIC_GITHUB_REPO_URL`   | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                                                                        |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional direct GA4 ID such as `G-XXXXXXXXXX`. Missing or invalid IDs and Vercel previews disable Google, its CSP hosts and Silktide. See [Privacy](privacy.md#google-analytics). |
 
 A build without `NEXT_PUBLIC_SITE_URL` on Vercel or in CI fails on purpose: a

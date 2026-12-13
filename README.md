@@ -31,14 +31,14 @@ Commands, environment variables and CI: [Getting Started](docs/getting-started.m
 
 ## Documentation
 
-| Doc                                          | Read it for                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------- |
-| [Agent Guide](docs/agent-guide.md)           | **Adding a tool, refactoring or changing UI** — the binding rules   |
-| [Getting Started](docs/getting-started.md)   | Setup, commands, stack, environment variables, CI                   |
-| [Architecture](docs/architecture.md)         | Why the site is built this way: UI rules, PDF/WASM design           |
-| [Technical Reference](docs/technical-reference.md) | Hooks API, SEO system, testing strategy                       |
-| [Privacy](docs/privacy.md)                   | What stays in the browser, consent, GA4 launch checks               |
-| [Tool Catalog](docs/tool-catalog.md)         | Route inventory and product direction                               |
+| Doc                                                | Read it for                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| [Agent Guide](docs/agent-guide.md)                 | **Adding a tool, refactoring or changing UI** — the binding rules |
+| [Getting Started](docs/getting-started.md)         | Setup, commands, stack, environment variables, CI                 |
+| [Architecture](docs/architecture.md)               | Why the site is built this way: UI rules, PDF/WASM design         |
+| [Technical Reference](docs/technical-reference.md) | Hooks API, SEO system, testing strategy                           |
+| [Privacy](docs/privacy.md)                         | What stays in the browser, consent, GA4 launch checks             |
+| [Tool Catalog](docs/tool-catalog.md)               | Route inventory and product direction                             |
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
