@@ -171,6 +171,21 @@ describe("pdf policy", () => {
         "flatten",
         ["--flatten-annotations=all"],
       ],
+      [
+        "a stamp with no stamp document",
+        "stamp",
+        ["--overlay", "stamp.pdf", "--to=1-z", "--from=1-z", "--"],
+      ],
+      [
+        "an underlay instead of an overlay",
+        "stamp",
+        ["--underlay", "stamp.pdf", "--to=1-z", "--from=1-z", "--"],
+      ],
+      [
+        "an overlay from another file",
+        "stamp",
+        ["--overlay", "in.pdf", "--to=1-z", "--from=1-z", "--"],
+      ],
     ];
     for (const [label, op, flags] of refused) {
       it(
@@ -208,6 +223,8 @@ describe("pdf policy", () => {
       { route: "/tools/pdf/organize", thumbnails: false },
       { route: "/tools/pdf/to-text", thumbnails: false },
       { route: "/tools/pdf/compare", thumbnails: false },
+      { route: "/tools/pdf/page-numbers", thumbnails: false },
+      { route: "/tools/pdf/watermark", thumbnails: false },
       {
         route: "/tools/pdf/flatten",
         thumbnails: false,

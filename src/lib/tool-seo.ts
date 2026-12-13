@@ -309,6 +309,36 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "word count tool",
     "reading time calculator",
   ],
+  "/tools/pdf/page-numbers": [
+    "add page numbers to pdf",
+    "number pdf pages",
+    "pdf header and footer",
+    "insert page numbers pdf",
+  ],
+  "/tools/pdf/watermark": [
+    "add watermark to pdf",
+    "pdf watermark",
+    "watermark pdf online",
+    "stamp confidential on pdf",
+  ],
+  "/tools/encode/totp": [
+    "totp generator",
+    "2fa code generator",
+    "authenticator code online",
+    "otpauth",
+  ],
+  "/tools/time/timezone": [
+    "time zone converter",
+    "convert time zones",
+    "utc to ist",
+    "world time converter",
+  ],
+  "/tools/time/date-diff": [
+    "date difference calculator",
+    "days between dates",
+    "business days calculator",
+    "add days to date",
+  ],
 };
 
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
@@ -2281,6 +2311,207 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is my text stored or sent anywhere?",
         answer:
           "No. Counting happens in your browser, and nothing is saved or transmitted.",
+      },
+    ],
+  },
+  "/tools/pdf/page-numbers": {
+    about:
+      "Add page numbers to a PDF, or a running header or footer, without uploading it. Choose where the number goes (any corner or the centre, at the top or bottom), a format such as Page 1 of 9, the number to start from, and whether to leave the cover page unnumbered. A custom text such as Confidential · Page {n} turns it into a footer, and leaving out {n} gives a plain header or footer. Numbers are placed relative to the page as you see it, so rotated and landscape pages come out right. The stamp is drawn by a WebAssembly build of qpdf in your browser, and the original page content is not changed.",
+    howToUse: [
+      "Drop a PDF onto the page or choose a file.",
+      "Choose the position and format; pick Custom… to type your own text with {n} and {total}.",
+      "In the options, set the number to start at, the text size, and whether to skip the first page.",
+      "Click Add page numbers, then Download the numbered PDF.",
+    ],
+    items: [
+      {
+        question: "Can I add a header or footer instead of numbers?",
+        answer:
+          "Yes. Choose Custom… and type the text. Include {n} for the page number and {total} for the last number, or leave them out for the same text on every page, such as a company name or Confidential.",
+      },
+      {
+        question: "Can I start numbering on the second page?",
+        answer:
+          "Yes. Turn on Skip first page and numbering starts on page 2, beginning at the Start at number, which is useful for a cover page.",
+      },
+      {
+        question: "Which characters can I use?",
+        answer:
+          "Western European (Latin) letters, digits and common punctuation, which the standard Helvetica font covers. Other scripts, such as Cyrillic, Greek or Chinese, are refused with a message rather than printed as blank boxes.",
+      },
+      {
+        question: "Will the numbers cover my text?",
+        answer:
+          "They sit about 10 mm from the edge, where most documents have a margin, but they are drawn on top of the page. Check pages with content near the edge.",
+      },
+      {
+        question: "Can I number a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then number the result.",
+      },
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer: "No. The file is read and stamped entirely in your browser.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
+      },
+    ],
+  },
+  "/tools/pdf/watermark": {
+    about:
+      "Stamp a text watermark such as CONFIDENTIAL, DRAFT or COPY across every page of a PDF. Choose a diagonal or level angle, a size, colour and opacity; the watermark is centred on each page as you see it, rotated and landscape pages included. It is drawn over the content in bold Helvetica with the transparency you pick, so the page underneath stays readable. Everything happens in your browser with a WebAssembly build of qpdf, so the document is never uploaded.",
+    howToUse: [
+      "Drop a PDF onto the page or choose a file.",
+      "Type the watermark text.",
+      "Choose Diagonal or Level, then the size, colour and opacity in the options.",
+      "Click Add watermark, then Download the watermarked PDF.",
+    ],
+    items: [
+      {
+        question: "Does a watermark protect my PDF?",
+        answer:
+          "No. It is a visible mark that discourages copying and shows a document's status, but it can be removed with PDF editing software and the text underneath stays selectable. To control who can open the file, add a password with the PDF Password Protector.",
+      },
+      {
+        question: "Can I use an image or logo as the watermark?",
+        answer: "Not yet. This tool stamps text only.",
+      },
+      {
+        question: "Which characters can I use?",
+        answer:
+          "Western European (Latin) letters, digits and common punctuation. Other scripts are refused with a message rather than printed as blank boxes.",
+      },
+      {
+        question: "Is the watermark on every page?",
+        answer:
+          "Yes, centred on each page at the angle you choose. A diagonal watermark follows each page's own corner-to-corner line, so it fits portrait and landscape pages alike.",
+      },
+      {
+        question: "Can I watermark a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then watermark the result.",
+      },
+      {
+        question: "Is my PDF uploaded to a server?",
+        answer: "No. The file is read and stamped entirely in your browser.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
+      },
+    ],
+  },
+  "/tools/encode/totp": {
+    about:
+      "Generate time-based one-time passwords (TOTP), the 6-digit codes authenticator apps such as Google Authenticator, Microsoft Authenticator and Authy show for two-factor authentication. Paste the Base32 secret key from a 2FA setup screen, or the otpauth:// link inside its QR code, and the current code and the next one appear with a countdown. SHA-1, SHA-256 and SHA-512, 6 or 8 digits, and 30- or 60-second periods are supported, following RFC 6238. It is useful for testing a 2FA implementation, checking a secret before saving it, or recovering a code while setting up a new device. Codes are computed with Web Crypto in your browser, and the secret is never sent or stored.",
+    howToUse: [
+      "Paste the secret key or the otpauth:// link.",
+      "Check the algorithm, digits and period; a link sets them for you.",
+      "Read the current code and the seconds until it changes.",
+      "Click Copy to copy the code.",
+    ],
+    items: [
+      {
+        question: "Why does my code not match my authenticator app?",
+        answer:
+          "TOTP codes depend on the time, so the most common cause is a device clock that is off by more than a few seconds; turn on automatic time. Also check the algorithm, digits and period match the account's settings; an otpauth:// link sets them correctly.",
+      },
+      {
+        question: "Is it safe to paste my 2FA secret here?",
+        answer:
+          "The secret stays in this browser tab: it is not saved, logged or sent anywhere, and the page works without a server. But anyone with the secret can generate your codes, so treat it like a password and do not paste a real secret on a shared or untrusted computer.",
+      },
+      {
+        question: "What is an otpauth:// link?",
+        answer:
+          "It is the text inside a 2FA QR code. It carries the secret together with the issuer, account name, algorithm, digits and period. Paste it here and the tool reads all of them.",
+      },
+      {
+        question: "Does it support HOTP (counter-based) codes?",
+        answer:
+          "No. Only time-based codes, which nearly every service uses. A counter-based link is refused with a message.",
+      },
+      {
+        question: "Which standards does it follow?",
+        answer:
+          "RFC 6238 (TOTP) on top of RFC 4226 (HOTP), checked against the test vectors published in both RFCs for SHA-1, SHA-256 and SHA-512.",
+      },
+    ],
+  },
+  "/tools/time/timezone": {
+    about:
+      "Convert a date and time from one time zone to many others at once, for scheduling meetings, reading log timestamps or planning a release across offices. Pick the zone you are converting from, enter a date and time, and see the same moment in UTC, New York, London, India, Tokyo, Sydney or any of the world's time zones, with each zone's UTC offset and whether the date moves forward or back. Daylight-saving rules come from your browser's own time-zone database, and a time that is skipped or repeated when the clocks change is flagged instead of silently shifted. Everything runs locally in your browser.",
+    howToUse: [
+      "Choose the time zone you are converting from; it starts as your own.",
+      "Enter a date and time, or click Now.",
+      "Read the same moment in each zone below, with its offset and any date change.",
+      "Add or remove zones, and Copy the list to share it.",
+    ],
+    items: [
+      {
+        question: "Does it handle daylight saving time?",
+        answer:
+          "Yes. Offsets come from your browser's time-zone database, which follows each country's daylight-saving rules, past and future as currently scheduled. A time that does not exist because the clocks jumped forward, or happens twice because they went back, is flagged.",
+      },
+      {
+        question:
+          "Why do some cities appear under a region, like New York (America)?",
+        answer:
+          "Time zones are named after a representative city in their region, following the IANA time-zone database that every operating system and browser uses.",
+      },
+      {
+        question: "What does the +1 day next to a time mean?",
+        answer:
+          "That moment falls on the next calendar day in that zone, compared with the date you entered. −1 day means the previous day.",
+      },
+      {
+        question: "Is UTC the same as GMT?",
+        answer:
+          "For everyday purposes, yes: both have an offset of +00:00. London uses GMT in winter but British Summer Time (UTC+01:00) in summer, so convert to UTC, not London, when you need a fixed reference.",
+      },
+      {
+        question: "Is anything sent to a server?",
+        answer: "No. The conversion runs entirely in your browser.",
+      },
+    ],
+  },
+  "/tools/time/date-diff": {
+    about:
+      "Count the days between two dates, or find the date a number of days, weeks, months or years before or after another. The difference is shown in years, months and days, in total days, in weeks, and in business days (Monday to Friday), with the option to count the end date as well, as for a booking or leave. Dates are whole calendar days, so daylight saving never shifts a result, and month arithmetic follows the calendar: 31 January plus one month is the last day of February. It works for anything from a project deadline to someone's age. Everything runs locally in your browser.",
+    howToUse: [
+      "Choose Between dates or Add / subtract.",
+      "For a difference, enter the start and end dates; turn on Include end date to count both ends.",
+      "To shift a date, enter the start date, choose Add or Subtract, the amount and the unit.",
+      "Read the result as you type, and Copy it.",
+    ],
+    items: [
+      {
+        question: "Does the business day count include public holidays?",
+        answer:
+          "No. It counts Monday to Friday only, because holidays differ by country and region. Subtract any public holidays that fall in the range.",
+      },
+      {
+        question: "What does Include end date do?",
+        answer:
+          "It counts the end date as a whole day too. From Monday to Friday is 4 days without it and 5 with it, which is how hotel nights and leave days differ.",
+      },
+      {
+        question: "How are months counted?",
+        answer:
+          "From the start date, month by month. When the start day does not exist in a month, the last day of that month is used, so 31 January plus one month is 28 or 29 February, and the tool says so.",
+      },
+      {
+        question: "Can I calculate someone's age?",
+        answer:
+          "Yes. Use Between dates with the date of birth as the start and today as the end; the difference in years, months and days is the age.",
+      },
+      {
+        question: "Is anything sent to a server?",
+        answer: "No. The calculation runs entirely in your browser.",
       },
     ],
   },

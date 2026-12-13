@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-46 public tools
+51 public tools
 
 ## Routes by Category
 
@@ -47,6 +47,7 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/encode/rsa`
 - `/tools/encode/jwt-verify`
 - `/tools/encode/tls-cert`
+- `/tools/encode/totp`
 
 ### PDF (`/tools/category/pdf`)
 
@@ -63,6 +64,8 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/pdf/to-text`
 - `/tools/pdf/flatten`
 - `/tools/pdf/compare`
+- `/tools/pdf/page-numbers`
+- `/tools/pdf/watermark`
 
 ### Data (`/tools/category/data`)
 
@@ -90,6 +93,8 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 
 - `/tools/time/timestamp`
 - `/tools/time/cron`
+- `/tools/time/timezone`
+- `/tools/time/date-diff`
 
 ## What Counts as a Good Tool Here
 

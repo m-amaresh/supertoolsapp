@@ -47,6 +47,8 @@ interface ToolbarSelectBaseProps {
   value: string;
   onChange: (value: string) => void;
   options: readonly { value: string; label: string }[];
+  /** Shown while `value` matches no option, e.g. an "add" picker. */
+  placeholder?: string;
   className?: string;
 }
 
@@ -67,12 +69,13 @@ export function ToolbarSelect({
   options,
   id,
   ariaLabel,
+  placeholder,
   className = "",
 }: ToolbarSelectProps) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((opt) => (

@@ -115,6 +115,25 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   },
   { route: "/tools/network/cidr", fill: "10.0.0.0/24", refill: "10.0.1.0/24" },
   { route: "/tools/time/cron", fill: "* * * * *", refill: "0 * * * *" },
+  {
+    route: "/tools/time/timezone",
+    selector: "#tz-datetime",
+    fill: "2026-12-13T09:30",
+    refill: "2026-12-13T10:30",
+  },
+  {
+    // The start date is today, set on mount; the end date drives the result.
+    route: "/tools/time/date-diff",
+    selector: "#date-end",
+    fill: "2030-01-01",
+    refill: "2031-01-01",
+  },
+  {
+    route: "/tools/encode/totp",
+    selector: "#totp-secret",
+    fill: "JBSWY3DPEHPK3PXP",
+    refill: "GEZDGNBVGY3TQOJQ",
+  },
   { route: "/tools/time/timestamp", fill: "1704067200", refill: "1704067201" },
 
   // Manual tools. These were missing entirely, which is why an RSA focus
@@ -217,6 +236,16 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     route: "/tools/pdf/flatten",
     cannotDrive:
       "needs a real form PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/page-numbers",
+    cannotDrive:
+      "needs a real PDF set on a file input; driven to a real result in pdf-stamp.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/watermark",
+    cannotDrive:
+      "needs a real PDF set on a file input; driven to a real result in pdf-stamp.test.ts instead",
   },
   {
     route: "/tools/pdf/compare",

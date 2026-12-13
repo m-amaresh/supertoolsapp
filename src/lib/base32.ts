@@ -76,7 +76,8 @@ const PADDING_FOR_REMAINDER: Record<number, number> = {
 // Strict RFC 4648 decode: rejects lengths no encoder produces, padding
 // anywhere but the end (or the wrong amount of it), and leftover bits that
 // would otherwise be dropped silently.
-function decodeBytes(input: string): Uint8Array {
+/** Decode RFC 4648 Base32 to bytes. Whitespace and case are ignored. */
+export function decodeBase32Bytes(input: string): Uint8Array {
   const normalized = input.replace(/\s+/g, "").toUpperCase();
   const match = normalized.match(/^([A-Z2-7]*)(=*)$/);
   if (!match) {
@@ -124,12 +125,12 @@ export function decodeBase32(
   options: Base32DecodeOptions = {},
 ): string {
   const { outputEncoding = "utf8" } = options;
-  return sharedBytesToText(decodeBytes(input), outputEncoding);
+  return sharedBytesToText(decodeBase32Bytes(input), outputEncoding);
 }
 
 export function isValidBase32(input: string): boolean {
   try {
-    decodeBytes(input);
+    decodeBase32Bytes(input);
     return true;
   } catch {
     return false;

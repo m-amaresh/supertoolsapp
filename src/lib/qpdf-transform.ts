@@ -1,7 +1,8 @@
 /**
  * The contract with `public/pdf/qpdf-transform-worker.js`, shared by every
  * tool that is "one PDF in, one qpdf rewrite, one PDF out": compress, rotate,
- * metadata removal, page organizing and form flattening.
+ * metadata removal, page organizing, form flattening and stamping (page
+ * numbers, watermarks).
  *
  * Those tools differ only in the flags they pass and in what a failure means
  * to their reader, so the worker protocol, the encryption refusal and the
@@ -36,6 +37,7 @@ export type TransformOperation =
   | "metadata"
   | "organize"
   | "flatten"
+  | "stamp"
   | "check";
 
 /** What a `flatten` run found: form fields, and how many needed drawing. */
@@ -79,6 +81,8 @@ interface TransformWorkerRequest {
   bytes: ArrayBuffer;
   /** Flags, then `--`, then the input and output paths. */
   args: string[];
+  /** The stamp PDF a `stamp` run overlays; no other operation sends one. */
+  overlay?: ArrayBuffer;
 }
 
 /** Raw worker report; `interpretTransformResponse` classifies it. */
@@ -287,6 +291,7 @@ export function runTransform(
   bytes: Uint8Array,
   args: string[],
   wording: TransformWording,
+  overlay?: Uint8Array,
 ): { promise: Promise<TransformResult>; cancel: () => void } {
   // qpdf's UMD bundle requires a classic worker.
   const worker = new Worker(TRANSFORM_WORKER_URL);
@@ -314,8 +319,17 @@ export function runTransform(
   });
 
   const buffer = bytes.buffer as ArrayBuffer;
-  const request: TransformWorkerRequest = { op, bytes: buffer, args };
-  worker.postMessage(request, [buffer]);
+  const overlayBuffer = overlay?.buffer as ArrayBuffer | undefined;
+  const request: TransformWorkerRequest = {
+    op,
+    bytes: buffer,
+    args,
+    ...(overlayBuffer ? { overlay: overlayBuffer } : {}),
+  };
+  worker.postMessage(
+    request,
+    overlayBuffer ? [buffer, overlayBuffer] : [buffer],
+  );
 
   return {
     promise,

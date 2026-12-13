@@ -62,6 +62,14 @@ const ALIASES: Record<string, string[]> = {
     "es256",
   ],
   "/tools/encode/tls-cert": ["x509", "pem", "ssl certificate", "certificate"],
+  "/tools/encode/totp": [
+    "2fa",
+    "otp",
+    "authenticator",
+    "google authenticator",
+    "one time password",
+    "otpauth",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",
@@ -86,6 +94,14 @@ const ALIASES: Record<string, string[]> = {
   "/tools/pdf/to-text": ["pdf to txt", "extract text", "copy text from pdf"],
   "/tools/pdf/flatten": ["flatten form", "flatten annotations", "lock form"],
   "/tools/pdf/compare": ["diff pdf", "pdf diff", "pdf changes"],
+  "/tools/pdf/page-numbers": [
+    "number pages",
+    "pdf page numbers",
+    "pdf header",
+    "pdf footer",
+    "bates",
+  ],
+  "/tools/pdf/watermark": ["stamp pdf", "confidential", "draft stamp"],
   "/tools/data/json": ["prettify", "beautify", "json lint", "minify json"],
   "/tools/data/yaml": ["yml", "json to yaml"],
   "/tools/data/xml": ["xml lint", "prettify xml"],
@@ -127,6 +143,20 @@ const ALIASES: Record<string, string[]> = {
   "/tools/network/cidr": ["subnet", "netmask", "ip range", "ipv4", "ipv6"],
   "/tools/time/timestamp": ["epoch", "unix time", "date"],
   "/tools/time/cron": ["crontab", "schedule"],
+  "/tools/time/timezone": [
+    "timezone",
+    "time zones",
+    "world clock",
+    "utc converter",
+    "meeting planner",
+  ],
+  "/tools/time/date-diff": [
+    "days between dates",
+    "date calculator",
+    "business days",
+    "add days",
+    "age calculator",
+  ],
 };
 
 /**

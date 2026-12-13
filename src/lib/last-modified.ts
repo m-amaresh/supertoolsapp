@@ -27,12 +27,12 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/privacy": "2026-12-12",
   "/tools/category/generators": "2026-12-13",
   "/tools/category/encode-decode": "2026-11-07",
-  "/tools/category/crypto": "2026-11-20",
+  "/tools/category/crypto": "2026-12-13",
   "/tools/category/pdf": "2026-12-13",
   "/tools/category/data": "2026-12-13",
   "/tools/category/text": "2026-12-13",
   "/tools/category/network": "2026-09-05",
-  "/tools/category/time": "2026-11-07",
+  "/tools/category/time": "2026-12-13",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
 };

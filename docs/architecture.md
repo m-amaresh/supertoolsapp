@@ -49,7 +49,7 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 - **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, in a `ToolActions` row placed after the last field it reads and before the output. Where a mode turns a field into output — the signature in `rsa`'s and `jwt-verify`'s sign modes — the row moves above that field.
 - A button that recomputes what is already on screen is a lie about how the tool works. Do not add one.
 
-Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize` and `pdf-flatten` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
+Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize`, `pdf-flatten`, `pdf-page-numbers` and `pdf-watermark` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live. `totp` is live although it takes a secret: its code changes every 30 seconds, so a Generate button would only add a click; the secret is still never stored or sent.
 
 _Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use now` is a ghost input action that fills the input. `qrcode`'s `SVG` and `PNG` buttons export files rather than recomputing, and sit on the code's header once a code exists.
 
@@ -129,9 +129,10 @@ rewriting object numbers, resources and page trees without breaking any of it.
 is compiled to WebAssembly and driven directly.
 
 `pdf-unlock`, `pdf-encrypt`, `pdf-merge` and `pdf-split` each own a worker in
-`public/pdf/` and a module in `src/lib/`. The five tools that are one qpdf
+`public/pdf/` and a module in `src/lib/`. The seven tools that are one qpdf
 rewrite of one document — `pdf-compress`, `pdf-rotate`, `pdf-metadata`,
-`pdf-organize` and `pdf-flatten` — share a single worker, `qpdf-transform-worker.js`, with its protocol and
+`pdf-organize`, `pdf-flatten`, `pdf-page-numbers` and `pdf-watermark` —
+share a single worker, `qpdf-transform-worker.js`, with its protocol and
 interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
 the worker checks each operation's whole flag list against exactly what that
 tool's argument builder emits, so no combination outside the contract runs. What
@@ -230,6 +231,18 @@ Consequences worth knowing about:
   run refer to output pages, and a page listed twice becomes two page objects
   that can be rotated independently; all three were verified against the
   bundled engine.
+- **Stamping is a qpdf overlay of a PDF we write.** Page numbers and
+  watermarks are written by
+  [`src/lib/pdf-stamp.ts`](../src/lib/pdf-stamp.ts) into a small stamp PDF
+  (one page per page, standard Helvetica, nothing embedded), which the
+  worker's `stamp` operation lays over the document with `--overlay`. The
+  stamp is qpdf's _input_; the output is still qpdf's. Verified against the
+  bundled engine: qpdf fits each stamp page to the target's CropBox at scale 1
+  when the sizes match, centres it without scaling up when smaller, and turns
+  it to match the target's `/Rotate`. So each stamp page is built unrotated at
+  the page's displayed size (pdf.js's unscaled viewport), and text is laid out
+  as the reader sees the page. Text is limited to WinAnsiEncoding (Western
+  European); other characters are refused before the run.
 - **Raw qpdf output is scrubbed before display.** `--show-encryption` prints the
   document's user password when the owner password is the one supplied, so
   `redactQpdfSecrets` strips it before any output reaches the UI.

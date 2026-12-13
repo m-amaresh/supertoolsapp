@@ -11,7 +11,7 @@ Examples include:
 - pasted text
 - uploaded files handled by local tools
 - JSON, YAML, CSV, and diff input
-- tokens, secrets, ciphertext, and passphrases
+- tokens, secrets, ciphertext, and passphrases, including TOTP (2FA) secrets
 - generated passwords, passphrases, UUIDs and Nano IDs (the passphrase wordlist is a script chunk served from this origin, fetched when Passphrase mode is first chosen; which words you get is never sent anywhere)
 - PDF files, the passwords used to unlock or protect them, and the documents merged or split
 
@@ -126,7 +126,7 @@ contracts, statements, scans, photos — purely to staple pages together, pull
 them apart, shrink them or change their format.
 
 These do not. The tools that rewrite a PDF — remove or add a password, merge,
-split, compress, rotate, organize, flatten and strip metadata — read each file with
+split, compress, rotate, organize, flatten, number, watermark and strip metadata — read each file with
 `File.arrayBuffer()`, transfer it into a Web Worker, and process it there with
 a WebAssembly build of qpdf. PDF to Image draws pages with pdf.js on the page,
 PDF to Text and Compare PDFs read the text layer with pdf.js on the page, and

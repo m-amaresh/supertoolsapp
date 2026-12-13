@@ -4,12 +4,15 @@ import { faArrowDownAZ } from "@fortawesome/free-solid-svg-icons/faArrowDownAZ";
 import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
 import { faCalculator } from "@fortawesome/free-solid-svg-icons/faCalculator";
 import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays";
+import { faCalendarWeek } from "@fortawesome/free-solid-svg-icons/faCalendarWeek";
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
 import { faDatabase } from "@fortawesome/free-solid-svg-icons/faDatabase";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
+import { faDroplet } from "@fortawesome/free-solid-svg-icons/faDroplet";
+import { faEarthAmericas } from "@fortawesome/free-solid-svg-icons/faEarthAmericas";
 import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
 import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
@@ -23,7 +26,9 @@ import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
 import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
 import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
+import { faListOl } from "@fortawesome/free-solid-svg-icons/faListOl";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
+import { faMobileScreenButton } from "@fortawesome/free-solid-svg-icons/faMobileScreenButton";
 import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired";
 import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
 import { faParagraph } from "@fortawesome/free-solid-svg-icons/faParagraph";
@@ -79,6 +84,11 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   database: faDatabase,
   arrowDownAZ: faArrowDownAZ,
   paragraph: faParagraph,
+  listOl: faListOl,
+  droplet: faDroplet,
+  mobileScreen: faMobileScreenButton,
+  earthAmericas: faEarthAmericas,
+  calendarWeek: faCalendarWeek,
 };
 
 export function ToolIcon({

@@ -46,7 +46,12 @@ export type ToolIconKey =
   | "stamp"
   | "database"
   | "arrowDownAZ"
-  | "paragraph";
+  | "paragraph"
+  | "listOl"
+  | "droplet"
+  | "mobileScreen"
+  | "earthAmericas"
+  | "calendarWeek";
 
 export interface ToolDefinition {
   name: string;
@@ -264,6 +269,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 6,
     icon: "shield",
   },
+  {
+    name: "TOTP & 2FA Code Generator",
+    description: "Authenticator codes from a TOTP secret or otpauth link",
+    href: "/tools/encode/totp",
+    available: true,
+    featured: false,
+    sidebarCategory: "Crypto",
+    sidebarLabel: "TOTP / 2FA",
+    sidebarOrder: 7,
+    icon: "mobileScreen",
+  },
 
   // ── PDF ──
   {
@@ -409,6 +425,28 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "Compare PDFs",
     sidebarOrder: 13,
     icon: "gitCompareArrows",
+  },
+  {
+    name: "Add Page Numbers to PDF",
+    description: "Number pages or add a header or footer",
+    href: "/tools/pdf/page-numbers",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Page Numbers",
+    sidebarOrder: 14,
+    icon: "listOl",
+  },
+  {
+    name: "Add Watermark to PDF",
+    description: "Stamp text like CONFIDENTIAL across every page",
+    href: "/tools/pdf/watermark",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Watermark",
+    sidebarOrder: 15,
+    icon: "droplet",
   },
 
   // ── Data ──
@@ -583,6 +621,28 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 2,
     icon: "calendarDays",
   },
+  {
+    name: "Time Zone Converter",
+    description: "One date and time across time zones",
+    href: "/tools/time/timezone",
+    available: true,
+    featured: false,
+    sidebarCategory: "Time",
+    sidebarLabel: "Time Zones",
+    sidebarOrder: 3,
+    icon: "earthAmericas",
+  },
+  {
+    name: "Date Difference Calculator",
+    description: "Days between dates, or add and subtract time",
+    href: "/tools/time/date-diff",
+    available: true,
+    featured: false,
+    sidebarCategory: "Time",
+    sidebarLabel: "Date Calculator",
+    sidebarOrder: 4,
+    icon: "calendarWeek",
+  },
 ];
 
 export const homeTools = toolDefinitions
@@ -618,14 +678,14 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "crypto",
     heading: "Crypto Tools",
     description:
-      "Generate hashes and checksums, encrypt and decrypt with AES-GCM, sign and verify with RSA, verify and sign JWTs, and inspect TLS certificates — all locally in your browser.",
+      "Generate hashes and checksums, encrypt and decrypt with AES-GCM, sign and verify with RSA, verify and sign JWTs, inspect TLS certificates and generate TOTP 2FA codes — all locally in your browser.",
   },
   {
     name: "PDF",
     slug: "pdf",
     heading: "PDF Tools",
     description:
-      "Work with PDF files without uploading them. Merge, split, organize and compare documents, extract their text, flatten forms, add a password, or remove one from files you can already open — entirely inside your browser.",
+      "Work with PDF files without uploading them. Merge, split, organize and compare documents, extract their text, add page numbers or a watermark, flatten forms, add a password, or remove one from files you can already open — entirely inside your browser.",
   },
   {
     name: "Data",
@@ -653,7 +713,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "time",
     heading: "Time Tools",
     description:
-      "Work with time: convert Unix timestamps to and from dates, and parse cron expressions into human-readable schedules.",
+      "Work with time: convert Unix timestamps to and from dates, parse cron expressions, convert between time zones, and count the days between dates.",
   },
 ];
 

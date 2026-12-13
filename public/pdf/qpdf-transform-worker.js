@@ -1,6 +1,6 @@
 /**
  * Single-document transform worker: compress, rotate, strip metadata,
- * organize pages, flatten forms.
+ * organize pages, flatten forms, stamp page numbers and watermarks.
  *
  * Each of those tools is one qpdf rewrite of one PDF, so they share this
  * runner and differ only in the flags they send. Each operation has its own
@@ -32,6 +32,7 @@ const TRAILER_PATH = "trailer.json";
 const INFO_UPDATE_PATH = "info-update.json";
 const SCRATCH_JSON_PATH = "scratch.json";
 const FORM_UPDATE_PATH = "form-update.json";
+const STAMP_PATH = "stamp.pdf";
 
 const ROTATE_FOR_PAGES = /^--rotate=(?:\+90|\+180|-90):[1-9]\d*(?:,[1-9]\d*)*$/;
 const PAGE_LIST = /^[1-9]\d*(?:,[1-9]\d*)*$/;
@@ -80,6 +81,10 @@ const FLAGS_ALLOWED = {
       flags[pagesAt + 3] === "--"
     );
   },
+  // buildStampArgs in src/lib/pdf-stamp.ts: overlay the stamp PDF the
+  // request carries, page for page.
+  stamp: (flags) =>
+    sameList(flags, ["--overlay", STAMP_PATH, "--to=1-z", "--from=1-z", "--"]),
   // buildFlattenArgs in src/lib/pdf-flatten.ts
   flatten: (flags) =>
     sameList(flags, ["--generate-appearances", "--flatten-annotations=all"]),
@@ -291,6 +296,13 @@ self.onmessage = async (event) => {
     return;
   }
 
+  // Only a stamp run carries a second document, and it must carry one.
+  const hasOverlay = data.overlay instanceof ArrayBuffer;
+  if (hasOverlay !== (data.op === "stamp")) {
+    post("startup", -1, "Invalid transform arguments", null);
+    return;
+  }
+
   try {
     const qpdf = await initQpdf({
       locateFile: () => "/pdf/qpdf.wasm",
@@ -299,6 +311,9 @@ self.onmessage = async (event) => {
 
     drainOutput(); // discard any startup chatter
     qpdf.FS.writeFile(INPUT_PATH, new Uint8Array(data.bytes));
+    if (hasOverlay) {
+      qpdf.FS.writeFile(STAMP_PATH, new Uint8Array(data.overlay));
+    }
 
     // Pass 1: refuse encrypted input, so "remove the password first" can be
     // reported as itself rather than as a failed rewrite.
