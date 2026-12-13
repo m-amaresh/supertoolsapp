@@ -1,36 +1,10 @@
 # Technical Reference
 
-This page is the practical reference for maintainers. It collects the implementation details that are easy to forget and expensive to relearn.
-
-## Required Validation
-
-Run these before release and before merging meaningful changes:
-
-```bash
-pnpm lint
-pnpm test:run
-pnpm typecheck
-pnpm build
-pnpm test:e2e
-```
-
-`test:e2e` runs last: it starts a server against the build from the previous
-step and fails outright if there is no production build to serve. A green
-`test:run` on its own says nothing about layout, focus or announcements.
-
-## Runtime and Build Notes
-
-- Package manager: `pnpm` `12.29.0`, pinned only in `package.json`'s
-  `packageManager` field; CI reads it from there. The lockfile records the
-  version too, so commit the lockfile change that `pnpm install` produces.
-- Node: `26.15.0`, pinned in `.github/actions/setup/action.yml`, the setup
-  step every CI job shares. `package.json`'s
-  `engines` stays at `26.x`, the form Vercel uses to pick the runtime's major
-  version.
-- Framework: Next.js 16 App Router
-- TypeScript: `7`
-- Linting/formatting: Biome
-- Unit tests: Vitest
+The implementation details that are easy to forget and expensive to relearn:
+the shared hooks, the SEO system and the testing strategy. Commands and
+toolchain versions are in [Getting Started](getting-started.md); the rules for
+building on these are in the [Agent Guide](agent-guide.md); security rules are
+in its [section 8](agent-guide.md#8-security-rules).
 
 ## Shared Hooks
 
@@ -154,14 +128,6 @@ Important details:
 - **The 404 page has no canonical.** It sets `canonical: null`, so it cannot
   point search engines at the home page as a duplicate.
 
-## Security Baseline
-
-- Security headers and CSP are configured in [`next.config.ts`](../next.config.ts).
-- Do not use `dangerouslySetInnerHTML` or raw HTML injection patterns. The global error page uses pure inline styles for this reason.
-- Do not log sensitive payload content to analytics.
-- Keep claims about encryption, signatures, and verification accurate to the implemented behavior.
-- The global focus outline is suppressed in `globals.css` so that component-level `focus-visible:ring-*` styles are the sole source of focus indicators, preventing double-ring conflicts.
-
 ## Testing Strategy
 
 Most regression coverage lives next to the pure logic in [`src/lib`](../src/lib). That is intentional:
@@ -178,14 +144,3 @@ announcements, focus, consent ordering, reduced motion, and the PDF tools end
 to end — including comparisons of the page-selection parser against real qpdf
 output. They drive Chromium through `playwright-core` against the production
 build.
-
-## Tool Authoring Guidance
-
-When adding or refactoring a tool:
-
-1. put the transformation logic in `src/lib`
-2. keep the page focused on state and UI orchestration
-3. add limits for heavy work
-4. add or update tests
-5. wire SEO metadata and FAQ content if the route is public
-6. update docs when behavior changes materially

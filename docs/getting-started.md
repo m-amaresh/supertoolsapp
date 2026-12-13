@@ -1,11 +1,16 @@
 # Getting Started
 
-This guide covers the practical setup for running SuperTools locally and the few deployment details that matter early.
+Setup, commands, toolchain and deployment configuration. For where code goes
+and how to build a tool, see the [Agent Guide](agent-guide.md).
 
 ## Requirements
 
-- Node.js `26.15.0`
-- pnpm `12.29.0`
+- Node.js `26.15.0` — pinned in `.github/actions/setup/action.yml`, the setup
+  step every CI job shares. `package.json`'s `engines` stays at `26.x`, the
+  form Vercel uses to pick the runtime's major version.
+- pnpm `12.29.0` — pinned only in `package.json`'s `packageManager` field; CI
+  reads it from there. The lockfile records it too, so commit the lockfile
+  change `pnpm install` produces.
 
 ## Install and Run
 
@@ -14,44 +19,28 @@ pnpm install
 pnpm dev
 ```
 
-Then open `http://localhost:3100`.
+Then open `http://localhost:3100`. `dev` and `build` first copy the qpdf
+engine and the pdf.js worker into `public/` (see
+[Architecture](architecture.md#webassembly-and-the-pdf-tools)).
 
-## Everyday Commands
+## Commands
 
-```bash
-pnpm dev
-pnpm lint
-pnpm test:run
-pnpm typecheck
-pnpm build
-pnpm start
-```
+| Command          | Purpose                                      |
+| ---------------- | -------------------------------------------- |
+| `pnpm dev`       | Start dev server on port 3100                |
+| `pnpm build`     | Production build                             |
+| `pnpm start`     | Serve production build                       |
+| `pnpm lint`      | Lint and format check (Biome)                |
+| `pnpm format`    | Auto-format (Biome)                          |
+| `pnpm test:run`  | Unit tests (`src/lib`)                       |
+| `pnpm test:e2e`  | Browser tests (needs `pnpm build` first)     |
+| `pnpm typecheck` | Type-check without emitting                  |
 
-`pnpm test:run` covers `src/lib` only. The browser tests live behind
-`pnpm test:e2e` and need a production build first — they refuse to run against
-`next dev`, because the layout defects they guard are properties of the built
-CSS.
+`test:e2e` refuses to run against `next dev`: the layout defects it guards are
+properties of the built CSS. Install Chromium locally with
+`pnpm exec playwright-core install chromium` if needed.
 
-## What to Expect Locally
-
-- The app runs as a normal Next.js App Router project.
-- Tool payloads are processed client-side.
-- Theme supports three modes: light, dark, and system. System mode tracks the OS preference automatically. The header toggle switches between light and dark; the choice persists across sessions.
-
-## Environment Variables
-
-Local development works without a `.env` file. Deployments set:
-
-- `NEXT_PUBLIC_SITE_URL` — required
-- `NEXT_PUBLIC_GA_MEASUREMENT_ID` — optional; see [Privacy](privacy.md#google-analytics)
-
-### Why `NEXT_PUBLIC_SITE_URL` Matters
-
-SuperTools uses a shared site URL helper ([`src/lib/site.ts`](../src/lib/site.ts)) for canonical metadata, sitemap output, robots, and structured data. Locally it falls back to `http://localhost:3100`. On Vercel or in CI a build without it fails on purpose, because a localhost canonical in production would send every SEO signal to the wrong host.
-
-## Local Validation
-
-Before opening a PR or cutting a release, run:
+## Required Validation
 
 ```bash
 pnpm lint
@@ -61,12 +50,50 @@ pnpm build
 pnpm test:e2e
 ```
 
-`test:e2e` comes last because it serves the build produced by the step above it.
+All five must pass before merging. `test:e2e` comes last because it serves the
+build from the step before it. A green `test:run` on its own says nothing about
+layout, focus or announcements.
 
-## First Places to Look in the Code
+## Stack
 
-- [`src/app`](../src/app): routes, layouts, metadata, and global styles
-- [`src/components`](../src/components): shared shell and UI composition
-- [`src/lib`](../src/lib): transformation logic, helpers, and SEO support
-- [`src/hooks`](../src/hooks): shared client hooks
-- [`tests/e2e`](../tests/e2e): browser tests against the production build
+| Layer           | Technology                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Framework       | Next.js 16 (App Router), React 19                                                                       |
+| Language        | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                         |
+| Styling         | Tailwind CSS 4 + checked-in shadcn/ui components (no shadcn CLI needed)                                 |
+| Fonts           | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)       |
+| Icons           | Font Awesome 7 (tree-shaken path imports)                                                               |
+| Theming         | next-themes (light, dark, system)                                                                       |
+| Crypto          | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                   |
+| PDF             | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews and rendering                          |
+| Lint & Format   | Biome                                                                                                   |
+| Tests           | Vitest (unit); Vitest + playwright-core with Chromium (browser)                                         |
+| Deployment      | Vercel, with Vercel Analytics and Speed Insights                                                        |
+| Consent         | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/` |
+
+## Environment Variables
+
+Local development works without a `.env` file.
+
+| Variable                        | Purpose                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`          | HTTP(S) origin for canonicals, sitemap, robots and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`. |
+| `NEXT_PUBLIC_GITHUB_REPO_URL`   | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                            |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional direct GA4 ID such as `G-XXXXXXXXXX`. Missing or invalid IDs and Vercel previews disable Google, its CSP hosts and Silktide. See [Privacy](privacy.md#google-analytics). |
+
+A build without `NEXT_PUBLIC_SITE_URL` on Vercel or in CI fails on purpose: a
+localhost canonical in production would send every SEO signal to the wrong
+host.
+
+## CI
+
+The CI workflow runs on pushes to `preview` and pull requests targeting it,
+when source, public assets, tests, scripts, dependencies, build configuration
+or the workflow itself change. Documentation-only changes and pushes to `main`
+skip it; manual dispatch is available.
+
+- **Quality job:** Biome, TypeScript, unit tests.
+- **Build job:** sets the canonical origin and a placeholder GA4 ID, builds,
+  and runs the Chromium suite against `next start`. Without a GA4 ID the
+  browser suite skips GA-specific assertions, so use a test ID for local
+  consent checks.

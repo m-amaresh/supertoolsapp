@@ -1,78 +1,31 @@
 # Architecture
 
-SuperTools is a Next.js App Router application with a simple architectural rule: keep tool logic predictable, portable, and local to the browser whenever possible.
+This page records **why** SuperTools is built the way it is. The rules
+themselves, as a checklist, are in the [Agent Guide](agent-guide.md); the
+project map is in its [section 2](agent-guide.md#2-project-map) and the hooks
+API in the [Technical Reference](technical-reference.md#shared-hooks).
 
-## High-Level Shape
+## Core Decisions
 
-```text
-src/
-  app/                  Routes, layouts, metadata, global styles, tool pages
-  components/           App shell and reusable UI composition
-  components/ui/        shadcn/ui primitives
-  hooks/                Small reusable client hooks
-  lib/                  Pure logic, parsers, generators, SEO helpers, utilities
-
-public/pdf/             qpdf Web Workers, plus the engine copied in at build time
-public/pdfjs/           pdf.js worker for previews, copied in at build time
-tests/e2e/              Browser tests against the production build
-docs/                   Project documentation
-```
-
-## Main Layers
-
-### `src/lib`
-
-This is where most of the real work belongs:
-
-- encoders and decoders
-- parsers and formatters
-- generators
-- validation helpers
-- route metadata and SEO helpers
-
-The goal is to keep this layer mostly framework-independent and easy to test.
-
-### `src/app/tools`
-
-Tool pages live here. A page should mostly do orchestration:
-
-- manage UI state
-- call into `src/lib`
-- wire up field and run actions
-- render the shared scaffold consistently
-
-When tool logic starts getting large inside a page file, it usually belongs in `src/lib`.
-
-### `src/components`
-
-This layer holds:
-
-- the app shell
-- the header and sidebar
-- shared tool layout primitives
-- status and FAQ components
-- small reusable UI composition pieces
-
-### `src/hooks`
-
-The hook layer is intentionally small and focused:
-
-- [`useToolState`](../src/hooks/useToolState.ts) for common input/output/error state
-- [`useClipboard`](../src/hooks/useClipboard.ts) for clipboard actions and feedback
-- [`useAnnouncement`](../src/hooks/useAnnouncement.ts) for the result sentence a tool announces — `useAnnouncement` for live tools (debounced, with a change token) and `useAnnouncer` for manual ones (the form-based PDF tools derive theirs from run state instead; see the accessibility invariants)
-- [`useRunShortcut`](../src/hooks/useRunShortcut.ts) for the ⌘/Ctrl+Enter accelerator on manual tools, and `useFocusResult` for moving focus to the result
-- [`usePdfDocument`](../src/hooks/usePdfDocument.ts) for opening a PDF with pdf.js and releasing it, behind the page previews, viewer and merge thumbnails
-
-## Tool Page Pattern
-
-Most tools follow the same basic shape:
-
-1. initialize state
-2. call pure helpers from `src/lib`
-3. render the shared scaffold
-4. show success, warning, and error states clearly
-
-This consistency is deliberate. Users should not have to relearn the UI for every tool.
+- **Browser-first processing.** Every payload transformation runs on the
+  client. That is the privacy position ([Privacy](privacy.md)) and it keeps
+  tools fast and dependency-light: there is no backend to scale, secure or
+  trust.
+- **Logic below the page.** Tool logic lives in framework-independent modules
+  in `src/lib`, tested directly; pages only hold state and render the shared
+  scaffold. When a page grows logic, it moves down.
+- **One registry.** Names, categories, order and icons live in
+  `src/lib/tools.ts`, and the sidebar, directory, category hubs, sitemap,
+  search, analytics allowlist, headings and structured data all derive from
+  it, so they cannot disagree.
+- **Defensive limits.** Heavy work has guardrails and says so. A tool degrades
+  honestly instead of freezing the tab.
+- **SEO by convention.** Metadata, keywords, FAQ copy, canonicals, sitemap
+  dates and structured data are generated from shared helpers, never
+  hand-authored per route ([Technical Reference](technical-reference.md#seo-and-indexing)).
+- **Narrow scope.** No accounts, sync, backend processing or generic CMS
+  ([Tool Catalog](tool-catalog.md#non-goals)). Keeping the scope narrow is
+  part of how the app stays understandable.
 
 ## Tool UI Rules
 
@@ -164,29 +117,6 @@ These are settled and enforced; do not regress them.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
 - `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
 - Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight.
-
-## Shared Product Decisions
-
-### Browser-First Processing
-
-Core payload transformations are intended to run on the client. That supports the product’s privacy position and keeps most tools fast and dependency-light.
-
-### Defensive Limits
-
-Large inputs and heavy operations should have clear guardrails. A tool should degrade honestly instead of pretending everything is fine while freezing the tab.
-
-### SEO by Convention
-
-Metadata, tool intent keywords, FAQ content, canonical handling, sitemap output, and structured data are centralized instead of being hand-authored ad hoc on every route.
-
-Relevant files:
-
-- [`src/lib/seo.ts`](../src/lib/seo.ts)
-- [`src/lib/tool-seo.ts`](../src/lib/tool-seo.ts)
-- [`src/lib/site.ts`](../src/lib/site.ts)
-- [`src/lib/last-modified.ts`](../src/lib/last-modified.ts)
-- [`src/components/SeoFaq.tsx`](../src/components/SeoFaq.tsx)
-- [`src/components/ToolSeoFaqServer.tsx`](../src/components/ToolSeoFaqServer.tsx)
 
 ## WebAssembly and the PDF Tools
 
@@ -281,18 +211,3 @@ Consequences worth knowing about:
 - **Raw qpdf output is scrubbed before display.** `--show-encryption` prints the
   document's user password when the owner password is the one supplied, so
   `redactQpdfSecrets` strips it before any output reaches the UI.
-
-## App Shell and Runtime Concerns
-
-- The global shell lives in [`src/components/AppShell.tsx`](../src/components/AppShell.tsx).
-- Light, dark, and system themes are handled by `next-themes`. System mode tracks the OS preference and updates live when it changes.
-- Security headers and CSP are set in [`next.config.ts`](../next.config.ts).
-
-## What This App Does Not Try to Be
-
-- a multi-user platform
-- a cloud sync product
-- a backend processing service
-- a generic CMS for arbitrary tool pages
-
-Keeping the scope narrow is part of how the app stays understandable.

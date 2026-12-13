@@ -83,8 +83,10 @@ of purpose or notice. Preserve a dated copy of each notice and configuration.
    browser history events**. Keep other reviewed measurement features enabled.
    The app sets `send_page_view: false` and sends an explicit `page_view` on
    initial render and each pathname change. [Google's page view guide](https://developers.google.com/analytics/devguides/collection/ga4/views)
-   explains why the stream setting is also required. Confirm one event per
-   destination in DebugView, including Back and Forward. Query and hash
+   explains why the stream setting is also required; leaving it on
+   double-counts navigation. Confirm one event per destination in DebugView,
+   including Back and Forward, with a `page_location` matching the
+   destination. Query and hash
    changes should not trigger a new view. The app sends no manual scroll,
    outbound click or file download events.
 2. Disable site search and form interactions. Disable automatic user-provided
@@ -160,9 +162,10 @@ never stored — it lives in page memory and is gone when you close the tab.
 
 That does not change the privacy model, but it is still worth being explicit about what the app stores locally.
 
-## Practical Contributor Rules
+## Contributor Rules
 
-- do not send payloads to remote APIs without an explicit product decision
-- do not log secrets or raw content
-- do not make privacy claims broader than the implementation
-- when a tool has caveats, explain them in the UI and docs
+The rules that keep this promise — no payloads to remote services, no logging
+of content, no claims broader than the code — are in the
+[Agent Guide](agent-guide.md#1-ground-rules) and its
+[security](agent-guide.md#8-security-rules) and
+[analytics](agent-guide.md#7-seo-routing-and-analytics-rules) sections.

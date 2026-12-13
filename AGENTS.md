@@ -1,3 +1,7 @@
+# Agent instructions
+
+**Before adding a tool, refactoring, or changing any UI, read [docs/agent-guide.md](docs/agent-guide.md) and follow it.** It is the binding rulebook for this site: architecture, the tool page layout and interaction rules, the design system, SEO and privacy wiring, tests, and the definition of done. A tool's logic is its own; everything else follows the guide. If the guide and the code disagree, fix both in the same change rather than working around it.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
