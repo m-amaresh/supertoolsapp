@@ -88,6 +88,24 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/text/lorem", action: "Generate" },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
+    route: "/tools/text/lines",
+    selector: "#lines-input",
+    fill: "b\na\nb",
+    refill: "c\na\nc",
+  },
+  {
+    route: "/tools/text/count",
+    selector: "#count-input",
+    fill: "hello world",
+    refill: "hello there world",
+  },
+  {
+    route: "/tools/data/sql",
+    selector: "#sql-input",
+    fill: "select a from t",
+    refill: "select b from t",
+  },
+  {
     // A pattern must exist before a test string can produce a result.
     route: "/tools/text/regex",
     selector: "#regex-test-string",
@@ -184,5 +202,25 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     route: "/tools/pdf/metadata",
     cannotDrive:
       "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/organize",
+    cannotDrive:
+      "needs a real PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/to-text",
+    cannotDrive:
+      "needs a real PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/flatten",
+    cannotDrive:
+      "needs a real form PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+  },
+  {
+    route: "/tools/pdf/compare",
+    cannotDrive:
+      "needs two real PDFs set on file inputs; driven to a real result in pdf-new-tools.test.ts instead",
   },
 ];

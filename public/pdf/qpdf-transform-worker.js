@@ -1,5 +1,6 @@
 /**
- * Single-document transform worker: compress, rotate, strip metadata.
+ * Single-document transform worker: compress, rotate, strip metadata,
+ * organize pages, flatten forms.
  *
  * Each of those tools is one qpdf rewrite of one PDF, so they share this
  * runner and differ only in the flags they send. Each operation has its own
@@ -29,6 +30,11 @@ const INPUT_PATH = "in.pdf";
 const OUTPUT_PATH = "out.pdf";
 const TRAILER_PATH = "trailer.json";
 const INFO_UPDATE_PATH = "info-update.json";
+const SCRATCH_JSON_PATH = "scratch.json";
+const FORM_UPDATE_PATH = "form-update.json";
+
+const ROTATE_FOR_PAGES = /^--rotate=(?:\+90|\+180|-90):[1-9]\d*(?:,[1-9]\d*)*$/;
+const PAGE_LIST = /^[1-9]\d*(?:,[1-9]\d*)*$/;
 
 const LOSSLESS = [
   "--object-streams=generate",
@@ -58,6 +64,25 @@ const FLAGS_ALLOWED = {
   metadata: (flags) => sameList(flags, ["--remove-info", "--remove-metadata"]),
   // checkUnencrypted in src/lib/qpdf-transform.ts: inspect only, no output.
   check: (flags) => flags.length === 0,
+  // buildOrganizeArgs in src/lib/pdf-organize.ts: up to one rotation per
+  // angle, each naming output pages, then the page order.
+  organize: (flags) => {
+    const pagesAt = flags.indexOf("--pages");
+    if (pagesAt < 0 || pagesAt > 3) return false;
+    const rotations = flags.slice(0, pagesAt);
+    const angles = rotations.map((flag) => flag.slice(9, flag.indexOf(":")));
+    return (
+      rotations.every((flag) => ROTATE_FOR_PAGES.test(flag)) &&
+      new Set(angles).size === angles.length &&
+      flags.length === pagesAt + 4 &&
+      flags[pagesAt + 1] === "." &&
+      PAGE_LIST.test(flags[pagesAt + 2]) &&
+      flags[pagesAt + 3] === "--"
+    );
+  },
+  // buildFlattenArgs in src/lib/pdf-flatten.ts
+  flatten: (flags) =>
+    sameList(flags, ["--generate-appearances", "--flatten-annotations=all"]),
 };
 
 function sameList(a, b) {
@@ -84,8 +109,8 @@ function succeeded(exitCode) {
   return exitCode === 0 || exitCode === 3;
 }
 
-function post(stage, exitCode, output, bytes) {
-  const message = { stage, exitCode, output, bytes };
+function post(stage, exitCode, output, bytes, info) {
+  const message = { stage, exitCode, output, bytes, info };
   self.postMessage(message, bytes ? { transfer: [bytes] } : undefined);
 }
 
@@ -143,6 +168,112 @@ function removeInfoUpdate(qpdf) {
   };
 }
 
+/** qpdf names objects "5 0 R"; --json-object takes "5,0". */
+function objectArg(ref) {
+  const match = /^(\d+) (\d+) R$/.exec(ref);
+  return match ? `--json-object=${match[1]},${match[2]}` : null;
+}
+
+/** Run qpdf's JSON output for the given selectors and parse the file it writes. */
+function readJson(qpdf, selectors) {
+  const code = qpdf.callMain([
+    "--json-output",
+    ...selectors,
+    "--",
+    INPUT_PATH,
+    SCRATCH_JSON_PATH,
+  ]);
+  const output = drainOutput();
+  if (!succeeded(code)) throw new Error(output || `qpdf exited ${code}`);
+  return JSON.parse(
+    new TextDecoder().decode(qpdf.FS.readFile(SCRATCH_JSON_PATH)),
+  ).qpdf[1];
+}
+
+/**
+ * Prepare a form for flattening.
+ *
+ * qpdf flattens a field by drawing its appearance stream into the page, and
+ * generates missing appearances only when the form sets /NeedAppearances. A
+ * filled text or choice field with no appearance and no such flag would
+ * otherwise vanish: its form goes and nothing is drawn. So when such a field
+ * exists, set /NeedAppearances through qpdf's own JSON update and let
+ * --generate-appearances draw it. Fields that already have appearances are
+ * left to them unless the flag is needed for another field, in which case
+ * qpdf regenerates text and choice appearances it understands.
+ *
+ * Returns the update path to pass, if any, and counts for the result.
+ */
+function prepareFlatten(qpdf) {
+  // To a file, not stdout: qpdf cannot switch stdout to JSON once the
+  // encryption check has printed there.
+  const code = qpdf.callMain([
+    "--json",
+    "--json-key=acroform",
+    "--",
+    INPUT_PATH,
+    SCRATCH_JSON_PATH,
+  ]);
+  const output = drainOutput();
+  if (!succeeded(code)) throw new Error(output || `qpdf exited ${code}`);
+  const form = JSON.parse(
+    new TextDecoder().decode(qpdf.FS.readFile(SCRATCH_JSON_PATH)),
+  ).acroform;
+  const fields = Array.isArray(form?.fields) ? form.fields : [];
+  const info = { fields: fields.length, generated: 0 };
+  if (!form?.hasacroform || form.needappearances) return { info, update: null };
+
+  const filled = fields.filter(
+    (field) =>
+      (field.istext || field.ischoice) &&
+      typeof field.value === "string" &&
+      field.value !== "u:" &&
+      field.value !== "",
+  );
+  const refs = [
+    ...new Set(filled.map((field) => field.annotation?.object).filter(Boolean)),
+  ];
+  const selectors = refs.map(objectArg).filter(Boolean);
+  if (selectors.length === 0) return { info, update: null };
+
+  const widgets = readJson(qpdf, selectors);
+  const missing = refs.filter((ref) => !widgets[`obj:${ref}`]?.value?.["/AP"]);
+  if (missing.length === 0) return { info, update: null };
+
+  const rootRef = readJson(qpdf, ["--json-object=trailer"]).trailer?.value?.[
+    "/Root"
+  ];
+  const rootSelector = typeof rootRef === "string" && objectArg(rootRef);
+  if (!rootSelector)
+    throw new Error("qpdf could not find the document catalog.");
+  const rootKey = `obj:${rootRef}`;
+  const root = readJson(qpdf, [rootSelector])[rootKey];
+  const acroForm = root?.value?.["/AcroForm"];
+
+  let update;
+  if (typeof acroForm === "string") {
+    const formSelector = objectArg(acroForm);
+    if (!formSelector) throw new Error("qpdf could not read the form.");
+    const formKey = `obj:${acroForm}`;
+    const formObject = readJson(qpdf, [formSelector])[formKey];
+    if (!formObject?.value) throw new Error("qpdf could not read the form.");
+    formObject.value["/NeedAppearances"] = true;
+    update = { [formKey]: formObject };
+  } else if (acroForm && typeof acroForm === "object") {
+    acroForm["/NeedAppearances"] = true;
+    update = { [rootKey]: root };
+  } else {
+    return { info, update: null };
+  }
+
+  qpdf.FS.writeFile(
+    FORM_UPDATE_PATH,
+    JSON.stringify({ qpdf: [{ jsonversion: 2 }, update] }),
+  );
+  info.generated = missing.length;
+  return { info, update: FORM_UPDATE_PATH };
+}
+
 self.onmessage = async (event) => {
   // Dedicated worker messages have an empty origin.
   if (event.origin !== "" && event.origin !== self.location.origin) {
@@ -188,6 +319,20 @@ self.onmessage = async (event) => {
     }
 
     let runArgs = data.args;
+    let info;
+    if (data.op === "flatten") {
+      let prepared;
+      try {
+        prepared = prepareFlatten(qpdf);
+      } catch (error) {
+        post("run", -1, error?.message ? error.message : String(error), null);
+        return;
+      }
+      info = prepared.info;
+      if (prepared.update) {
+        runArgs = [`--update-from-json=${prepared.update}`, ...data.args];
+      }
+    }
     if (data.op === "metadata") {
       // --remove-info deliberately keeps /ModDate, so a "metadata remover"
       // built on it alone leaves a timestamp behind. Remove the Info
@@ -214,7 +359,7 @@ self.onmessage = async (event) => {
     const copy = new Uint8Array(result.length);
     copy.set(result);
 
-    post("run", runCode, runOutput, copy.buffer);
+    post("run", runCode, runOutput, copy.buffer, info);
   } catch (error) {
     const detail = drainOutput();
     const message = error?.message ? error.message : String(error);

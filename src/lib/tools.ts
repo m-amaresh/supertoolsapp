@@ -40,7 +40,13 @@ export type ToolIconKey =
   | "fileImage"
   | "images"
   | "eraser"
-  | "signature";
+  | "signature"
+  | "tableCells"
+  | "fileLines"
+  | "stamp"
+  | "database"
+  | "arrowDownAZ"
+  | "paragraph";
 
 export interface ToolDefinition {
   name: string;
@@ -360,6 +366,50 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 9,
     icon: "eraser",
   },
+  {
+    name: "Organize PDF Pages",
+    description: "Reorder, rotate, duplicate and delete pages",
+    href: "/tools/pdf/organize",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Organize Pages",
+    sidebarOrder: 10,
+    icon: "tableCells",
+  },
+  {
+    name: "PDF to Text Converter",
+    description: "Extract the text from a PDF as plain text",
+    href: "/tools/pdf/to-text",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "PDF to Text",
+    sidebarOrder: 11,
+    icon: "fileLines",
+  },
+  {
+    name: "Flatten PDF",
+    description: "Turn form fields and annotations into page content",
+    href: "/tools/pdf/flatten",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Flatten",
+    sidebarOrder: 12,
+    icon: "stamp",
+  },
+  {
+    name: "Compare PDFs",
+    description: "Find text changes between two PDF versions",
+    href: "/tools/pdf/compare",
+    available: true,
+    featured: false,
+    sidebarCategory: "PDF",
+    sidebarLabel: "Compare PDFs",
+    sidebarOrder: 13,
+    icon: "gitCompareArrows",
+  },
 
   // ── Data ──
   {
@@ -428,6 +478,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 6,
     icon: "palette",
   },
+  {
+    name: "SQL Formatter",
+    description: "Pretty-print SQL for ten dialects",
+    href: "/tools/data/sql",
+    available: true,
+    featured: false,
+    sidebarCategory: "Data",
+    sidebarLabel: "SQL Formatter",
+    sidebarOrder: 7,
+    icon: "database",
+  },
 
   // ── Text ──
   {
@@ -462,6 +523,28 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "Regex Tester",
     sidebarOrder: 3,
     icon: "asterisk",
+  },
+  {
+    name: "Sort Lines & Remove Duplicates",
+    description: "Sort, dedupe, trim and reverse lines",
+    href: "/tools/text/lines",
+    available: true,
+    featured: false,
+    sidebarCategory: "Text",
+    sidebarLabel: "Line Tools",
+    sidebarOrder: 4,
+    icon: "arrowDownAZ",
+  },
+  {
+    name: "Word & Character Counter",
+    description: "Words, characters, sentences and reading time",
+    href: "/tools/text/count",
+    available: true,
+    featured: false,
+    sidebarCategory: "Text",
+    sidebarLabel: "Word Counter",
+    sidebarOrder: 5,
+    icon: "paragraph",
   },
 
   // ── Network ──
@@ -542,21 +625,21 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "pdf",
     heading: "PDF Tools",
     description:
-      "Work with PDF files without uploading them. Merge documents, split out pages, add a password, or remove one from files you can already open — entirely inside your browser.",
+      "Work with PDF files without uploading them. Merge, split, organize and compare documents, extract their text, flatten forms, add a password, or remove one from files you can already open — entirely inside your browser.",
   },
   {
     name: "Data",
     slug: "data",
     heading: "Data Tools",
     description:
-      "Format, validate, and convert structured data: JSON, YAML, XML, CSV/TSV, number bases, and color formats.",
+      "Format, validate, and convert structured data: JSON, YAML, XML, CSV/TSV, SQL, number bases, and color formats.",
   },
   {
     name: "Text",
     slug: "text",
     heading: "Text Tools",
     description:
-      "Compare, transform, and test text with a diff checker, case converter, and live regex tester.",
+      "Compare, transform, count and test text with a diff checker, case converter, line sorter, word counter and live regex tester.",
   },
   {
     name: "Network",

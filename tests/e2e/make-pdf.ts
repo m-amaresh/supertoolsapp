@@ -127,3 +127,72 @@ export function makeCjkPdf(): Buffer {
   body += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(body, "latin1");
 }
+
+/** Write numbered objects (1-based) into a PDF with a correct xref table. */
+function assemble(objects: string[]): Buffer {
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  body += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
+}
+
+/**
+ * One page with one filled text field whose value is `value`.
+ *
+ * - `appearance`: the widget carries an /AP stream drawing the value, as a
+ *   viewer writes when someone fills the form. Without it, the value exists
+ *   only in /V — the case the flattener has to draw itself.
+ * - `indirectForm`: the /AcroForm dictionary is its own object rather than
+ *   inline in the catalog; the flattener's update must handle both.
+ * - `needAppearances`: the form already asks viewers to draw fields.
+ */
+export function makeFormPdf({
+  value = "FIELDVALUE",
+  appearance = false,
+  indirectForm = false,
+  needAppearances = false,
+}: {
+  value?: string;
+  appearance?: boolean;
+  indirectForm?: boolean;
+  needAppearances?: boolean;
+} = {}): Buffer {
+  const page = "BT /F1 12 Tf 20 150 Td (Form page) Tj ET\n";
+  const drawn = `/Tx BMC BT /Helv 12 Tf 2 8 Td (${value}) Tj ET EMC\n`;
+  const form = `<<${needAppearances ? "/NeedAppearances true" : ""}/Fields[5 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>`;
+  const objects = [
+    `<</Type/Catalog/Pages 2 0 R/AcroForm ${indirectForm ? "8 0 R" : form}>>`,
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Annots[5 0 R]/Resources<</Font<</F1 6 0 R>>>>>>",
+    `<</Length ${page.length}>>\nstream\n${page}endstream`,
+    `<</Type/Annot/Subtype/Widget/FT/Tx/T(name)/V(${value})/Rect[20 50 180 80]/F 4/P 3 0 R/DA(/Helv 12 Tf 0 g)${appearance ? "/AP<</N 7 0 R>>" : ""}>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    `<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Resources<</Font<</Helv 6 0 R>>>>/Length ${drawn.length}>>\nstream\n${drawn}endstream`,
+    form,
+  ];
+  return assemble(objects);
+}
+
+/** Pages that carry only vector shapes and no text, like a scan would. */
+export function makeTextlessPdf(pageCount: number): Buffer {
+  const content = "0 0 1 rg 20 20 160 160 re f\n";
+  const kids = Array.from({ length: pageCount }, (_, i) => `${4 + i} 0 R`);
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${pageCount}>>`,
+    `<</Length ${content.length}>>\nstream\n${content}endstream`,
+    ...kids.map(
+      () => "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 3 0 R>>",
+    ),
+  ];
+  return assemble(objects);
+}

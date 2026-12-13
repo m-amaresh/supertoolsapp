@@ -49,7 +49,7 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 - **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, in a `ToolActions` row placed after the last field it reads and before the output. Where a mode turns a field into output — the signature in `rsa`'s and `jwt-verify`'s sign modes — the row moves above that field.
 - A button that recomputes what is already on screen is a lie about how the tool works. Do not add one.
 
-Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
+Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize` and `pdf-flatten` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live.
 
 _Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use now` is a ghost input action that fills the input. `qrcode`'s `SVG` and `PNG` buttons export files rather than recomputing, and sit on the code's header once a code exists.
 
@@ -57,7 +57,7 @@ _Conforming._ No live tool carries a filled button that recomputes what is alrea
 
 **Split when the tool turns one text into another; stacked when the output is a set of values.**
 
-Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `json`, `yaml`, `xml`, `csv`, `diff`, `escape` and the paired encoders `base64`, `base32`, `base58`, `hex` and `url`. Stacked suits several results the user picks from — hashes, checksums, case conversion, CIDR details. Split layouts collapse to stacked below `md`.
+Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `json`, `yaml`, `xml`, `csv`, `sql`, `lines`, `diff`, `escape` and the paired encoders `base64`, `base32`, `base58`, `hex` and `url`. Stacked suits several results the user picks from — hashes, checksums, case conversion, CIDR details. Split layouts collapse to stacked below `md`.
 
 In a split layout the output's header is always rendered, so it does not move when a result appears; an empty output is covered by `ToolEmptyState overlay` and its read-only field leaves the tab order (`tabIndex={output ? undefined : -1}`). Editors start at `min-h-40` on phones and grow with their content, so a one-line input leaves the output and its `Copy` on the first screen.
 
@@ -129,9 +129,9 @@ rewriting object numbers, resources and page trees without breaking any of it.
 is compiled to WebAssembly and driven directly.
 
 `pdf-unlock`, `pdf-encrypt`, `pdf-merge` and `pdf-split` each own a worker in
-`public/pdf/` and a module in `src/lib/`. The three tools that are one qpdf
-rewrite of one document — `pdf-compress`, `pdf-rotate` and `pdf-metadata` —
-share a single worker, `qpdf-transform-worker.js`, with its protocol and
+`public/pdf/` and a module in `src/lib/`. The five tools that are one qpdf
+rewrite of one document — `pdf-compress`, `pdf-rotate`, `pdf-metadata`,
+`pdf-organize` and `pdf-flatten` — share a single worker, `qpdf-transform-worker.js`, with its protocol and
 interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
 the worker checks each operation's whole flag list against exactly what that
 tool's argument builder emits, so no combination outside the contract runs. What
@@ -153,7 +153,8 @@ pdf.js only reads; every byte of PDF output comes from qpdf.
 pdf.js must not be the one to decide whether a file may be used: it opens a
 PDF protected only by an owner password, and can report unreadable
 permissions as none. So the tools that preview, render or read a PDF —
-rotate, PDF to image, metadata — pass the chosen file through
+rotate, PDF to image, metadata, organize, PDF to text and compare — pass the
+chosen file through
 [`useCheckedPdf`](../src/hooks/useCheckedPdf.ts) first, which runs the
 transform worker's `check` operation (`--show-encryption` and nothing else).
 Only a file qpdf clears is handed to pdf.js.
@@ -208,6 +209,27 @@ Consequences worth knowing about:
   as JPEG or deflated with `CompressionStream`. The e2e suite runs the output
   through `qpdf --check`, since a hand-written xref table that is slightly
   wrong still opens in forgiving viewers.
+- **This build of qpdf does not recover damaged files.** Native qpdf rebuilds
+  a broken cross-reference table when it reads one; the bundled WebAssembly
+  build stops at the first bad offset with exit 2 (verified with a wrong
+  `startxref`, shifted object offsets and a missing xref table). Its recovery
+  is triggered by catching its own parse exception, which this build does not
+  do. That is why there is no "Repair PDF" tool: it would refuse exactly the
+  files people bring to it. Revisit if the engine is rebuilt with exception
+  handling.
+- **Flattening draws only fields that have an appearance.**
+  `--flatten-annotations` draws each annotation's appearance stream, and
+  `--generate-appearances` creates missing ones only when the form sets
+  `/NeedAppearances`. A filled text or choice field saved without either would
+  otherwise disappear. So for the `flatten` operation the worker reads the form
+  as JSON first and, if such a field exists, sets `/NeedAppearances` through
+  `--update-from-json` (the same technique as metadata removal) before the run.
+  It reports how many fields it found and how many it had to draw.
+- **Organizing uses `--pages .`, not `--empty`.** Starting from the input keeps
+  its catalog (outlines, metadata, forms). `--rotate` page numbers in the same
+  run refer to output pages, and a page listed twice becomes two page objects
+  that can be rotated independently; all three were verified against the
+  bundled engine.
 - **Raw qpdf output is scrubbed before display.** `--show-encryption` prints the
   document's user password when the owner password is the one supplied, so
   `redactQpdfSecrets` strips it before any output reaches the UI.

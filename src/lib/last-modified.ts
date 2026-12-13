@@ -28,9 +28,9 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/generators": "2026-12-13",
   "/tools/category/encode-decode": "2026-11-07",
   "/tools/category/crypto": "2026-11-20",
-  "/tools/category/pdf": "2026-12-10",
+  "/tools/category/pdf": "2026-12-13",
   "/tools/category/data": "2026-12-13",
-  "/tools/category/text": "2026-09-05",
+  "/tools/category/text": "2026-12-13",
   "/tools/category/network": "2026-09-05",
   "/tools/category/time": "2026-11-07",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
@@ -38,6 +38,13 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/ids/uuid": "2026-12-13",
   "/tools/ids/password": "2026-12-13",
   "/tools/data/color": "2026-12-13",
+  "/tools/pdf/organize": "2026-12-13",
+  "/tools/pdf/to-text": "2026-12-13",
+  "/tools/pdf/flatten": "2026-12-13",
+  "/tools/pdf/compare": "2026-12-13",
+  "/tools/data/sql": "2026-12-13",
+  "/tools/text/lines": "2026-12-13",
+  "/tools/text/count": "2026-12-13",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));

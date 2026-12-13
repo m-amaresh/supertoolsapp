@@ -126,10 +126,11 @@ contracts, statements, scans, photos — purely to staple pages together, pull
 them apart, shrink them or change their format.
 
 These do not. The tools that rewrite a PDF — remove or add a password, merge,
-split, compress, rotate and strip metadata — read each file with
+split, compress, rotate, organize, flatten and strip metadata — read each file with
 `File.arrayBuffer()`, transfer it into a Web Worker, and process it there with
 a WebAssembly build of qpdf. PDF to Image draws pages with pdf.js on the page,
-and Image to PDF assembles the document in the page's own JavaScript.
+PDF to Text and Compare PDFs read the text layer with pdf.js on the page, and
+Image to PDF assembles the document in the page's own JavaScript.
 Specifically:
 
 - neither the PDFs, the images nor any password is ever sent over the network

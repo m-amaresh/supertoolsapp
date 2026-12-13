@@ -74,3 +74,24 @@ describe("qpdf-transform: pdfStem", () => {
     expect(pdfStem(".pdf")).toBe("document");
   });
 });
+
+describe("qpdf-transform: info passthrough", () => {
+  it("carries the worker's flatten counts on success", () => {
+    const result = interpretTransformResponse(
+      response({
+        bytes: new Uint8Array([1]).buffer,
+        info: { fields: 3, generated: 1 },
+      }),
+      WORDING,
+    );
+    expect(result.ok && result.info).toEqual({ fields: 3, generated: 1 });
+  });
+
+  it("omits info when the worker sends none", () => {
+    const result = interpretTransformResponse(
+      response({ bytes: new Uint8Array([1]).buffer }),
+      WORDING,
+    );
+    expect(result.ok && "info" in result).toBe(false);
+  });
+});

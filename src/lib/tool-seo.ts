@@ -267,6 +267,48 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "pdf xmp metadata",
     "clean pdf metadata",
   ],
+  "/tools/pdf/organize": [
+    "organize pdf pages",
+    "reorder pdf pages",
+    "delete pages from pdf",
+    "rearrange pdf",
+  ],
+  "/tools/pdf/to-text": [
+    "pdf to text",
+    "extract text from pdf",
+    "pdf to txt",
+    "convert pdf to text",
+  ],
+  "/tools/pdf/flatten": [
+    "flatten pdf",
+    "flatten pdf form",
+    "flatten pdf annotations",
+    "make pdf form uneditable",
+  ],
+  "/tools/pdf/compare": [
+    "compare pdf",
+    "compare two pdf files",
+    "pdf diff",
+    "find differences between pdfs",
+  ],
+  "/tools/data/sql": [
+    "sql formatter",
+    "sql beautifier",
+    "format sql online",
+    "sql pretty print",
+  ],
+  "/tools/text/lines": [
+    "remove duplicate lines",
+    "sort lines alphabetically",
+    "sort text lines",
+    "dedupe lines",
+  ],
+  "/tools/text/count": [
+    "word counter",
+    "character counter",
+    "word count tool",
+    "reading time calculator",
+  ],
 };
 
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
@@ -1949,6 +1991,271 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Does merging reduce the quality of the pages?",
         answer:
           "No. Pages are copied, not re-rendered, so text stays selectable and images keep their original resolution. The file size may differ slightly from the sum of the inputs because streams are rewritten and shared resources are consolidated.",
+      },
+    ],
+  },
+  "/tools/pdf/organize": {
+    about:
+      "Rearrange the pages of a PDF without uploading it. Every page is shown as a thumbnail you can move earlier or later, turn left or right, duplicate or delete, and the result is saved as a new PDF. Pages are copied rather than redrawn, so text stays selectable, images keep their resolution, and links and form fields come through intact. The document is rewritten by a WebAssembly build of qpdf running in your browser, so it never leaves your device.",
+    howToUse: [
+      "Drop a PDF onto the page or choose a file.",
+      "Use the buttons under each thumbnail to move, rotate, duplicate or delete that page; click a thumbnail to open the page.",
+      "Click Reset to go back to the original order if you change your mind.",
+      "Click Save PDF, then Download the organized file.",
+    ],
+    items: [
+      {
+        question: "Is there a page limit?",
+        answer:
+          "Yes: up to 200 pages, and files up to 100 MB. Every page has to be shown and movable, which stops being practical beyond that. For a longer document, use the PDF Splitter to extract the part you need first, then organize it here.",
+      },
+      {
+        question: "Does rotating a page here redraw it?",
+        answer:
+          "No. The rotation is added to the page's existing orientation, exactly as the thumbnail shows it, and the page content itself is untouched.",
+      },
+      {
+        question: "What happens to bookmarks and links?",
+        answer:
+          "The document's own outline, metadata and form are kept. A bookmark or link that pointed at a page you deleted no longer leads anywhere, and a duplicated page is a separate copy that links do not point to.",
+      },
+      {
+        question: "Can I organize a password-protected PDF?",
+        answer:
+          "Not directly. Remove the password first with the PDF Password Remover, then organize the result. Encrypted files are refused rather than having their protection silently dropped.",
+      },
+      {
+        question: "Is my PDF uploaded?",
+        answer:
+          "No. The file is read and rewritten entirely in your browser. Nothing is sent to a server.",
+      },
+    ],
+  },
+  "/tools/pdf/to-text": {
+    about:
+      "Extract the text from a PDF so you can copy it, search it or save it as a .txt file. The tool reads the text layer the PDF already contains with pdf.js, page by page, and can mark where each page starts. It does not perform OCR: a scanned PDF is a set of images with no text layer, and the tool tells you so instead of returning an empty file. Everything runs in your browser, so confidential documents never leave your device.",
+    howToUse: [
+      "Drop a PDF onto the page or choose a file.",
+      "Click Extract text.",
+      "Turn Page markers on or off to include or drop the --- Page N --- lines.",
+      "Copy the text or Download it as a .txt file.",
+    ],
+    items: [
+      {
+        question: "Does it support OCR or scanned PDFs?",
+        answer:
+          "No, OCR is not supported. The tool reads the text a PDF already contains, which works for PDFs made by software such as Word, Google Docs, invoicing and banking systems. A scanned PDF is a set of page images with no text in it; for one of those the tool tells you no text was found instead of giving you an empty file. A quick check: if you can select a word in your PDF viewer, this tool can extract it.",
+      },
+      {
+        question: "Why is the extracted text empty?",
+        answer:
+          "The PDF has no text layer, which almost always means its pages are scanned images. Getting text out of images needs OCR (optical character recognition), which this tool does not do.",
+      },
+      {
+        question: "Why are columns or table cells mixed together?",
+        answer:
+          "Text comes out in the order it was written into the page, which is usually reading order but not always. Multi-column layouts and tables are the common exceptions.",
+      },
+      {
+        question: "Does it keep formatting?",
+        answer:
+          "No. The output is plain text: line breaks are kept where the PDF marks the end of a line, but fonts, bold, colours, images and layout are not.",
+      },
+      {
+        question: "Can it read password-protected PDFs?",
+        answer:
+          "Remove the password first with the PDF Password Remover. The tool checks every file with qpdf before reading it and refuses encrypted ones.",
+      },
+      {
+        question: "Is my PDF uploaded?",
+        answer:
+          "No. pdf.js reads the file inside your browser, and nothing is sent to a server.",
+      },
+    ],
+  },
+  "/tools/pdf/flatten": {
+    about:
+      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear; a filled text or list field that was saved without an appearance is drawn from its value. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
+    howToUse: [
+      "Drop a PDF onto the page or choose a file.",
+      "Click Flatten PDF.",
+      "Read the summary of how many form fields were flattened.",
+      "Download the flattened file.",
+    ],
+    items: [
+      {
+        question: "What does flattening a PDF do?",
+        answer:
+          "It draws every form field and annotation into the page content and removes the interactive layer. The values and marks stay visible, but nobody can change them in a PDF viewer any more.",
+      },
+      {
+        question: "Will my filled-in values be kept?",
+        answer:
+          "Yes. Each field is drawn as it currently looks. If a filled text or list field was saved without an appearance, which some programs do, the tool draws it from its value in a plain font so it is not lost.",
+      },
+      {
+        question: "Are comments and highlights flattened too?",
+        answer:
+          "Yes. All annotations are flattened, not just form fields, except those marked as hidden.",
+      },
+      {
+        question: "Can flattening be undone?",
+        answer:
+          "No. Keep the original if you might need to edit the form again.",
+      },
+      {
+        question: "Does flattening protect sensitive information?",
+        answer:
+          "No. Flattening stops casual editing; it does not hide anything. To remove content, redact it properly; to restrict access, add a password with the PDF Password Protector.",
+      },
+      {
+        question: "Is my PDF uploaded?",
+        answer: "No. The file is processed entirely in your browser.",
+      },
+    ],
+  },
+  "/tools/pdf/compare": {
+    about:
+      "Compare two versions of a PDF and see what changed in their text, line by line. The tool extracts the text of both documents with pdf.js and shows lines added and removed, ignoring where the page breaks fall so text that merely moved to the next page is not reported as a change. It compares text only: changes to images, fonts, colours or layout are not detected, and scanned pages have no text to compare. Both files are read in your browser and never uploaded.",
+    howToUse: [
+      "Add the original PDF and the changed PDF.",
+      "Choose whether to ignore whitespace and case.",
+      "Click Compare.",
+      "Read the added and removed lines, or Copy the whole diff.",
+    ],
+    items: [
+      {
+        question: "What kind of changes does it find?",
+        answer:
+          "Changes to the text: words, lines and paragraphs added, removed or edited. It does not detect changes to images, formatting, fonts or layout.",
+      },
+      {
+        question: "Why does a whole paragraph show as changed?",
+        answer:
+          "The comparison works line by line, so a one-word edit marks its line as removed and added. If the text was reflowed, more lines may differ than words did.",
+      },
+      {
+        question: "Is there a size limit?",
+        answer:
+          "Each document can have up to 5,000 lines of text, and files up to 100 MB. Larger documents are refused with a clear message rather than freezing the tab.",
+      },
+      {
+        question: "Can it compare scanned PDFs?",
+        answer:
+          "No, OCR is not supported. Scanned pages are images with no text in them, so there is nothing to compare; the tool warns when either PDF has no text. PDFs made by software, where you can select the text, compare fine.",
+      },
+      {
+        question: "Are my PDFs uploaded?",
+        answer:
+          "No. Both files are read inside your browser, and nothing is sent to a server.",
+      },
+    ],
+  },
+  "/tools/data/sql": {
+    about:
+      "Format SQL queries into clean, readable, consistently indented code. Choose your database's dialect — standard SQL, PostgreSQL, MySQL, MariaDB, SQLite, SQL Server (T-SQL), Oracle PL/SQL, BigQuery, Snowflake or Redshift — so its quoting, operators and keywords are understood, and choose keyword case and indentation. Formatting only changes whitespace and, if you ask, keyword case: identifiers, string literals and comments are kept exactly as written. It runs locally with the open-source sql-formatter library, so your queries never leave the browser.",
+    howToUse: [
+      "Paste or type SQL into the input.",
+      "Pick the dialect that matches your database.",
+      "Choose keyword case and indentation in the options.",
+      "Copy the formatted SQL, or use it as the new input.",
+    ],
+    items: [
+      {
+        question: "Does the formatter validate my SQL?",
+        answer:
+          "Only as far as it needs to lay the query out. It reports syntax it cannot parse, with a line and column, but it does not check table or column names or run the query.",
+      },
+      {
+        question: "Why does it fail on my query?",
+        answer:
+          "Usually the dialect does not match: square-bracket identifiers are T-SQL, backticks are MySQL, and $$-quoted bodies are PostgreSQL. Pick the right dialect and try again.",
+      },
+      {
+        question: "Will it change my query's behaviour?",
+        answer:
+          "No. Only whitespace and, if you choose, keyword case change. Identifiers, strings and comments are left exactly as written.",
+      },
+      {
+        question: "Is there a size limit?",
+        answer:
+          "Yes, 256 KB, since the query is fully parsed. That is far beyond a typical query or migration.",
+      },
+      {
+        question: "Is my SQL sent anywhere?",
+        answer: "No. Formatting runs entirely in your browser.",
+      },
+    ],
+  },
+  "/tools/text/lines": {
+    about:
+      "Clean up lists and logs line by line: sort lines alphabetically, in reverse, naturally (so item2 comes before item10) or by length; remove duplicate lines, keeping the first occurrence; remove empty lines; trim whitespace; and reverse the order. Options combine and apply in a fixed order — trim, remove empty, remove duplicates, sort, reverse — and the output updates as you type. Everything runs locally in your browser.",
+    howToUse: [
+      "Paste or type your lines into the input.",
+      "Choose a sort order. Duplicate lines are removed by default.",
+      "Use the options to keep duplicates, remove empty lines, trim whitespace, ignore case or reverse.",
+      "Copy the result, or use it as the new input.",
+    ],
+    items: [
+      {
+        question: "Which duplicate is kept?",
+        answer:
+          "The first occurrence. Later copies are removed, and the header shows how many.",
+      },
+      {
+        question: "Does it treat 'Apple' and 'apple' as duplicates?",
+        answer:
+          "Only with Ignore case on. That option also makes sorting ignore case.",
+      },
+      {
+        question: "What is natural sort?",
+        answer:
+          "It orders numbers inside text by their value, so file2 comes before file10. Plain A → Z sorting compares character by character and puts file10 first.",
+      },
+      {
+        question: "Are lines with only spaces treated as empty?",
+        answer:
+          "Yes. Remove empty lines drops lines that are blank or contain only whitespace.",
+      },
+      {
+        question: "Is my text sent anywhere?",
+        answer: "No. All processing happens in your browser.",
+      },
+    ],
+  },
+  "/tools/text/count": {
+    about:
+      "Count words, characters, sentences, paragraphs and lines as you type, and see estimated reading and speaking time. Characters are counted the way you see them, so an emoji or an accented letter counts as one, and the UTF-16 length that JavaScript and many form limits use is shown separately, along with the UTF-8 size in bytes. Words and sentences follow Unicode's segmentation rules, which also work for languages written without spaces, such as Chinese and Japanese. Everything runs locally in your browser.",
+    howToUse: [
+      "Paste or type text into the box.",
+      "Read the counts as you type.",
+      "Copy all the counts at once with Copy.",
+    ],
+    items: [
+      {
+        question: "How is reading time calculated?",
+        answer:
+          "At 238 words a minute, the average silent reading speed for adults; speaking time uses 140 words a minute, a typical presentation pace.",
+      },
+      {
+        question: "Why do Characters and UTF-16 units differ?",
+        answer:
+          "Characters counts what you see. UTF-16 units is what JavaScript's .length and many character limits count, and an emoji or some accented letters take two or more units.",
+      },
+      {
+        question: "How are words counted in Chinese or Japanese?",
+        answer:
+          "With the browser's Unicode word segmentation, which finds word boundaries even without spaces. Counts can differ slightly from other tools that use different dictionaries.",
+      },
+      {
+        question: "What counts as a paragraph?",
+        answer:
+          "A block of text separated from the next by at least one blank line.",
+      },
+      {
+        question: "Is my text stored or sent anywhere?",
+        answer:
+          "No. Counting happens in your browser, and nothing is saved or transmitted.",
       },
     ],
   },

@@ -86,6 +86,28 @@ describe("pdf policy", () => {
           ).stage,
         ).toBe("run");
         expect((await askWorker("check", tail)).stage).toBe("checked");
+        expect(
+          (
+            await askWorker("organize", [
+              "--rotate=+90:2",
+              "--rotate=-90:1",
+              "--pages",
+              ".",
+              "1,1",
+              "--",
+              ...tail,
+            ])
+          ).stage,
+        ).toBe("run");
+        expect(
+          (
+            await askWorker("flatten", [
+              "--generate-appearances",
+              "--flatten-annotations=all",
+              ...tail,
+            ])
+          ).stage,
+        ).toBe("run");
       },
       TIMEOUT,
     );
@@ -112,6 +134,43 @@ describe("pdf policy", () => {
       ["flags on a check", "check", ["--remove-info"]],
       ["an unknown operation", "linearize", ["--linearize"]],
       ["another operation's flags", "metadata", lossless],
+      ["an organize without a page list", "organize", ["--rotate=+90:1"]],
+      [
+        "pages from a file other than the input",
+        "organize",
+        ["--pages", "other.pdf", "1", "--"],
+      ],
+      [
+        "an organize starting from an empty document",
+        "organize",
+        ["--empty", "--pages", ".", "1", "--"],
+      ],
+      [
+        "two rotations of the same angle",
+        "organize",
+        ["--rotate=+90:1", "--rotate=+90:2", "--pages", ".", "1,1", "--"],
+      ],
+      [
+        "a rotation after the page list",
+        "organize",
+        ["--pages", ".", "1", "--", "--rotate=+90:1"],
+      ],
+      ["page zero in the order", "organize", ["--pages", ".", "0", "--"]],
+      [
+        "a page range instead of a list",
+        "organize",
+        ["--pages", ".", "1-z", "--"],
+      ],
+      [
+        "flattening only printable annotations",
+        "flatten",
+        ["--generate-appearances", "--flatten-annotations=print"],
+      ],
+      [
+        "flattening without generating appearances",
+        "flatten",
+        ["--flatten-annotations=all"],
+      ],
     ];
     for (const [label, op, flags] of refused) {
       it(
@@ -146,13 +205,22 @@ describe("pdf policy", () => {
       { route: "/tools/pdf/to-image", thumbnails: true },
       { route: "/tools/pdf/metadata", thumbnails: false },
       { route: "/tools/pdf/compress", thumbnails: false, runFirst: true },
+      { route: "/tools/pdf/organize", thumbnails: false },
+      { route: "/tools/pdf/to-text", thumbnails: false },
+      { route: "/tools/pdf/compare", thumbnails: false },
+      {
+        route: "/tools/pdf/flatten",
+        thumbnails: false,
+        runFirst: true,
+        button: "Flatten PDF",
+      },
     ];
     const fixtures = [
       { label: "a user password", user: "secret", owner: "owner" },
       { label: "only an owner password", user: "", owner: "owner" },
     ];
 
-    for (const { route, thumbnails, runFirst } of routes) {
+    for (const { route, thumbnails, runFirst, button } of routes) {
       for (const { label, user, owner } of fixtures) {
         it(
           `${route} refuses a PDF with ${label}`,
@@ -161,16 +229,21 @@ describe("pdf policy", () => {
             await page.goto(`${server.baseUrl}${route}`, {
               waitUntil: "networkidle",
             });
-            await page.locator('input[type="file"]').setInputFiles([
-              {
-                name: "locked.pdf",
-                mimeType: "application/pdf",
-                buffer: pdf,
-              },
-            ]);
+            await page
+              .locator('input[type="file"]')
+              .first()
+              .setInputFiles([
+                {
+                  name: "locked.pdf",
+                  mimeType: "application/pdf",
+                  buffer: pdf,
+                },
+              ]);
             // Compress has no preview; its refusal comes from the run.
             if (runFirst) {
-              await page.getByRole("button", { name: "Compress PDF" }).click();
+              await page
+                .getByRole("button", { name: button ?? "Compress PDF" })
+                .click();
             }
             await page.waitForFunction(
               () =>
@@ -191,6 +264,12 @@ describe("pdf policy", () => {
             }
             await expect(
               page.locator('[data-slot="pdf-metadata-fields"]').count(),
+            ).resolves.toBe(0);
+            await expect(
+              page.locator('[data-slot="organize-grid"]').count(),
+            ).resolves.toBe(0);
+            await expect(
+              page.locator("#pdf-text-output").count(),
             ).resolves.toBe(0);
           },
           TIMEOUT,

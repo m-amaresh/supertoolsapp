@@ -1,7 +1,7 @@
 /**
  * The contract with `public/pdf/qpdf-transform-worker.js`, shared by every
- * tool that is "one PDF in, one qpdf rewrite, one PDF out": compress, rotate
- * and metadata removal.
+ * tool that is "one PDF in, one qpdf rewrite, one PDF out": compress, rotate,
+ * metadata removal, page organizing and form flattening.
  *
  * Those tools differ only in the flags they pass and in what a failure means
  * to their reader, so the worker protocol, the encryption refusal and the
@@ -30,7 +30,20 @@ export const TRANSFORM_OUTPUT_PATH = "out.pdf";
  * Which flag allowlist the worker applies. Keep in sync with `ALLOWED` in the
  * worker; an operation it does not know is refused.
  */
-export type TransformOperation = "compress" | "rotate" | "metadata" | "check";
+export type TransformOperation =
+  | "compress"
+  | "rotate"
+  | "metadata"
+  | "organize"
+  | "flatten"
+  | "check";
+
+/** What a `flatten` run found: form fields, and how many needed drawing. */
+export interface TransformInfo {
+  fields: number;
+  /** Filled fields that had no appearance, drawn by qpdf before flattening. */
+  generated: number;
+}
 
 type TransformErrorCode =
   | "not-a-pdf"
@@ -46,6 +59,8 @@ interface TransformSuccess {
   bytes: Uint8Array;
   /** Non-fatal qpdf warnings, if any (e.g. a repaired cross-reference table). */
   warnings: string[];
+  /** Operation-specific facts the worker reported; only `flatten` sends any. */
+  info?: TransformInfo;
 }
 
 export interface TransformFailure {
@@ -75,6 +90,7 @@ export interface TransformWorkerResponse {
   output: string;
   /** Output bytes — present only when `stage` is "run" and it succeeded. */
   bytes: ArrayBuffer | null;
+  info?: TransformInfo;
 }
 
 /** Words that vary by tool: what it does, for the two messages that say so. */
@@ -209,6 +225,7 @@ export function interpretTransformResponse(
     ok: true,
     bytes: new Uint8Array(bytes),
     warnings: extractWarnings(output),
+    ...(response.info ? { info: response.info } : {}),
   };
 }
 

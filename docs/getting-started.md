@@ -65,7 +65,8 @@ layout, focus or announcements.
 | Icons         | Font Awesome 7 (tree-shaken path imports)                                                                    |
 | Theming       | next-themes (light, dark, system)                                                                            |
 | Crypto        | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                        |
-| PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews and rendering                               |
+| PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews, rendering and text                         |
+| SQL           | sql-formatter (MIT), dialects imported individually                                                          |
 | Lint & Format | Biome                                                                                                        |
 | Tests         | Vitest (unit); Vitest + playwright-core with Chromium (browser)                                              |
 | Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                             |
