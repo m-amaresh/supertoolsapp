@@ -14,7 +14,7 @@ import { toolDefinitions } from "./tools";
  * Tool pages share one date unless listed in PAGE_LAST_MODIFIED. Bump it for
  * changes that touch every tool page (shared FAQ, schema or layout copy).
  */
-const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
+const TOOL_PAGES_LAST_MODIFIED = "2026-12-13";
 
 /**
  * Every non-tool page in the sitemap needs an entry here; a missing one
@@ -35,16 +35,6 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/time": "2026-11-07",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
-  "/tools/ids/uuid": "2026-12-13",
-  "/tools/ids/password": "2026-12-13",
-  "/tools/data/color": "2026-12-13",
-  "/tools/pdf/organize": "2026-12-13",
-  "/tools/pdf/to-text": "2026-12-13",
-  "/tools/pdf/flatten": "2026-12-13",
-  "/tools/pdf/compare": "2026-12-13",
-  "/tools/data/sql": "2026-12-13",
-  "/tools/text/lines": "2026-12-13",
-  "/tools/text/count": "2026-12-13",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));

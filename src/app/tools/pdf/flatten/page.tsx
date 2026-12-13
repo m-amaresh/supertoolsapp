@@ -292,10 +292,11 @@ export default function PdfFlattenTool() {
       <ToolFootnote>
         Every form field, comment, highlight and stamp is drawn into the page as
         it currently appears, and the form itself is removed, so the result
-        cannot be edited or re-filled. A filled text or list field that was
-        saved without an appearance is drawn from its value in a plain font.
-        Password-protected PDFs must be unlocked first. It runs locally through
-        a WebAssembly build of qpdf, and no bytes are sent anywhere.
+        cannot be edited or re-filled. If a filled text or list field was saved
+        without an appearance, every text and list field is redrawn from its
+        value in a plain font so none is lost. Password-protected PDFs must be
+        unlocked first. It runs locally through a WebAssembly build of qpdf, and
+        no bytes are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

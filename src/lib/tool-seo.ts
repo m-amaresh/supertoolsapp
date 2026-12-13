@@ -409,7 +409,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question:
           "How strong is a passphrase, and how many words should I use?",
         answer:
-          "Each word chosen from the 7,776-word EFF list adds about 12.9 bits, and the estimate assumes an attacker knows the list and your settings. Five words give about 65 bits, six about 77 bits and seven about 90 bits. Six or more words is a good choice for a password manager master password or disk encryption. Capitalizing words and the separator add readability, not strength; adding a number adds about 5 bits.",
+          "Each word chosen from the 7,776-word EFF list adds about 12.9 bits, and the estimate assumes an attacker knows the list and your settings. Five words give about 65 bits, six about 77 bits and seven about 90 bits. Six or more words is a good choice for a password manager master password or disk encryption. Capitalizing words and the separator add readability, not strength; adding a number adds about 6 bits.",
       },
       {
         question: "Why use a passphrase instead of a random password?",
@@ -2017,7 +2017,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What happens to bookmarks and links?",
         answer:
-          "The document's own outline, metadata and form are kept. A bookmark or link that pointed at a page you deleted no longer leads anywhere, and a duplicated page is a separate copy that links do not point to.",
+          "The document's own bookmarks and metadata are kept. A bookmark or link that pointed at a page you deleted no longer leads anywhere, and links never point at a duplicate, only at the original page.",
+      },
+      {
+        question: "What happens to form fields?",
+        answer:
+          "They move with their pages. Fields on a page you delete are removed, and a duplicated page gets its own copy of each field, renamed (name becomes name+1) so the copies can be filled separately.",
       },
       {
         question: "Can I organize a password-protected PDF?",
@@ -2025,9 +2030,14 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "Not directly. Remove the password first with the PDF Password Remover, then organize the result. Encrypted files are refused rather than having their protection silently dropped.",
       },
       {
-        question: "Is my PDF uploaded?",
+        question: "Is my PDF uploaded to a server?",
         answer:
           "No. The file is read and rewritten entirely in your browser. Nothing is sent to a server.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
     ],
   },
@@ -2067,15 +2077,20 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "Remove the password first with the PDF Password Remover. The tool checks every file with qpdf before reading it and refuses encrypted ones.",
       },
       {
-        question: "Is my PDF uploaded?",
+        question: "Is my PDF uploaded to a server?",
         answer:
           "No. pdf.js reads the file inside your browser, and nothing is sent to a server.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
     ],
   },
   "/tools/pdf/flatten": {
     about:
-      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear; a filled text or list field that was saved without an appearance is drawn from its value. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
+      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear, except that when a filled text or list field was saved without an appearance, every text and list field is redrawn from its value in a plain font so none is lost. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
     howToUse: [
       "Drop a PDF onto the page or choose a file.",
       "Click Flatten PDF.",
@@ -2091,7 +2106,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Will my filled-in values be kept?",
         answer:
-          "Yes. Each field is drawn as it currently looks. If a filled text or list field was saved without an appearance, which some programs do, the tool draws it from its value in a plain font so it is not lost.",
+          "Yes. Normally each field is drawn exactly as it currently looks. Some programs save a filled field without an appearance; if any text or list field was saved that way, or the form asks viewers to draw its fields, every text and list field is redrawn from its value in a plain font so none is lost. Checkboxes and radio buttons always keep their own appearance.",
       },
       {
         question: "Are comments and highlights flattened too?",
@@ -2109,8 +2124,13 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "No. Flattening stops casual editing; it does not hide anything. To remove content, redact it properly; to restrict access, add a password with the PDF Password Protector.",
       },
       {
-        question: "Is my PDF uploaded?",
+        question: "Is my PDF uploaded to a server?",
         answer: "No. The file is processed entirely in your browser.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
     ],
   },
@@ -2137,7 +2157,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is there a size limit?",
         answer:
-          "Each document can have up to 5,000 lines of text, and files up to 100 MB. Larger documents are refused with a clear message rather than freezing the tab.",
+          "Yes. Files can be up to 100 MB, and each document up to 5,000 lines of text; when both are long, the two line counts multiplied must stay under 10 million, which is about 3,100 lines each. Larger documents are refused with a clear message rather than freezing the tab.",
       },
       {
         question: "Can it compare scanned PDFs?",
@@ -2145,9 +2165,14 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "No, OCR is not supported. Scanned pages are images with no text in them, so there is nothing to compare; the tool warns when either PDF has no text. PDFs made by software, where you can select the text, compare fine.",
       },
       {
-        question: "Are my PDFs uploaded?",
+        question: "Are my PDFs uploaded to a server?",
         answer:
           "No. Both files are read inside your browser, and nothing is sent to a server.",
+      },
+      {
+        question: "Does this work offline?",
+        answer:
+          "Not reliably. The work happens on your device and never needs a server, but each run starts a fresh engine and the browser may check with the site before reusing its files, so keep a connection while you use the tool.",
       },
     ],
   },
@@ -2200,7 +2225,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which duplicate is kept?",
         answer:
-          "The first occurrence. Later copies are removed, and the header shows how many.",
+          "The first occurrence. Later copies are removed, and the note under the result says how many.",
       },
       {
         question: "Does it treat 'Apple' and 'apple' as duplicates?",

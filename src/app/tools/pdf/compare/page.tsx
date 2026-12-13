@@ -322,8 +322,9 @@ export default function PdfCompareTool() {
         Compares the text each PDF contains, line by line, ignoring where the
         page breaks fall. Changes to images, fonts, colours or layout are not
         detected. OCR is not supported, so scanned pages have no text to
-        compare. Large documents are limited to 5,000 lines each. Everything
-        runs locally with pdf.js; no bytes are sent anywhere.
+        compare. Each document is limited to 5,000 lines, or about 3,100 each
+        when both are long. Everything runs locally with pdf.js; no bytes are
+        sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

@@ -120,6 +120,14 @@ Important details:
   With prefetching on, each page view triggered dozens of `?_rsc=` requests that
   crawlers followed and counted against the crawl budget. Keep it off for any
   new link list that repeats across pages.
+- **Related tools spread links across a category.** Each tool page
+  recommends the same-category tools that follow it in sidebar order, wrapping
+  round, then featured tools from other categories
+  ([`related-tools.ts`](../src/lib/related-tools.ts)). Taking siblings from the
+  top of the category instead meant every page in a large category linked to
+  the same first six tools and the rest were never recommended. A unit test
+  fails if any tool with a sibling is left unlinked. A tool alone in its
+  category (the CIDR calculator) is only recommended if it is featured.
 - **Structured data names one author.** The Organization lists Amaresh
   Mohapatra as `founder` and every tool's `WebApplication` names the same person as
   `author`, both using `authorSchema` from `site.ts`. Its `@id` is the one

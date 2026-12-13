@@ -1,33 +1,13 @@
 import Link from "next/link";
-import { toolDefinitions } from "@/lib/tools";
+import { relatedTools } from "@/lib/related-tools";
 
 interface RelatedToolsProps {
   path: string;
 }
 
-// Fill gaps in a category's sibling list with featured tools.
+// Same-category neighbours first, then featured tools; see relatedTools.
 export function RelatedTools({ path }: RelatedToolsProps) {
-  const current = toolDefinitions.find((t) => t.href === path);
-  if (!current) return null;
-
-  const sameCategory = toolDefinitions.filter(
-    (t) =>
-      t.available &&
-      t.href !== path &&
-      t.sidebarCategory === current.sidebarCategory,
-  );
-  const featured = toolDefinitions.filter(
-    (t) =>
-      t.available &&
-      t.href !== path &&
-      t.featured &&
-      t.sidebarCategory !== current.sidebarCategory,
-  );
-
-  const seen = new Set<string>();
-  const related = [...sameCategory, ...featured]
-    .filter((t) => !seen.has(t.href) && seen.add(t.href))
-    .slice(0, 6);
+  const related = relatedTools(path);
 
   if (related.length === 0) return null;
 

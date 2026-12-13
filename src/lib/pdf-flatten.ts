@@ -65,7 +65,7 @@ export function describeFlatten(info: TransformInfo | undefined): string {
   }
   const drawn =
     info && info.generated > 0
-      ? ` ${info.generated} filled ${info.generated === 1 ? "field had" : "fields had"} no saved appearance and ${info.generated === 1 ? "was" : "were"} drawn from ${info.generated === 1 ? "its" : "their"} value.`
+      ? ` ${info.generated} filled ${info.generated === 1 ? "field had" : "fields had"} no saved appearance, so text and list fields were redrawn from their values in a plain font.`
       : "";
   return `Flattened ${fields} form ${fields === 1 ? "field" : "fields"} into the page.${drawn}`;
 }

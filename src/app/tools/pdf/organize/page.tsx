@@ -373,26 +373,18 @@ export default function PdfOrganizeTool() {
             )}
 
             {ready && (
-              <section aria-labelledby="organize-pages-label">
-                <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                  <span
-                    id="organize-pages-label"
-                    className="text-sm font-semibold text-foreground"
-                  >
-                    Pages
-                  </span>
-                  <div className="ml-auto flex items-center gap-2">
-                    <ToolMeta>
-                      {pages.length} {pages.length === 1 ? "page" : "pages"}
-                      {pages.length !== pageCount && ` (was ${pageCount})`}
-                    </ToolMeta>
-                    {!unchanged && (
-                      <ToolAction icon={faRotateLeft} onClick={reset}>
-                        Reset
-                      </ToolAction>
-                    )}
-                  </div>
-                </div>
+              <section aria-label="Pages">
+                <ToolFieldHeader label="Pages">
+                  <ToolMeta className="mr-1">
+                    {pages.length} {pages.length === 1 ? "page" : "pages"}
+                    {pages.length !== pageCount && ` (was ${pageCount})`}
+                  </ToolMeta>
+                  {!unchanged && (
+                    <ToolAction icon={faRotateLeft} onClick={reset}>
+                      Reset
+                    </ToolAction>
+                  )}
+                </ToolFieldHeader>
                 <ol
                   ref={gridRef}
                   className="grid max-h-[560px] grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-3 overflow-y-auto rounded-md border border-border bg-muted/20 p-3"

@@ -25,10 +25,10 @@ describe("pdf-flatten", () => {
       "Flattened 1 form field into the page.",
     );
     expect(describeFlatten({ fields: 4, generated: 2 })).toBe(
-      "Flattened 4 form fields into the page. 2 filled fields had no saved appearance and were drawn from their value.",
+      "Flattened 4 form fields into the page. 2 filled fields had no saved appearance, so text and list fields were redrawn from their values in a plain font.",
     );
     expect(describeFlatten({ fields: 2, generated: 1 })).toMatch(
-      /1 filled field had no saved appearance and was drawn from its value/,
+      /^Flattened 2 form fields into the page\. 1 filled field had no saved appearance, so/,
     );
   });
 
