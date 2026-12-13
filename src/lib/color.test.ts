@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  contrastRatio,
+  formatContrastRatio,
   generatePalette,
   hexToRgb,
   parseColor,
+  relativeLuminance,
   rgbToHex,
   rgbToHsl,
+  wcagResult,
 } from "./color";
 
 describe("color", () => {
@@ -72,5 +76,61 @@ describe("color", () => {
     expect(hexToRgb("#abcdef")).toEqual({ r: 171, g: 205, b: 239 });
     expect(rgbToHex(171, 205, 239)).toBe("#abcdef");
     expect(rgbToHsl(255, 102, 0)).toEqual({ h: 24, s: 100, l: 50 });
+  });
+});
+
+describe("contrast", () => {
+  const white = { r: 255, g: 255, b: 255 };
+  const black = { r: 0, g: 0, b: 0 };
+
+  it("computes relative luminance at the extremes", () => {
+    expect(relativeLuminance(white)).toBeCloseTo(1, 10);
+    expect(relativeLuminance(black)).toBe(0);
+  });
+
+  it("computes the WCAG ratio in either order", () => {
+    expect(contrastRatio(black, white)).toBeCloseTo(21, 10);
+    expect(contrastRatio(white, black)).toBeCloseTo(21, 10);
+    expect(contrastRatio(white, white)).toBe(1);
+  });
+
+  it("matches known reference ratios", () => {
+    // #767676 is the lightest grey that passes AA on white; #777777 fails.
+    const pass = contrastRatio({ r: 0x76, g: 0x76, b: 0x76 }, white);
+    const fail = contrastRatio({ r: 0x77, g: 0x77, b: 0x77 }, white);
+    expect(pass).toBeCloseTo(4.54, 2);
+    expect(fail).toBeCloseTo(4.48, 2);
+    expect(wcagResult(pass).aa).toBe(true);
+    expect(wcagResult(fail).aa).toBe(false);
+    // Pure red on white is 3.998:1: it would round to 4.00, but shows 3.99.
+    const red = contrastRatio({ r: 255, g: 0, b: 0 }, white);
+    expect(red).toBeCloseTo(3.998, 3);
+    expect(formatContrastRatio(red)).toBe("3.99:1");
+  });
+
+  it("applies every threshold inclusively", () => {
+    expect(wcagResult(4.5)).toEqual({
+      aa: true,
+      aaLarge: true,
+      aaa: false,
+      aaaLarge: true,
+      nonText: true,
+    });
+    expect(wcagResult(7)).toMatchObject({ aaa: true });
+    expect(wcagResult(2.99)).toEqual({
+      aa: false,
+      aaLarge: false,
+      aaa: false,
+      aaaLarge: false,
+      nonText: false,
+    });
+    expect(wcagResult(4.4999).aa).toBe(false);
+  });
+
+  it("truncates the displayed ratio so a fail never reads as a pass", () => {
+    expect(formatContrastRatio(4.4999)).toBe("4.49:1");
+    expect(formatContrastRatio(4.5)).toBe("4.50:1");
+    expect(formatContrastRatio(21)).toBe("21.00:1");
+    expect(formatContrastRatio(1)).toBe("1.00:1");
   });
 });

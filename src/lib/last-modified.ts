@@ -22,19 +22,22 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-11";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-11",
+  "/": "2026-12-13",
   "/about": "2026-12-12",
   "/privacy": "2026-12-12",
-  "/tools/category/generators": "2026-11-07",
+  "/tools/category/generators": "2026-12-13",
   "/tools/category/encode-decode": "2026-11-07",
   "/tools/category/crypto": "2026-11-20",
   "/tools/category/pdf": "2026-12-10",
-  "/tools/category/data": "2026-11-20",
+  "/tools/category/data": "2026-12-13",
   "/tools/category/text": "2026-09-05",
   "/tools/category/network": "2026-09-05",
   "/tools/category/time": "2026-11-07",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
+  "/tools/ids/uuid": "2026-12-13",
+  "/tools/ids/password": "2026-12-13",
+  "/tools/data/color": "2026-12-13",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));

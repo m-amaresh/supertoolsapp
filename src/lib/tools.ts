@@ -58,7 +58,7 @@ export const toolDefinitions: ToolDefinition[] = [
   // ── Generators ──
   {
     name: "UUID Generator",
-    description: "Generate UUIDs with formatting options",
+    description: "Generate UUID v4 and Nano IDs with formatting options",
     href: "/tools/ids/uuid",
     available: true,
     featured: true,
@@ -69,7 +69,7 @@ export const toolDefinitions: ToolDefinition[] = [
   },
   {
     name: "Strong Password Generator",
-    description: "Cryptographically secure random passwords",
+    description: "Cryptographically secure passwords and passphrases",
     href: "/tools/ids/password",
     available: true,
     featured: true,
@@ -419,7 +419,7 @@ export const toolDefinitions: ToolDefinition[] = [
   },
   {
     name: "Color Converter",
-    description: "HEX, RGB, HSL, OKLCH with palette",
+    description: "HEX, RGB, HSL, OKLCH, WCAG contrast and palette",
     href: "/tools/data/color",
     available: true,
     featured: false,

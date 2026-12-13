@@ -8,6 +8,7 @@ import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
+  SegmentedControl,
   ToolbarCheckbox,
   ToolbarGroup,
   ToolbarSelect,
@@ -36,6 +37,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import {
+  DEFAULT_NANOID_SIZE,
+  generateBulkNanoids,
+  type NanoidAlphabet,
+  type NanoidOptions,
+  nanoidEntropyBits,
+} from "@/lib/nanoid";
 import { toolName } from "@/lib/tools";
 import { parseNonNegativeInt } from "@/lib/utils";
 import { generateBulkUuids, type UuidOptions } from "@/lib/uuid";
@@ -52,11 +60,35 @@ const countOptions = [
   { value: "custom", label: "Custom…" },
 ];
 
+type IdFormat = "uuid" | "nanoid";
+
+const ID_LABELS: Record<IdFormat, { one: string; many: string }> = {
+  uuid: { one: "UUID", many: "UUIDs" },
+  nanoid: { one: "Nano ID", many: "Nano IDs" },
+};
+
+const nanoidSizeOptions = [8, 10, 12, 16, 21, 24, 32, 36, 48, 64].map(
+  (size) => ({
+    value: String(size),
+    label: size === DEFAULT_NANOID_SIZE ? `${size} (default)` : String(size),
+  }),
+);
+
+const nanoidAlphabetOptions: { value: NanoidAlphabet; label: string }[] = [
+  { value: "urlSafe", label: "URL-safe (A–Z a–z 0–9 _ -)" },
+  { value: "alphanumeric", label: "Alphanumeric (A–Z a–z 0–9)" },
+  { value: "lowercase", label: "Lowercase + digits (a–z 0–9)" },
+  { value: "hex", label: "Hex (0–9 a–f)" },
+  { value: "numbers", label: "Digits (0–9)" },
+];
+
 const MIN_UUID_COUNT = 1;
 const MAX_UUID_COUNT = 1000;
 
 export default function UuidGenerator() {
   const [announcement, announce] = useAnnouncer();
+  const [format, setFormat] = useState<IdFormat>("uuid");
+  const [batchFormat, setBatchFormat] = useState<IdFormat>("uuid");
   const [uuids, setUuids] = useState<string[]>([]);
   const [countMode, setCountMode] = useState("1");
   const [customCount, setCustomCount] = useState("1");
@@ -65,6 +97,11 @@ export default function UuidGenerator() {
     hyphens: true,
     braces: false,
   });
+  const [nanoidOptions, setNanoidOptions] = useState<NanoidOptions>({
+    size: DEFAULT_NANOID_SIZE,
+    alphabet: "urlSafe",
+  });
+  const isNanoid = format === "nanoid";
 
   const countInput = countMode === "custom" ? customCount : countMode;
   const parsedCustomCount = parseNonNegativeInt(countInput);
@@ -78,23 +115,34 @@ export default function UuidGenerator() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
-  const settingsKey = JSON.stringify([options, countInput]);
+  const settingsKey = JSON.stringify(
+    isNanoid
+      ? [format, nanoidOptions, countInput]
+      : [format, options, countInput],
+  );
   const [generatedWith, setGeneratedWith] = useState("");
   const outdated = uuids.length > 0 && generatedWith !== settingsKey;
 
   const generate = useCallback(() => {
     if (parsedCustomCount === null || countError) return;
-    const newUuids = generateBulkUuids(parsedCustomCount, options);
+    const newUuids = isNanoid
+      ? generateBulkNanoids(parsedCustomCount, nanoidOptions)
+      : generateBulkUuids(parsedCustomCount, options);
     setUuids(newUuids);
+    setBatchFormat(format);
     setGeneratedWith(settingsKey);
     focusResultOnNextRender();
+    const label = ID_LABELS[format];
     announce(
-      `${newUuids.length} UUID${newUuids.length === 1 ? "" : "s"} generated.`,
+      `${newUuids.length} ${newUuids.length === 1 ? label.one : label.many} generated.`,
     );
   }, [
     announce,
     countError,
     focusResultOnNextRender,
+    format,
+    isNanoid,
+    nanoidOptions,
     options,
     parsedCustomCount,
     settingsKey,
@@ -113,13 +161,24 @@ export default function UuidGenerator() {
     <ToolPage>
       <ToolHeader
         title={toolName("/tools/ids/uuid")}
-        description="Generate random UUIDs (v4) with formatting options"
+        description="Generate random UUIDs (v4) or Nano IDs with formatting options"
       />
 
       <ToolCard>
         <ToolOptionsBar
           primary={
             <>
+              <ToolbarGroup label="Format">
+                <SegmentedControl
+                  value={format}
+                  onChange={setFormat}
+                  ariaLabel="ID format"
+                  options={[
+                    { value: "uuid", label: "UUID v4" },
+                    { value: "nanoid", label: "Nano ID" },
+                  ]}
+                />
+              </ToolbarGroup>
               <ToolbarGroup label="Count" htmlFor="uuid-count">
                 <ToolbarSelect
                   id="uuid-count"
@@ -139,7 +198,7 @@ export default function UuidGenerator() {
                     type="text"
                     value={customCount}
                     onChange={(e) => setCustomCount(e.target.value)}
-                    aria-label="Custom UUID count"
+                    aria-label={`Custom ${ID_LABELS[format].one} count`}
                     className="h-9 w-20 font-mono"
                     inputMode="numeric"
                     spellCheck={false}
@@ -151,29 +210,60 @@ export default function UuidGenerator() {
         >
           <div className="hidden h-4 w-px bg-border sm:block" />
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <ToolbarCheckbox
-              checked={options.uppercase}
-              onChange={(checked) =>
-                setOptions((current) => ({ ...current, uppercase: checked }))
-              }
-              label="Uppercase"
-            />
-            <ToolbarCheckbox
-              checked={options.hyphens}
-              onChange={(checked) =>
-                setOptions((current) => ({ ...current, hyphens: checked }))
-              }
-              label="Hyphens"
-            />
-            <ToolbarCheckbox
-              checked={options.braces}
-              onChange={(checked) =>
-                setOptions((current) => ({ ...current, braces: checked }))
-              }
-              label="Braces"
-            />
-          </div>
+          {isNanoid ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ToolbarGroup label="Size" htmlFor="nanoid-size">
+                <ToolbarSelect
+                  id="nanoid-size"
+                  value={String(nanoidOptions.size)}
+                  onChange={(value) =>
+                    setNanoidOptions((current) => ({
+                      ...current,
+                      size: Number.parseInt(value, 10),
+                    }))
+                  }
+                  options={nanoidSizeOptions}
+                />
+              </ToolbarGroup>
+              <ToolbarGroup label="Alphabet" htmlFor="nanoid-alphabet">
+                <ToolbarSelect
+                  id="nanoid-alphabet"
+                  value={nanoidOptions.alphabet}
+                  onChange={(value) =>
+                    setNanoidOptions((current) => ({
+                      ...current,
+                      alphabet: value as NanoidAlphabet,
+                    }))
+                  }
+                  options={nanoidAlphabetOptions}
+                />
+              </ToolbarGroup>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ToolbarCheckbox
+                checked={options.uppercase}
+                onChange={(checked) =>
+                  setOptions((current) => ({ ...current, uppercase: checked }))
+                }
+                label="Uppercase"
+              />
+              <ToolbarCheckbox
+                checked={options.hyphens}
+                onChange={(checked) =>
+                  setOptions((current) => ({ ...current, hyphens: checked }))
+                }
+                label="Hyphens"
+              />
+              <ToolbarCheckbox
+                checked={options.braces}
+                onChange={(checked) =>
+                  setOptions((current) => ({ ...current, braces: checked }))
+                }
+                label="Braces"
+              />
+            </div>
+          )}
         </ToolOptionsBar>
 
         <ToolStatusStack>
@@ -185,7 +275,13 @@ export default function UuidGenerator() {
         </ToolStatusStack>
 
         <ToolBody>
-          <ToolActions>
+          <ToolActions
+            hint={
+              isNanoid
+                ? `${nanoidEntropyBits(nanoidOptions).toFixed(0)} random bits per ID with these settings`
+                : "122 random bits per UUID"
+            }
+          >
             <Button
               type="button"
               onClick={generate}
@@ -203,7 +299,10 @@ export default function UuidGenerator() {
           </ToolActions>
           {uuids.length > 0 ? (
             <section>
-              <ToolFieldHeader label="Generated UUIDs" htmlFor="uuid-output">
+              <ToolFieldHeader
+                label={`Generated ${ID_LABELS[batchFormat].many}`}
+                htmlFor="uuid-output"
+              >
                 <ToolMeta>
                   {uuids.length} result{uuids.length > 1 ? "s" : ""}
                 </ToolMeta>
@@ -229,7 +328,7 @@ export default function UuidGenerator() {
             </section>
           ) : (
             <ToolEmptyState icon={faHashtag}>
-              Click Generate to create UUIDs
+              Click Generate to create {ID_LABELS[format].many}
             </ToolEmptyState>
           )}
         </ToolBody>
@@ -237,8 +336,11 @@ export default function UuidGenerator() {
       </ToolCard>
 
       <ToolFootnote>
-        Uses <code className="font-mono">crypto.randomUUID()</code> for
-        cryptographically secure generation.
+        UUIDs use <code className="font-mono">crypto.randomUUID()</code>; Nano
+        IDs draw each character from{" "}
+        <code className="font-mono">crypto.getRandomValues()</code> without
+        modulo bias. Short sizes and small alphabets collide sooner: check the
+        bits shown before using an ID as a key.
       </ToolFootnote>
     </ToolPage>
   );

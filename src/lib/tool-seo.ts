@@ -15,12 +15,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "uuid generator",
     "uuid v4 generator",
     "generate uuid",
-    "uuid online",
+    "nano id generator",
   ],
   "/tools/ids/password": [
     "password generator",
     "strong password generator",
-    "secure password",
+    "passphrase generator",
     "random password",
   ],
   "/tools/encode/base64": [
@@ -134,8 +134,8 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
   "/tools/data/color": [
     "color converter",
     "hex to rgb",
-    "rgb to hsl",
-    "color palette generator",
+    "contrast checker",
+    "wcag contrast checker",
   ],
   "/tools/data/yaml": [
     "yaml converter",
@@ -272,12 +272,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   "/tools/ids/uuid": {
     about:
-      "Generate universally unique identifiers (UUIDs) directly in your browser using cryptographically secure randomness. UUID v4 values are produced via the Web Crypto API, ensuring high entropy without relying on any server. UUIDs are essential for distributed systems, database primary keys, session tokens, and message correlation where globally unique identifiers are needed without central coordination. This tool lets you generate single or bulk UUIDs instantly, copy them to your clipboard, and choose formatting options such as uppercase or braces. Because everything runs client-side, your generated IDs never leave your device.",
+      "Generate universally unique identifiers (UUIDs) or Nano IDs directly in your browser using cryptographically secure randomness. UUID v4 values are produced via the Web Crypto API, ensuring high entropy without relying on any server. UUIDs are essential for distributed systems, database primary keys, session tokens, and message correlation where globally unique identifiers are needed without central coordination. Nano IDs are shorter, URL-safe random IDs: the default 21 characters carry 126 random bits, slightly more than a UUID v4, in a string that fits neatly in a URL. This tool lets you generate single or bulk IDs instantly, copy them to your clipboard, and choose formatting options such as uppercase or braces for UUIDs, or size and alphabet for Nano IDs. Because everything runs client-side, your generated IDs never leave your device.",
     howToUse: [
-      "Open the UUID Generator tool and click Generate to create a new UUID v4.",
-      "Adjust the quantity to generate multiple UUIDs in bulk.",
-      "Toggle formatting options like uppercase or braces to match your project conventions.",
-      "Click the copy button to copy the generated UUIDs to your clipboard.",
+      "Choose UUID v4 or Nano ID as the format.",
+      "Set the count to generate several IDs at once.",
+      "For UUIDs, toggle uppercase, hyphens or braces; for Nano IDs, pick a size and alphabet.",
+      "Click Generate, then Copy to copy the list to your clipboard.",
     ],
     items: [
       {
@@ -313,18 +313,29 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Are these UUIDs RFC 4122 compliant?",
         answer:
-          "Yes. The generated version 4 UUIDs follow the RFC 4122 layout, including the correct version and variant bits, so they are valid wherever standards-compliant UUIDs are expected.",
+          "Yes. The generated version 4 UUIDs follow the layout of RFC 4122 and RFC 9562, which replaced it, including the correct version and variant bits, so they are valid wherever standards-compliant UUIDs are expected.",
+      },
+      {
+        question:
+          "What is a Nano ID, and is it compatible with the nanoid package?",
+        answer:
+          "A Nano ID is a random string drawn from a URL-safe alphabet (A–Z, a–z, 0–9, _ and -). With the default size of 21 and the URL-safe alphabet, the IDs here have the same format and the same 126 bits of randomness as the nanoid npm package, so they can be used interchangeably. Each character comes from crypto.getRandomValues with rejection sampling, so no character is more likely than another.",
+      },
+      {
+        question: "How short can a Nano ID safely be?",
+        answer:
+          "It depends on how many IDs you will create. The tool shows the random bits per ID for your size and alphabet: 126 bits (the default) is safe at any realistic scale, while 8 digits is only about 27 bits, with an even chance of a collision after about 12,000 IDs. Shorter sizes and smaller alphabets suit display codes, not database keys.",
       },
     ],
   },
   "/tools/ids/password": {
     about:
-      "Create strong, random passwords using cryptographically secure browser APIs. This password generator lets you control length, character sets, and exclusion rules to produce passwords that meet virtually any security policy. Passwords are generated locally using the Web Crypto API — they are never sent to a server or stored anywhere. Strong passwords are your first line of defence against credential stuffing, brute-force attacks, and dictionary attacks. Use this tool to generate passwords for accounts, API keys, encryption passphrases, and any context where randomness and length matter.",
+      "Create strong, random passwords or memorable passphrases using cryptographically secure browser APIs. In Password mode you control length, character sets, and exclusion rules to produce passwords that meet virtually any security policy. In Passphrase mode the tool picks words at random from the EFF large wordlist of 7,776 words, the list designed for diceware, giving about 12.9 bits per word: six words make a passphrase of about 77 bits that is far easier to type and remember than a random string. Everything is generated locally using the Web Crypto API — nothing is sent to a server or stored anywhere. Use it for accounts, password manager master passwords, disk encryption, API keys, and any context where randomness and length matter.",
     howToUse: [
-      "Open the Password Generator and set your desired password length.",
-      "Choose which character sets to include: uppercase, lowercase, digits, and symbols.",
-      "Optionally exclude ambiguous characters like 0, O, l, and 1 for readability.",
-      "Click Generate to create a new password, then copy it to your clipboard.",
+      "Choose Password or Passphrase as the type.",
+      "For a password, set the length and the character sets to include, and optionally exclude ambiguous characters like 0, O, l, and 1.",
+      "For a passphrase, set the number of words and the separator, and optionally capitalize words or add a number.",
+      "Click Generate, check the strength shown, then copy the result to your clipboard.",
     ],
     items: [
       {
@@ -351,6 +362,22 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Can I use this for generating API keys or tokens?",
         answer:
           "Yes. The output is cryptographically random and suitable for API keys, tokens, secrets, and other security-sensitive values.",
+      },
+      {
+        question:
+          "How strong is a passphrase, and how many words should I use?",
+        answer:
+          "Each word chosen from the 7,776-word EFF list adds about 12.9 bits, and the estimate assumes an attacker knows the list and your settings. Five words give about 65 bits, six about 77 bits and seven about 90 bits. Six or more words is a good choice for a password manager master password or disk encryption. Capitalizing words and the separator add readability, not strength; adding a number adds about 5 bits.",
+      },
+      {
+        question: "Why use a passphrase instead of a random password?",
+        answer:
+          "A passphrase like crop-tavern-ladle-outlast-spoken-bunny is as hard to guess as a random password of similar entropy, but much easier to remember and to type on a phone or TV. Use a passphrase for the few secrets you must remember, and random passwords stored in a password manager for everything else.",
+      },
+      {
+        question: "Where does the passphrase wordlist come from?",
+        answer:
+          "It is the EFF large wordlist, published by the Electronic Frontier Foundation under CC BY 3.0 US. It is bundled with the site and loaded from SuperTools itself when you switch to Passphrase mode, so no third-party request is made and the words you get are never sent anywhere.",
       },
     ],
   },
@@ -1058,11 +1085,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/data/color": {
     about:
-      "Convert colours between HEX, RGB, HSL, and OKLCH formats and generate related colour palettes. Colour conversion is a daily task for frontend developers and designers working across CSS, design tools, and brand guidelines that may specify colours in different formats. OKLCH is a modern perceptually uniform colour space that produces more natural-looking gradients and palettes than HSL. This tool parses any supported format, shows all conversions at once, and generates palette variations. All processing runs locally in your browser.",
+      "Convert colours between HEX, RGB, HSL, and OKLCH formats, check their WCAG contrast, and generate related colour palettes. Colour conversion is a daily task for frontend developers and designers working across CSS, design tools, and brand guidelines that may specify colours in different formats. The contrast checker computes the WCAG 2.2 contrast ratio of your colour as text on white, on black, and on any background you enter, and shows whether it passes AA and AAA for body text and large text, and the 3:1 minimum for icons and UI components. This tool parses any supported format, shows all conversions at once, and generates palette variations. All processing runs locally in your browser.",
     howToUse: [
       "Enter a colour value in any supported format: HEX (#FF5733), RGB, HSL, or OKLCH.",
-      "View instant conversions to all other formats.",
-      "Explore the generated palette variations based on your input colour.",
+      "Optionally enter a background colour to check contrast against.",
+      "Read the conversions and the contrast results, with pass or fail for AA, AA Large, AAA, AAA Large and UI 3:1.",
       "Copy any colour value using the copy button.",
     ],
     items: [
@@ -1074,12 +1101,22 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I generate a related palette?",
         answer:
-          "Yes. The tool generates palette variations from any valid input colour, including complementary, analogous, and lightness/darkness variants using OKLCH for perceptual uniformity.",
+          "Yes. The tool generates a palette of 4 to 12 colours with evenly spaced hues at the same saturation and lightness as your colour. For greys and near-greys, where rotating the hue would change nothing, it produces a lightness ramp instead.",
       },
       {
         question: "What is OKLCH and why use it?",
         answer:
           "OKLCH is a perceptually uniform colour space where equal numeric changes produce visually equal changes in colour. It produces more natural-looking palettes and gradients than HSL, and is supported in modern CSS.",
+      },
+      {
+        question: "How is the contrast ratio calculated?",
+        answer:
+          "With the WCAG 2.2 formula: (L1 + 0.05) / (L2 + 0.05), where L1 and L2 are the relative luminances of the lighter and darker colour. AA requires 4.5:1 for body text and 3:1 for large text (24px, or 18.66px bold); AAA requires 7:1 and 4.5:1; non-text elements such as icons, input borders and focus indicators need 3:1. WCAG does not allow rounding, so the ratio is compared unrounded and displayed truncated: 4.499:1 shows as 4.49:1 and fails AA.",
+      },
+      {
+        question: "Does the contrast checker handle transparent colours?",
+        answer:
+          "No. The alpha value in rgba() and hsla() is ignored, so the result is for the opaque colour. To check a semi-transparent colour, work out the colour it produces over its background and enter that instead.",
       },
       {
         question: "Can I use the output directly in CSS?",

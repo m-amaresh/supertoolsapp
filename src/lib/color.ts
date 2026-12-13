@@ -320,3 +320,62 @@ export function generatePalette(hex: string, count: number): string[] {
 
   return colors;
 }
+
+// ── WCAG contrast ──
+
+/**
+ * WCAG relative luminance of an sRGB colour (0 for black, 1 for white). Uses
+ * the sRGB threshold 0.04045, as WCAG 2.2's note on the formula allows; for
+ * 8-bit channels it gives the same result as the older 0.03928.
+ */
+export function relativeLuminance({ r, g, b }: RGB): number {
+  return (
+    0.2126 * linearize(r / 255) +
+    0.7152 * linearize(g / 255) +
+    0.0722 * linearize(b / 255)
+  );
+}
+
+/** WCAG contrast ratio, 1 (identical) to 21 (black on white). Order-free. */
+export function contrastRatio(a: RGB, b: RGB): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export interface WcagResult {
+  /** 1.4.3, body text: 4.5:1 */
+  aa: boolean;
+  /** 1.4.3, large text (24px, or 18.66px bold): 3:1 */
+  aaLarge: boolean;
+  /** 1.4.6, body text: 7:1 */
+  aaa: boolean;
+  /** 1.4.6, large text: 4.5:1 */
+  aaaLarge: boolean;
+  /** 1.4.11, UI components and graphics: 3:1 */
+  nonText: boolean;
+}
+
+/**
+ * Pass/fail against the WCAG 2.2 thresholds. The ratio is compared unrounded:
+ * WCAG gives no rounding, so 4.499:1 fails AA even though it displays close
+ * to 4.5.
+ */
+export function wcagResult(ratio: number): WcagResult {
+  return {
+    aa: ratio >= 4.5,
+    aaLarge: ratio >= 3,
+    aaa: ratio >= 7,
+    aaaLarge: ratio >= 4.5,
+    nonText: ratio >= 3,
+  };
+}
+
+/**
+ * "4.49:1". Truncated, not rounded, so a failing ratio can never be shown as
+ * the passing threshold (4.499 would round to 4.50).
+ */
+export function formatContrastRatio(ratio: number): string {
+  const truncated = Math.floor(ratio * 100 + 1e-9) / 100;
+  return `${truncated.toFixed(2)}:1`;
+}

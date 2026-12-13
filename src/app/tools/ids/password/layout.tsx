@@ -4,9 +4,9 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "Strong Password Generator — Secure & Random | SuperTools",
+  title: "Strong Password & Passphrase Generator — Secure | SuperTools",
   description:
-    "Generate strong, random passwords with configurable length and character sets. Built on Web Crypto and fully client-side — passwords are never transmitted.",
+    "Generate strong random passwords or EFF-wordlist passphrases with an honest strength estimate. Built on Web Crypto and fully client-side — nothing is transmitted.",
   path: "/tools/ids/password",
 });
 

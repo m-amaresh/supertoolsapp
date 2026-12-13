@@ -1,3 +1,5 @@
+import { pickRandom, shuffleInPlace } from "./random";
+
 export interface PasswordOptions {
   length: number;
   includeUppercase: boolean;
@@ -20,47 +22,6 @@ function uniqueChars(input: string): string {
 
 function filterExcluded(input: string, excluded: Set<string>): string {
   return [...input].filter((char) => !excluded.has(char)).join("");
-}
-
-// Pre-filled CSPRNG buffer to amortize the cost of crypto.getRandomValues calls.
-const randomPool = { buf: new Uint32Array(256), idx: 256 };
-
-function getRandomUint32(): number {
-  if (randomPool.idx >= randomPool.buf.length) {
-    crypto.getRandomValues(randomPool.buf);
-    randomPool.idx = 0;
-  }
-  const idx = randomPool.idx++;
-  const value = randomPool.buf[idx];
-  randomPool.buf[idx] = 0;
-  return value;
-}
-
-// Rejection sampling avoids modulo bias for cryptographic-quality indexing.
-function getRandomInt(maxExclusive: number): number {
-  if (maxExclusive <= 0) {
-    throw new Error("maxExclusive must be greater than 0");
-  }
-  const UINT32_MAX_PLUS_ONE = 0x100000000;
-  const limit = Math.floor(UINT32_MAX_PLUS_ONE / maxExclusive) * maxExclusive;
-
-  let value = getRandomUint32();
-  while (value >= limit) {
-    value = getRandomUint32();
-  }
-
-  return value % maxExclusive;
-}
-
-function pickChar(chars: string): string {
-  return chars[getRandomInt(chars.length)];
-}
-
-function shuffleInPlace<T>(items: T[]): void {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = getRandomInt(i + 1);
-    [items[i], items[j]] = [items[j], items[i]];
-  }
 }
 
 function buildCharSets(options: PasswordOptions): string[] {
@@ -110,11 +71,11 @@ export function generatePassword(options: PasswordOptions): string {
 
   // Guarantee at least one character from each selected set.
   for (const set of sets) {
-    passwordChars.push(pickChar(set));
+    passwordChars.push(pickRandom(set));
   }
 
   for (let i = passwordChars.length; i < options.length; i++) {
-    passwordChars.push(pickChar(pool));
+    passwordChars.push(pickRandom(pool));
   }
 
   shuffleInPlace(passwordChars);

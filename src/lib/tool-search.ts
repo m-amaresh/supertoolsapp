@@ -6,8 +6,22 @@ import type { ToolDefinition } from "./tools";
  * (`sha256`), an action (`unlock`), or another tool's name for the same job.
  */
 const ALIASES: Record<string, string[]> = {
-  "/tools/ids/uuid": ["guid", "uuid v4", "unique id", "random id"],
-  "/tools/ids/password": ["random password", "passphrase", "secure password"],
+  "/tools/ids/uuid": [
+    "guid",
+    "uuid v4",
+    "unique id",
+    "random id",
+    "nanoid",
+    "nano id",
+    "short id",
+  ],
+  "/tools/ids/password": [
+    "random password",
+    "passphrase",
+    "secure password",
+    "diceware",
+    "eff wordlist",
+  ],
   "/tools/text/lorem": ["placeholder text", "dummy text", "filler"],
   "/tools/ids/qrcode": ["qr", "barcode", "wifi qr"],
   "/tools/encode/base64": ["b64", "atob", "btoa", "base64 decode"],
@@ -67,7 +81,16 @@ const ALIASES: Record<string, string[]> = {
   "/tools/data/xml": ["xml lint", "prettify xml"],
   "/tools/data/csv": ["tsv", "json to csv"],
   "/tools/data/baseconv": ["binary", "octal", "decimal", "radix"],
-  "/tools/data/color": ["colour", "rgb", "hsl", "oklch", "hex color"],
+  "/tools/data/color": [
+    "colour",
+    "rgb",
+    "hsl",
+    "oklch",
+    "hex color",
+    "contrast checker",
+    "wcag contrast",
+    "accessibility contrast",
+  ],
   "/tools/text/diff": ["compare text", "text compare"],
   "/tools/text/case": ["camelcase", "snake case", "kebab case", "uppercase"],
   "/tools/text/regex": ["regexp", "regular expression"],

@@ -12,7 +12,7 @@ Examples include:
 - uploaded files handled by local tools
 - JSON, YAML, CSV, and diff input
 - tokens, secrets, ciphertext, and passphrases
-- generated passwords and UUIDs
+- generated passwords, passphrases, UUIDs and Nano IDs (the passphrase wordlist is a script chunk served from this origin, fetched when Passphrase mode is first chosen; which words you get is never sent anywhere)
 - PDF files, the passwords used to unlock or protect them, and the documents merged or split
 
 ## What This Promise Does Mean

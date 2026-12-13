@@ -49,7 +49,12 @@ export interface ToolFixture {
 
 export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/data/baseconv", fill: "42", refill: "43" },
-  { route: "/tools/data/color", fill: "#ff6600", refill: "#ff6601" },
+  {
+    route: "/tools/data/color",
+    selector: "#color-input",
+    fill: "#ff6600",
+    refill: "#ff6601",
+  },
   { route: "/tools/data/csv", fill: "a,b\n1,2", refill: "a,b\n1,3" },
   { route: "/tools/data/json", fill: '{"a":1}', refill: '{"a":2}' },
   { route: "/tools/data/yaml", fill: '{"a":1}', refill: '{"a":2}' },
