@@ -193,6 +193,127 @@ describe("paste guard", () => {
     expect(await secret.inputValue()).toBe("");
   });
 
+  for (const [tool, expected] of [
+    ["base32", "EA======"],
+    ["base64", "IA=="],
+    ["hex", "20"],
+    ["crc32", "E96CCF45"],
+  ]) {
+    it(`${tool} treats a space as data`, async () => {
+      await open(`/tools/encode/${tool}`);
+      await page.fill(`#${tool}-input`, " ");
+      expect(await page.inputValue(`#${tool}-output`)).toBe(expected);
+    });
+  }
+
+  for (const tool of ["aes", "crc32", "tls-cert"]) {
+    it(`${tool} keeps reading the accepted file when a replacement is too large`, async () => {
+      await open(`/tools/encode/${tool}`);
+      await holdReads(true);
+      await upload("first.txt", "abc");
+      await page.waitForFunction(
+        () =>
+          (window as unknown as { __reads: { waiting: unknown[] } }).__reads
+            .waiting.length > 0,
+      );
+      await page.evaluate(() =>
+        Object.defineProperty(File.prototype, "size", {
+          get() {
+            return this.name === "large" ? 1024 ** 3 : 3;
+          },
+        }),
+      );
+      await upload("large", "x");
+      await page
+        .getByText(/File is too large|Certificate files must be/)
+        .first()
+        .waitFor();
+      await releaseReads();
+      expect(
+        await page
+          .getByText(/File is too large|Certificate files must be/)
+          .count(),
+      ).toBe(0);
+      if (tool === "tls-cert")
+        expect(await page.inputValue("#tls-cert-input")).toBe("abc");
+      else if (tool === "crc32")
+        expect(await page.inputValue("#crc32-output")).toBe("352441C2");
+      else
+        expect(await page.inputValue("#aes-input")).toContain(
+          "Loaded file: first.txt (",
+        );
+    });
+  }
+
+  it("drops cancelled AES metadata and labels retained plaintext by the completed operation", async () => {
+    await open("/tools/encode/aes");
+    const mode = (name: string) =>
+      page.getByRole("radio", { name, exact: true }).click();
+    await holdReads(true);
+    await upload("old.txt", "old");
+    await mode("Decrypt");
+    await mode("Encrypt");
+    await releaseReads();
+    expect(await page.inputValue("#aes-input")).toBe("");
+    await mode("Text");
+    await page.fill("#aes-passphrase", "test-passphrase-1234");
+    await page.fill("#aes-input", "plaintext");
+    const run = page.locator("button[aria-keyshortcuts]").first();
+    await run.click();
+    const payload = await page.inputValue("#aes-output");
+    await mode("Decrypt");
+    await page.fill("#aes-input", payload);
+    await run.click();
+    await expect.poll(() => page.inputValue("#aes-output")).toBe("plaintext");
+    await mode("Encrypt");
+    expect(await page.locator('label[for="aes-output"]').textContent()).toBe(
+      "Decrypted Output",
+    );
+  });
+
+  it("keeps a verified JWT on denied paste and clears announcements on edits and failures", async () => {
+    await open("/tools/encode/jwt-verify");
+    await page
+      .getByRole("button", { name: "Load sample token and key" })
+      .click();
+    await expect.poll(() => page.inputValue("#jwt-verify-token")).not.toBe("");
+    const run = page.locator("button[aria-keyshortcuts]").first();
+    const live = page.locator("main [aria-live]");
+    await run.click();
+    await expect.poll(() => live.textContent()).toContain("Signature verified");
+    await page.evaluate(() => {
+      navigator.clipboard.readText = async () => {
+        throw new Error("Denied");
+      };
+    });
+    await page.getByRole("button", { name: "Paste" }).click();
+    await page
+      .getByText(/Clipboard access denied/)
+      .first()
+      .waitFor();
+    expect(await live.textContent()).toContain("Signature verified");
+    await page.fill(
+      "#jwt-verify-key",
+      "different-key-with-at-least-thirty-two-bytes",
+    );
+    expect(await live.textContent()).toBe("");
+    await run.click();
+    await page
+      .getByText(/Signature is invalid/)
+      .first()
+      .waitFor();
+    expect(await live.textContent()).toBe("");
+    await page.fill("#jwt-verify-token", "abc");
+    await run.click();
+    await page
+      .getByText(/Invalid JWT format/)
+      .first()
+      .waitFor();
+    expect(await run.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+  });
+
   const fileTools: [string, string, string, string][] = [
     // route, field, output, what the uploaded "abc" encodes to
     ["/tools/encode/base32", "#base32-input", "#base32-output", "MFRGG==="],
@@ -372,15 +493,24 @@ describe("paste guard", () => {
     await page.keyboard.type("d");
     // Inside the 300 ms debounce: the previous results must not blink out.
     expect(await results.count()).toBe(1);
+    const copies = page.getByRole("button", { name: "Copy to clipboard" });
+    expect(await copies.count()).toBeGreaterThan(1);
+    expect(
+      await copies.evaluateAll((nodes) =>
+        nodes.every((el) => el.matches(":disabled")),
+      ),
+    ).toBe(true);
     await expect
       .poll(() => page.locator("main").textContent())
       .toContain(
         "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
       );
+    expect(await copies.first().isEnabled()).toBe(true);
   });
 
   it("does not replace a pasted JWT with a delayed sample", async () => {
     await open("/tools/encode/jwt-verify");
+    await page.fill("#jwt-verify-key", "original");
     await holdCrypto("sign");
     await page.getByRole("button", { name: "Load sample" }).click();
     await waitForCrypto();
@@ -389,6 +519,7 @@ describe("paste guard", () => {
     await expect.poll(() => page.inputValue("#jwt-verify-token")).toBe("MY");
     await releaseCrypto();
     expect(await page.inputValue("#jwt-verify-token")).toBe("MY");
+    expect(await page.inputValue("#jwt-verify-key")).toBe("original");
   });
 
   it("encrypts the replacement file even when a paste is pending", async () => {
@@ -429,6 +560,9 @@ describe("paste guard", () => {
     await action.click();
     await waitForCrypto();
     expect(await action.isDisabled()).toBe(true);
+    expect(await action.evaluate((el) => getComputedStyle(el).opacity)).toBe(
+      "0.5",
+    );
     await page.getByRole("button", { name: "Paste" }).click();
     await answer("MY");
     await expect.poll(() => page.inputValue("#aes-input")).toBe("MY");

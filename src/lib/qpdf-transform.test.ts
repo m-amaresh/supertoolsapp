@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { flattenRefusalMessage } from "./pdf-flatten-issues";
 import {
   classifyTransformError,
   encryptedMessage,
@@ -117,7 +118,7 @@ it("reports preflight refusals without creating a PDF", () => {
         ],
       },
     }),
-    { verb: "flatten", noun: "Flattening" },
+    { verb: "flatten", noun: "Flattening", refusal: flattenRefusalMessage },
   );
   expect(refusal.ok).toBe(false);
   if (!refusal.ok) {
@@ -128,6 +129,6 @@ it("reports preflight refusals without creating a PDF", () => {
     expect(refusal.message).toContain(
       "“product” would show a choice's internal code",
     );
-    expect(refusal.message).toContain("print but not show on screen");
+    expect(refusal.message).toContain("hidden from screen view");
   }
 });

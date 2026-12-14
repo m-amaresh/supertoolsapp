@@ -685,9 +685,10 @@ export function buildStampUpdate(
           "/Subtype": "/Form",
           "/BBox": [0, 0, round(size.width), round(size.height)],
           // Scale terms keep six significant digits: three decimals would put
-          // a /UserUnit page's stamp visibly off its box.
+          // a /UserUnit page's stamp visibly off its box. Preserve the box
+          // origin exactly since its rounding error scales with /UserUnit.
           "/Matrix": displayMatrix(geometry[index]).map((n, i) =>
-            i < 4 ? Number(n.toPrecision(6)) : round(n),
+            i < 4 ? Number(n.toPrecision(6)) : n,
           ),
           "/Resources": resources,
         },

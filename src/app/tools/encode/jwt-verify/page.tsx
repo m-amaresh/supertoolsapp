@@ -107,14 +107,18 @@ export default function JwtVerifyPage() {
     },
     [],
   );
-  const invalidate = useCallback(() => {
+  const cancelPending = useCallback(() => {
     attempt.current += 1;
     setIsProcessing(false);
+  }, []);
+  const invalidate = useCallback(() => {
+    cancelPending();
+    announce("");
     setError(null);
     setVerified(null);
     setSigned("");
     setWarnings([]);
-  }, []);
+  }, [cancelPending, announce]);
 
   const edit =
     <T,>(setter: (value: T) => void) =>
@@ -152,15 +156,15 @@ export default function JwtVerifyPage() {
     paste: handlePasteToken,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(token, applyPasteToken, invalidate);
+  } = useGuardedPaste(token, applyPasteToken, cancelPending);
 
   const handleSample = useCallback(async () => {
     cancelPaste();
     invalidate();
     const current = attempt.current;
-    setKey(SAMPLE_SECRET);
-    setSecretEncoding("utf8");
     if (mode === "sign") {
+      setKey(SAMPLE_SECRET);
+      setSecretEncoding("utf8");
       setSignAlg("HS256");
       setHeader(DEFAULT_HEADER);
       setPayload(SAMPLE_PAYLOAD);
@@ -173,7 +177,10 @@ export default function JwtVerifyPage() {
         payload: SAMPLE_PAYLOAD,
         key: SAMPLE_SECRET,
       });
-      if (current === attempt.current) applyPasteToken(sample);
+      if (current !== attempt.current) return;
+      setKey(SAMPLE_SECRET);
+      setSecretEncoding("utf8");
+      applyPasteToken(sample);
     } catch {
       if (current === attempt.current)
         setError("Could not create the sample token.");
@@ -181,6 +188,7 @@ export default function JwtVerifyPage() {
   }, [applyPasteToken, cancelPaste, invalidate, mode]);
 
   const handleRun = useCallback(async () => {
+    if (isProcessing) return;
     invalidate();
     const current = attempt.current;
 
@@ -208,7 +216,10 @@ export default function JwtVerifyPage() {
         if (current !== attempt.current) return;
         setVerified(result);
         setWarnings(result.warnings);
-        if (result.valid) announce(`Signature verified. ${result.alg}.`);
+        if (result.valid) {
+          announce(`Signature verified. ${result.alg}.`);
+          focusResultOnNextRender();
+        }
         // An invalid result renders as role="alert", which announces itself.
       } else {
         const result = await signJwt({
@@ -222,18 +233,18 @@ export default function JwtVerifyPage() {
         setSigned(result.token);
         setWarnings(result.warnings);
         announce(`Token signed with ${signAlg}.`);
+        focusResultOnNextRender();
       }
-      focusResultOnNextRender();
     } catch (e) {
       if (current !== attempt.current) return;
       setError(e instanceof Error ? e.message : "Operation failed");
-      focusResultOnNextRender();
     } finally {
       if (current === attempt.current) setIsProcessing(false);
     }
   }, [
     announce,
     focusResultOnNextRender,
+    isProcessing,
     header,
     invalidate,
     key,
@@ -254,7 +265,7 @@ export default function JwtVerifyPage() {
       <Button
         type="button"
         onClick={handleRun}
-        disabled={isProcessing}
+        aria-disabled={isProcessing}
         aria-keyshortcuts="Meta+Enter Control+Enter"
       >
         <FontAwesomeIcon
@@ -265,6 +276,11 @@ export default function JwtVerifyPage() {
         {isProcessing ? "Working..." : actionLabel}
         <RunShortcutHint />
       </Button>
+      <ToolAction icon={faFlask} onClick={handleSample}>
+        {mode === "verify"
+          ? "Load sample token and key"
+          : "Load all sample inputs"}
+      </ToolAction>
     </ToolActions>
   );
 
@@ -355,11 +371,7 @@ export default function JwtVerifyPage() {
                   <InputActions
                     onPaste={handlePasteToken}
                     onClear={token ? () => edit(setToken)("") : undefined}
-                  >
-                    <ToolAction icon={faFlask} onClick={handleSample}>
-                      Load sample
-                    </ToolAction>
-                  </InputActions>
+                  />
                 </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-token"
@@ -466,11 +478,7 @@ export default function JwtVerifyPage() {
                         ? () => edit(setHeader)(DEFAULT_HEADER)
                         : undefined
                     }
-                  >
-                    <ToolAction icon={faFlask} onClick={handleSample}>
-                      Load sample
-                    </ToolAction>
-                  </InputActions>
+                  />
                 </ToolFieldHeader>
                 <Textarea
                   id="jwt-verify-header"

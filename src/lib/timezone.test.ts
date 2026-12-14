@@ -201,6 +201,11 @@ describe("timeInZone", () => {
 });
 
 describe("formatting and lists", () => {
+  it("includes the local fixed-offset zone even when Intl omits it", () => {
+    expect(listTimeZones("Etc/GMT+8")).toContain("Etc/GMT+8");
+    expect(zoneLabel("Etc/GMT+8")).toBe("UTC-08:00");
+    expect(zoneLabel("Etc/GMT-5")).toBe("UTC+05:00");
+  });
   it("formats dates and times", () => {
     expect(formatWallDate(wall("2026-12-13T09:30"))).toBe("Sun, 13 Dec 2026");
     expect(formatWallTime(wall("2026-12-13T00:05"), false)).toBe("00:05");

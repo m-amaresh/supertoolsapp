@@ -9,14 +9,20 @@ import { useClipboard } from "@/hooks/useClipboard";
 interface CopyButtonProps {
   text: string;
   className?: string;
+  disabled?: boolean;
 }
 
-export function CopyButton({ text, className = "" }: CopyButtonProps) {
+export function CopyButton({
+  text,
+  className = "",
+  disabled = false,
+}: CopyButtonProps) {
   const { copied, copy } = useClipboard();
 
   return (
     <Button
       type="button"
+      disabled={disabled}
       onClick={() => copy(text)}
       variant={copied ? "success" : "secondary"}
       className={className}

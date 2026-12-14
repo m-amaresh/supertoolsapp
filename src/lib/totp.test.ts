@@ -195,6 +195,27 @@ describe("parseOtpauthUri", () => {
     });
   });
 
+  it("rejects ambiguous or malformed provisioning settings", () => {
+    for (const param of [
+      "secret=MZXQ",
+      "algorithm=SH-A1",
+      "period=3e1",
+      "digits=0x6",
+      "period=30&period=60",
+    ]) {
+      expect(parseOtpauthUri(`otpauth://totp/demo?secret=MY&${param}`).ok).toBe(
+        false,
+      );
+    }
+    expect(parseOtpauthUri("otpauth://unknown/demo?secret=MY")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/Unknown link type/),
+    });
+    expect(
+      parseOtpauthUri("otpauth://totp/demo?secret=MY&algorithm=SHA-256").ok,
+    ).toBe(true);
+  });
+
   it("defaults what the link leaves out", () => {
     expect(
       parseOtpauthUri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP"),

@@ -77,6 +77,15 @@ describe("rsa focus", () => {
       "repeat Sign should focus the signature again",
     ).toBe("rsa-signature");
     const saved = await page.inputValue("#rsa-signature");
+    await page.getByRole("radio", { name: "Verify" }).click();
+    expect(await page.inputValue("#rsa-signature")).toBe(saved);
+    await page.fill("#rsa-signature", "manual");
+    await page.getByRole("radio", { name: "Sign", exact: true }).click();
+    expect(await page.inputValue("#rsa-signature")).toBe(saved);
+    await signOnce();
+    await page.getByRole("radio", { name: "Verify" }).click();
+    expect(await page.inputValue("#rsa-signature")).toBe("manual");
+    await page.getByRole("radio", { name: "Sign", exact: true }).click();
     await page.fill("#rsa-message", "changed");
     await page.fill("#rsa-key", "bad");
     await page.getByRole("button", { name: "Sign", exact: true }).click();
@@ -152,6 +161,15 @@ describe("rsa focus", () => {
         : a.tagName.toLowerCase();
     });
     expect(focused).toBe("verdict");
+    const live = page.locator("main [aria-live]");
+    expect(await live.textContent()).toContain("Signature is valid");
+    await page.fill("#rsa-message", "changed");
+    expect(await live.textContent()).toBe("");
+    await page.getByRole("button", { name: "Verify" }).last().click();
+    await page.getByText("Signature is invalid", { exact: true }).waitFor();
+    expect(await live.textContent()).toBe("");
+    await page.getByRole("radio", { name: "Sign", exact: true }).click();
+    expect(await page.inputValue("#rsa-signature")).toBe("");
   }, 90_000);
 
   it("leaves focus alone when Sign fails", async () => {

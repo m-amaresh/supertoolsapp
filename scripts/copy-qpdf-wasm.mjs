@@ -3,12 +3,16 @@
 // built-in stubs. dev and build invoke this script explicitly because pnpm
 // does not run pre/post scripts by default.
 
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const {
+  STANDARD_FONT_WIDTHS,
+  WIN_ANSI_EXTRA,
+} = require("../src/lib/pdf-stamp-metrics.ts");
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const gluePath = require.resolve("@neslinesli93/qpdf-wasm");
@@ -19,6 +23,13 @@ const sources = {
 
 const destinationDir = join(projectRoot, "public", "pdf");
 mkdirSync(destinationDir, { recursive: true });
+
+// Classic workers cannot import TypeScript. Share the stamp metrics with
+// flatten without bundling qpdf or duplicating the tables.
+writeFileSync(
+  join(destinationDir, "qpdf-fonts.js"),
+  `self.pdfFonts = ${JSON.stringify({ widths: STANDARD_FONT_WIDTHS, extra: WIN_ANSI_EXTRA })};\n`,
+);
 
 for (const [name, source] of Object.entries(sources)) {
   try {

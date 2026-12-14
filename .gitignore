@@ -21,6 +21,7 @@
 
 # qpdf engine, copied from node_modules by scripts/copy-qpdf-wasm.mjs
 # (the public/pdf/qpdf-*worker.js files are hand-written and ARE tracked)
+/public/pdf/qpdf-fonts.js
 /public/pdf/qpdf.js
 /public/pdf/qpdf.wasm
 # (copied from pdfjs-dist by scripts/copy-pdfjs-worker.mjs)

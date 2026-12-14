@@ -250,7 +250,7 @@ All five must pass; `test:e2e` needs the build from the step before it.
 
 Every tool reads top to bottom in this order and no other:
 
-> header → **options bar** → status stack → **input** (header: label · Upload / Load sample / Clear / Paste) → **run row** (manual tools only) → **output** (header: label · Swap / Use as input / Download / Copy) → live region → footnote
+> header → **options bar** → status stack → **input** (header: label · Upload / single-field Load sample / Clear / Paste) → **run row** (manual tools and multi-field actions) → **output** (header: label · Swap / Use as input / Download / Copy) → live region → footnote
 
 ```tsx
 <ToolPage>
@@ -308,7 +308,9 @@ Reference implementations to copy from:
    on that field only. `Clear` empties its own field and what was computed
    from it — never a key, passphrase or other neighbour — and returns focus to
    the field. A multi-field reset says so (`Clear both`) and sits in the run
-   row. Paste goes through the same update path as typing. Several copyable
+   row. A sample that fills several fields belongs in that row too. JWT
+   Verify labels this action `Load sample token and key` and JWT Sign uses
+   `Load all sample inputs`. Paste goes through the same update path as typing. Several copyable
    regions → each row owns its own `Copy`; "copy all" sits in the results
    header. Never two `Copy` buttons in one row.
 4. **Stale results.** A verdict (signature valid) disappears when any input
@@ -333,6 +335,7 @@ Reference implementations to copy from:
   overwrites an edit or a Clear; surface `pasteError` with the standard
   "Clipboard access denied — use Ctrl+V / Cmd+V to paste directly." alert.
   A field that also takes a file calls `cancel()` before file validation.
+  A rejected replacement leaves an accepted file read in progress.
   Track the read with `useAttempt` and invalidate it on edits, mode changes,
   Clear and the optional third `onStart` callback of `useGuardedPaste`.
   That callback runs when Paste is pressed, before awaiting the clipboard.

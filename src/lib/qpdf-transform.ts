@@ -10,7 +10,6 @@
  * argv and words its messages.
  */
 
-import { flattenRefusalMessage } from "./pdf-flatten-issues";
 import {
   extractWarnings,
   isNotEncrypted,
@@ -73,6 +72,7 @@ export interface UnsupportedField {
     | "characters"
     | "binary"
     | "password"
+    | "clipping"
     | "multiline"
     | "labels"
     | "no-view";
@@ -136,6 +136,7 @@ export interface TransformWording {
   verb: string;
   /** "Compression", "Rotation" — starts "<noun> finished but produced no output." */
   noun: string;
+  refusal?: (issues: UnsupportedField[]) => string;
 }
 
 export function encryptedMessage(wording: TransformWording): string {
@@ -212,7 +213,9 @@ export function interpretTransformResponse(
     return {
       ok: false,
       code: "unknown",
-      message: flattenRefusalMessage(response.info?.unsupported ?? []),
+      message:
+        wording.refusal?.(response.info?.unsupported ?? []) ??
+        "The PDF cannot be processed safely.",
       detail: "",
     };
   }

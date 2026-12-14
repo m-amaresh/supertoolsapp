@@ -43,6 +43,7 @@ import {
   timeInZone,
   toInputValue,
   wallTimeAt,
+  zoneAliases,
   zoneLabel,
   zoneParts,
 } from "@/lib/timezone";
@@ -67,9 +68,14 @@ function dayShiftLabel(shift: number): string | null {
 }
 
 export default function TimeZoneConverter() {
-  const zones = useMemo(() => listTimeZones(), []);
+  const [zones, setZones] = useState(() => listTimeZones());
   const zoneOptions = useMemo(
-    () => zones.map((zone) => ({ value: zone, label: zoneLabel(zone) })),
+    () =>
+      zones.map((zone) => ({
+        value: zone,
+        label: zoneLabel(zone),
+        aliases: zoneAliases(zone),
+      })),
     [zones],
   );
   // Set after mount: the prerendered page cannot know the visitor's clock
@@ -83,8 +89,9 @@ export default function TimeZoneConverter() {
     const local = currentZoneName(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    setSource(zones.includes(local) ? local : "UTC");
-  }, [zones]);
+    setZones(listTimeZones(local));
+    setSource(local || "UTC");
+  }, []);
 
   // Now keeps the instant it read, not only the wall time it shows: in the
   // hour that repeats when clocks go back, reading that wall time back would

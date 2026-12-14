@@ -2142,12 +2142,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Will my filled-in values be kept?",
         answer:
-          "Check the result before sharing. If a field needs an appearance or the form requests redrawing, qpdf can redraw all text and choice fields. That can change fonts and spacing. The tool stops if redrawing could expose a password, clip multiline text, substitute an internal choice value, lose multiple selections or replace unsupported characters. It cannot detect every damaged or incorrectly saved appearance.",
+          "Check the result before sharing. If a field needs an appearance or the form requests redrawing, qpdf can redraw all text and choice fields. That can change fonts and spacing. Width checks are estimates, especially for custom fonts. A field that would fit may be refused. The tool stops when it detects a risk of exposing a password, clipping text, substituting an internal choice value, losing multiple selections or replacing unsupported characters. It cannot detect every display problem.",
       },
       {
         question: "Why did flattening refuse my form?",
         answer:
-          "Because flattening would have changed what the PDF shows. A ticked box or a chosen list item might have been lost, a field might have had to be redrawn in a way that shows a password, cuts off multi-line text or replaces a label with an internal code, an annotation set to print only might have appeared on screen, or a field would have stayed editable. The message names what it found. Open the PDF in a PDF editor and save it, so every field gets an appearance of its own, then flatten it here again.",
+          "Because flattening could change what the PDF shows. A ticked box or a chosen list item might have been lost, a field might have had to be redrawn in a way that shows a password, cuts off text or replaces a label with an internal code, an annotation hidden from screen view might have appeared on screen, or a field would have stayed editable. The message names what it found. Open the PDF in a PDF editor and save it, so every field gets an appearance of its own, then flatten it here again.",
       },
       {
         question: "Are comments and highlights flattened too?",
@@ -2459,7 +2459,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does it support HOTP (counter-based) codes?",
         answer:
-          "No. Only time-based codes, which nearly every service uses. A counter-based link is refused with a message.",
+          "No. Only time-based codes, which nearly every service uses. Counter-based links, repeated settings and ambiguous links with multiple secrets are refused.",
       },
       {
         question: "Which standards does it follow?",

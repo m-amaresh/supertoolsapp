@@ -2,6 +2,7 @@ import type { Browser, Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { buildStampUpdate, parseStampPages } from "../../src/lib/pdf-stamp";
 import { resolveChromiumPath } from "./chromium";
 import { makeBoxedPdf, makeMixedPdf, makePdf } from "./make-pdf";
 import {
@@ -149,6 +150,40 @@ describe("pdf stamping", () => {
     },
     RUN_TIMEOUT,
   );
+
+  it("keeps exponential JSON offsets near zero through qpdf", async () => {
+    const input = makePdf("T", 1);
+    const description = await runQpdf({ "in.pdf": input }, [
+      "--json-output",
+      "--json-key=qpdf",
+      "--json-stream-data=none",
+      "--",
+      "in.pdf",
+      "out.pdf",
+    ]);
+    if (!description.out) throw new Error(description.output);
+    const json = parseStampPages(description.out);
+    // Inject after reading, since qpdf may already round tiny PDF coordinates.
+    const page = json.qpdf[1][`obj:${json.pages[0].object}`];
+    page.value = {
+      ...(page.value as Record<string, string>),
+      "/MediaBox": [1e-7, -2e-7, 200, 200],
+    };
+    const update = buildStampUpdate(json, ["q Q\n"]);
+    const stamped = await runQpdf(
+      { "in.pdf": input, "stamp.json": Buffer.from(update) },
+      ["--update-from-json=stamp.json", "--", "in.pdf", "out.pdf"],
+    );
+    if (!stamped.out) throw new Error(stamped.output);
+    const matrix = Buffer.from(stamped.out)
+      .toString("latin1")
+      .match(/\/Matrix\s*\[([^\]]+)\]/)?.[1]
+      .trim()
+      .split(/\s+/)
+      .map(Number);
+    expect(matrix?.[4]).toBeCloseTo(1e-7, 6);
+    expect(matrix?.[5]).toBeCloseTo(-2e-7, 6);
+  });
 
   it(
     "keeps the page's own content in place on offset and trimmed pages",

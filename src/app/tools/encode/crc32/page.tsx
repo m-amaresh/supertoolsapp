@@ -58,7 +58,7 @@ export default function Crc32Tool() {
   const source = useAttempt();
 
   const textResult = useMemo(() => {
-    if (!input.trim()) return "";
+    if (!input) return "";
     if (input.length > MAX_INPUT_SIZE) return "";
 
     try {
@@ -104,15 +104,14 @@ export default function Crc32Tool() {
 
   const handleFile = useCallback(
     async (file: File) => {
-      const attempt = source.begin();
       cancelPaste();
-      setIsReadingFile(false);
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
         return;
       }
+      const attempt = source.begin();
 
       setError(null);
       setInput("");
@@ -142,6 +141,7 @@ export default function Crc32Tool() {
           }
         }
 
+        setError(null);
         setFileCrc(crc32Finalize(crc) >>> 0);
       } catch {
         if (!source.isCurrent(attempt)) return;

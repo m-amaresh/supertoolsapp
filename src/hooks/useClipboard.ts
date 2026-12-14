@@ -60,6 +60,7 @@ export function useGuardedPaste(
   const [pasteError, setPasteError] = useState(false);
   const valueRef = useRef(value);
   const applyRef = useRef(apply);
+  const startRef = useRef(onStart);
   // Bumped by every change to the field, every paste, cancel and unmount.
   const revisionRef = useRef(0);
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,7 +72,8 @@ export function useGuardedPaste(
 
   useEffect(() => {
     applyRef.current = apply;
-  }, [apply]);
+    startRef.current = onStart;
+  }, [apply, onStart]);
 
   useEffect(() => {
     return () => {
@@ -87,7 +89,7 @@ export function useGuardedPaste(
   const paste = useCallback(async () => {
     // The user's choice supersedes a pending file read immediately, even
     // if clipboard permission takes longer than the read.
-    onStart?.();
+    startRef.current?.();
     const revision = ++revisionRef.current;
     const before = valueRef.current;
     const current = () =>
@@ -105,7 +107,7 @@ export function useGuardedPaste(
     if (!current()) return;
     setPasteError(false);
     applyRef.current(text);
-  }, [onStart]);
+  }, []);
 
   return { paste, pasteError, cancel };
 }

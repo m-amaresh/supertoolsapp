@@ -57,7 +57,14 @@ export default function RsaSignVerifyPage() {
   const [mode, setMode] = useState<Mode>("sign");
   const [message, setMessage] = useState("");
   const [keyPem, setKeyPem] = useState("");
-  const [signature, setSignature] = useState("");
+  const [generated, setGenerated] = useState("");
+  // Until the user edits Verify, offer the latest generated signature there.
+  // Once edited, neither mode overwrites the other mode's field.
+  const [verificationInput, setVerificationInput] = useState<string | null>(
+    null,
+  );
+  const signature =
+    mode === "sign" ? generated : (verificationInput ?? generated);
   const [messageEncoding, setMessageEncoding] =
     useState<ByteTextEncoding>("utf8");
   const [signatureEncoding, setSignatureEncoding] =
@@ -88,7 +95,11 @@ export default function RsaSignVerifyPage() {
   // sign mode the signature is that result; in verify mode it is an input
   // with its own field, so it stays.
   const clearResult = useCallback(() => {
-    if (mode === "sign") setSignature("");
+    if (mode === "sign") {
+      setGenerated("");
+      setSignedWith("");
+    }
+    setRanWith("");
     setSuccess(null);
     setError(null);
   }, [mode, setError]);
@@ -117,7 +128,7 @@ export default function RsaSignVerifyPage() {
   );
 
   // Signing produces the signature textarea; verifying produces a status
-  // message, and leaves that same textarea as an input the user typed into.
+  // message, and keeps verification edits separate from the generated output.
   const [resultRef, focusResultOnNextRender] = useFocusResult<HTMLElement>();
 
   // What the result on screen was computed from. A verdict on other inputs is
@@ -155,6 +166,7 @@ export default function RsaSignVerifyPage() {
     if (isProcessing) return;
     const attempt = ++attemptRef.current;
     const current = () => attempt === attemptRef.current;
+    announce("");
     setRanWith(inputKey);
     setSuccess(null);
     setError(null);
@@ -197,7 +209,7 @@ export default function RsaSignVerifyPage() {
         });
         if (!current()) return;
         setSignedWith(inputKey);
-        setSignature(nextSignature);
+        setGenerated(nextSignature);
         setSuccess("Signature generated");
         focusResultOnNextRender();
         announce("Signature generated.");
@@ -218,7 +230,6 @@ export default function RsaSignVerifyPage() {
           // The AlertBox carries role="alert", which announces this already.
           setSuccess(null);
           setError("Signature is invalid");
-          focusResultOnNextRender();
         }
       }
     } catch (e) {
@@ -419,8 +430,7 @@ export default function RsaSignVerifyPage() {
               }
               value={signature}
               onChange={(e) => {
-                setSignedWith("");
-                setSignature(e.target.value);
+                setVerificationInput(e.target.value);
               }}
               readOnly={mode === "sign"}
               placeholder={
@@ -435,7 +445,9 @@ export default function RsaSignVerifyPage() {
           </section>
           {mode === "verify" && runActions}
         </ToolBody>
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion
+          message={resultIsCurrent && success ? announcement : ""}
+        />
       </ToolCard>
 
       <ToolFootnote>

@@ -5,6 +5,7 @@ import {
   flattenedFileName,
   refuseUnflattened,
 } from "./pdf-flatten";
+import { flattenRefusalMessage } from "./pdf-flatten-issues";
 
 describe("pdf-flatten", () => {
   it("builds the exact argv the worker allows", () => {
@@ -67,37 +68,40 @@ describe("pdf-flatten", () => {
   });
 
   it("refuses fields it would draw wrongly, naming them", () => {
-    const refused = refuseUnflattened({
-      ok: true,
-      bytes: new Uint8Array([1]),
-      warnings: [],
-      info: {
-        fields: 6,
-        generated: 0,
-        remaining: 0,
-        unsupported: [
-          { name: "agree", reason: "button" },
-          { name: "toppings", reason: "multi-select" },
-          { name: "city", reason: "characters", character: "中" },
-          { name: "street", reason: "characters", character: "é" },
-          { name: "zip", reason: "characters", character: "Ж" },
-          { name: "notes", reason: "characters", character: "ß" },
-        ],
-      },
-    });
-    expect(refused.ok).toBe(false);
-    const message = refused.ok ? "" : refused.message;
+    const message = flattenRefusalMessage([
+      { name: "agree", reason: "button" },
+      { name: "toppings", reason: "multi-select" },
+      { name: "city", reason: "characters", character: "中" },
+      { name: "street", reason: "characters", character: "é" },
+      { name: "zip", reason: "characters", character: "Ж" },
+      { name: "notes", reason: "characters", character: "ß" },
+    ]);
     expect(message).toMatch(
       /^This PDF cannot be flattened without changing what it shows/,
     );
-    expect(message).toContain(
-      "“agree” is a ticked box with no saved appearance showing the tick",
-    );
+    expect(message).toContain("“agree” may lose its selection");
     expect(message).toContain("“toppings” is a list with several items chosen");
     // Three names, then a count.
     expect(message).toContain(
       "“city”, “street”, “zip” and 1 more hold characters such as “中”",
     );
+  });
+
+  it("counts unnamed fields and lists each named field once per reason", () => {
+    const message = flattenRefusalMessage([
+      { name: "", reason: "button" },
+      { name: "", reason: "binary" },
+      { name: "", reason: "binary" },
+      { name: "", reason: "binary" },
+      { name: "Name", reason: "multi-select" },
+      { name: "Name", reason: "multi-select" },
+      { name: "", reason: "clipping" },
+    ]);
+    expect(message).toContain(". An unnamed field may lose its selection.");
+    expect(message).toContain("3 unnamed fields hold values");
+    expect(message).toContain("Redrawing an unnamed field");
+    expect(message.match(/“Name”/g)).toHaveLength(1);
+    expect(message).toContain("“Name” is a list");
   });
 
   it("reports comments left as annotations", () => {

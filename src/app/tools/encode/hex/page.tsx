@@ -82,7 +82,7 @@ export default function HexTool() {
       setOutput("");
       setError(null);
 
-      if (!text.trim()) return;
+      if (!text || (nextMode === "decode" && !text.trim())) return;
 
       if (text.length > MAX_INPUT_SIZE) {
         setError(
@@ -140,15 +140,14 @@ export default function HexTool() {
 
   const handleUpload = useCallback(
     async (file: File) => {
-      const attempt = source.begin();
       cancelPaste();
-
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
         return;
       }
+      const attempt = source.begin();
 
       try {
         const hex = await fileToHex(file, { uppercase });

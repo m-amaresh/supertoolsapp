@@ -268,6 +268,15 @@ export function makeBoxedPdf(): Buffer {
   ]);
 }
 
+/** qpdf repairs a second occurrence of a page by copying it. */
+export function makeRepeatedPagePdf(): Buffer {
+  return assemble([
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R 3 0 R]/Count 2>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>",
+  ]);
+}
+
 /** One page with `count` filled text fields, none with an appearance. */
 export function makeLargeFormPdf(count: number): Buffer {
   const first = 5;
@@ -301,7 +310,22 @@ export function makeFieldsPdf(
   {
     annotations = [],
     winAnsi = false,
-  }: { annotations?: string[]; winAnsi?: boolean } = {},
+    extraObjects = [],
+    pageType = "/Type/Page",
+    appearanceFont = "6 0 R",
+    fontSize = 12,
+    baseFont = "Helvetica",
+    needAppearances = false,
+  }: {
+    annotations?: string[];
+    winAnsi?: boolean;
+    extraObjects?: string[];
+    pageType?: string;
+    appearanceFont?: string;
+    fontSize?: number;
+    baseFont?: string;
+    needAppearances?: boolean;
+  } = {},
 ): Buffer {
   const page = "BT /F1 12 Tf 20 250 Td (Form page) Tj ET\n";
   const good = "/Tx BMC BT /Helv 12 Tf 2 8 Td (GOODVALUE) Tj ET EMC\n";
@@ -310,20 +334,21 @@ export function makeFieldsPdf(
   const annotationRefs = annotations.map(
     (_, i) => `${first + widgets.length + i} 0 R`,
   );
-  const font = `<</Type/Font/Subtype/Type1/BaseFont/Helvetica${winAnsi ? "/Encoding/WinAnsiEncoding" : ""}>>`;
+  const font = `<</Type/Font/Subtype/Type1/BaseFont/${baseFont}${winAnsi ? "/Encoding/WinAnsiEncoding" : ""}>>`;
   return assemble([
-    `<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[${widgetRefs.join(" ")}]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>>>`,
+    `<</Type/Catalog/Pages 2 0 R/AcroForm<<${needAppearances ? "/NeedAppearances true" : ""}/Fields[${widgetRefs.join(" ")}]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>>>`,
     "<</Type/Pages/Kids[3 0 R]/Count 1>>",
-    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Annots[${[...widgetRefs, ...annotationRefs].join(" ")}]/Resources<</Font<</F1 6 0 R>>>>>>`,
+    `<<${pageType}/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Annots[${[...widgetRefs, ...annotationRefs].join(" ")}]/Resources<</Font<</F1 6 0 R>>>>>>`,
     `<</Length ${page.length}>>\nstream\n${page}endstream`,
-    `<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Resources<</Font<</Helv 6 0 R>>>>/Length ${good.length}>>\nstream\n${good}endstream`,
+    `<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Resources<</Font<</Helv ${appearanceFont}>>>>/Length ${good.length}>>\nstream\n${good}endstream`,
     font,
     "<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Length 0>>\nstream\n\nendstream",
     ...widgets.map(
       (body) =>
-        `<</Type/Annot/Subtype/Widget/P 3 0 R/F 4/DA(/Helv 12 Tf 0 g)${body}>>`,
+        `<</Type/Annot/Subtype/Widget/P 3 0 R/F 4/DA(/Helv ${fontSize} Tf 0 g)${body}>>`,
     ),
     ...annotations.map((body) => `<</Type/Annot/P 3 0 R${body}>>`),
+    ...extraObjects,
   ]);
 }
 
@@ -332,7 +357,8 @@ export function makeFieldsPdf(
  * and /Opt2), as Acrobat saves a pair of boxes that share a name. /Opt1 is
  * ticked, so the second widget is legitimately Off.
  */
-export function makeCheckboxPairPdf(): Buffer {
+export function makeCheckboxPairPdf(radio = false): Buffer {
+  const repeatedType = radio ? "/FT/Btn" : "";
   const states = (on: string) => `/AP<</N<</${on} 5 0 R/Off 5 0 R>>>>`;
   return assemble([
     "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>>>",
@@ -341,8 +367,8 @@ export function makeCheckboxPairPdf(): Buffer {
     "<</Length 0>>\nstream\n\nendstream",
     "<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 10>>\nstream\n0 0 1 rg f\nendstream",
     "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
-    "<</T(opt)/FT/Btn/V/Opt1/Kids[8 0 R 9 0 R]>>",
-    `<</Type/Annot/Subtype/Widget/Parent 7 0 R/AS/Opt1/Rect[20 50 40 70]/P 3 0 R/F 4${states("Opt1")}>>`,
-    `<</Type/Annot/Subtype/Widget/Parent 7 0 R/AS/Off/Rect[60 50 80 70]/P 3 0 R/F 4${states("Opt2")}>>`,
+    `<</T(opt)/FT/Btn${radio ? "/Ff 32768" : ""}/V/Opt1/Kids[8 0 R 9 0 R]>>`,
+    `<</Type/Annot/Subtype/Widget${repeatedType}/Parent 7 0 R/AS/Opt1/Rect[20 50 40 70]/P 3 0 R/F 4${states("Opt1")}>>`,
+    `<</Type/Annot/Subtype/Widget${repeatedType}/Parent 7 0 R/AS/Off/Rect[60 50 80 70]/P 3 0 R/F 4${states("Opt2")}>>`,
   ]);
 }

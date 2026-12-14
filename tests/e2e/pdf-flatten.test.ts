@@ -6,8 +6,9 @@ import {
   makeFormPdf,
   makeLargeFormPdf,
   makePdf,
+  makeRepeatedPagePdf,
 } from "./make-pdf";
-import { runQpdf } from "./pdf-helpers";
+import { runQpdf, visibleText } from "./pdf-helpers";
 import { pdfToolPage, RUN_TIMEOUT } from "./pdf-tool-page";
 
 /**
@@ -111,6 +112,16 @@ describe("pdf flatten", () => {
         expect(form.hasacroform).toBe(false);
         const text = await qdfText(pdf);
         expect(text).not.toMatch(/\/Widget/);
+        // A Tj can hold the whole string while the appearance clips it.
+        // The fixture has a 160 x 30 widget at (20,50) on a 200pt page.
+        const [display] = await visibleText(pdf);
+        const value = display.items.find((item) => item.str === "FIELDVALUE");
+        if (!value) throw new Error("Flattened field is missing");
+        expect(value.visible).toBe(true);
+        expect(value.x).toBeGreaterThanOrEqual(20);
+        expect(value.x + value.advance).toBeLessThanOrEqual(180);
+        expect(value.y).toBeGreaterThan(120);
+        expect(value.y).toBeLessThan(150);
         // The value is now drawn by a form XObject the page content uses.
         expect(text).toMatch(/\(FIELDVALUE\) Tj/);
         expect(text).toMatch(/\/Fxo\d+ Do|\/\w+ Do/);
@@ -165,17 +176,191 @@ describe("pdf flatten", () => {
     ).resolves.toBe(0);
   }
 
+  async function flatten(pdf: Buffer) {
+    await open("/tools/pdf/flatten");
+    await setFile("test.pdf", pdf);
+    await page.getByRole("button", { name: "Flatten PDF" }).click();
+    await waitForLive(
+      /ready to download|cannot be flattened|could not flatten/,
+    );
+    expect(await liveText()).toMatch(/ready to download/);
+    return lastPdf();
+  }
+
+  it("lets qpdf repair a repeated page without a form", async () => {
+    expect(
+      await visibleText(await flatten(makeRepeatedPagePdf())),
+    ).toHaveLength(2);
+  });
+  it("accepts radio widgets that repeat their parent field type", async () => {
+    const text = await qdfText(await flatten(makeCheckboxPairPdf(true)));
+    expect(text).not.toContain("/Widget");
+    expect(text.match(/\/Fxo\d+ Do/g)).toHaveLength(2);
+  });
+  it("keeps saved appearances even when signature and text values dangle", async () => {
+    const pdf = await flatten(
+      makeFieldsPdf([
+        "/FT/Sig/T(sig)/V 99 0 R/Rect[20 50 180 80]/AP<</N 5 0 R>>",
+        "/FT/Tx/T(text)/V 98 0 R/Rect[20 100 180 130]/AP<</N 5 0 R>>",
+      ]),
+    );
+    const [display] = await visibleText(pdf);
+    expect(
+      display.items.filter((item) => item.str === "GOODVALUE" && item.visible),
+    ).toHaveLength(2);
+  });
+
+  for (const baseFont of [
+    "Times-Roman",
+    "Times-BoldItalic",
+    "Helvetica-Bold",
+    "Courier-Oblique",
+    "Courier-BoldOblique",
+  ]) {
+    it(`fits 12 characters in 100 points with ${baseFont}`, async () => {
+      const pdf = await flatten(
+        makeFieldsPdf(["/FT/Tx/T(code)/V(123456789012)/Rect[20 50 120 80]"], {
+          fontSize: 10,
+          baseFont,
+        }),
+      );
+      const [display] = await visibleText(pdf);
+      const digits = display.items.find((item) => item.str === "123456789012");
+      if (!digits) throw new Error("Missing digits");
+      expect(digits.x + digits.advance).toBeLessThanOrEqual(120);
+    });
+  }
+  it("checks qpdf's actual auto-size fallback before applying the height guard", async () => {
+    const input = makeFieldsPdf(["/FT/Tx/T(short)/V(A)/Rect[20 50 180 56]"], {
+      fontSize: 0,
+      needAppearances: true,
+    });
+    const run = await runQpdf({ "in.pdf": input }, [
+      "--generate-appearances",
+      "--flatten-annotations=all",
+      "--",
+      "in.pdf",
+      "out.pdf",
+    ]);
+    if (!run.out) throw new Error(run.output);
+    expect(await qdfText(run.out)).toMatch(/\/Helv 11 Tf[^\n]*\n1 -1\.4 Td/);
+  });
   const ticked = "/FT/Btn/T(agree)/V/Yes/AS/Yes/Rect[20 50 40 70]";
+  const off = "/FT/Btn/V/Off/AS/Off/Rect[20 10 180 40]/AP<</N<</Off 5 0 R>>>>";
+  const on = "/FT/Btn/V/Yes/AS/Yes/Rect[20 50 180 80]/AP<</N<</Yes 5 0 R>>>>";
+  for (const [label, widgets, extra = []] of [
+    ["an empty value on an unchecked box", [off.replace("/V/Off", "/V()")]],
+    ["independent unnamed checkboxes", [off, on]],
+    [
+      "a referenced button state",
+      [on.replace("/AS/Yes", "/AS 9 0 R")],
+      ["/Yes"],
+    ],
+    ["a string-valued selection", [on.replace("/V/Yes", "/V(Yes)")]],
+  ] as const) {
+    it(
+      label,
+      async () => {
+        await open("/tools/pdf/flatten");
+        await setFile(
+          "buttons.pdf",
+          makeFieldsPdf([...widgets], { extraObjects: [...extra] }),
+        );
+        await page.getByRole("button", { name: "Flatten PDF" }).click();
+        await waitForLive(/ready to download|cannot be flattened/);
+        expect(await liveText()).toMatch(/ready to download/);
+        const text = await qdfText(await lastPdf());
+        expect(text).not.toContain("/Widget");
+        expect(text.match(/\/Fxo\d+ Do/g)).toHaveLength(widgets.length);
+      },
+      RUN_TIMEOUT,
+    );
+  }
   const refusals: [string, Buffer, RegExp][] = [
+    [
+      "a nonnumeric field rectangle",
+      makeFieldsPdf(["/FT/Tx/T(bad)/V(A)/Rect[20 null 180 80]"]),
+      /“bad” would risk cutting off/,
+    ],
+    [
+      "an auto-sized field shorter than qpdf's text",
+      makeFieldsPdf(["/FT/Tx/T(short)/V(A)/Rect[20 50 180 56]"], {
+        fontSize: 0,
+      }),
+      /“short” would risk cutting off/,
+    ],
+    [
+      "an unnamed field whose missing tick another field cannot supply",
+      makeFieldsPdf([on, "/FT/Btn/V/Yes/AS/Off/Rect[20 10 180 40]"]),
+      /An unnamed field may lose its selection/,
+    ],
+    [
+      "a hidden annotation on an indirectly typed page",
+      makeFieldsPdf([], {
+        annotations: ["/Subtype/Stamp/F 32/Rect[20 50 180 80]/AP<</N 5 0 R>>"],
+        pageType: "/Type 9 0 R",
+        extraObjects: ["/Page"],
+      }),
+      /hidden from screen view/,
+    ],
+    [
+      "an indirect unsupported value",
+      makeFieldsPdf(["/FT/Tx/T(city)/V 9 0 R/Rect[20 50 180 80]"], {
+        extraObjects: ["(caf\xe9)"],
+      }),
+      /“city” holds characters/,
+    ],
+    [
+      "an indirect multi-selection",
+      makeFieldsPdf(
+        [
+          "/FT/Ch/T(items)/Ff 2097152/Opt[(A)(B)]/V 9 0 R/I[0 1]/Rect[20 50 180 80]",
+        ],
+        { extraObjects: ["[(A)(B)]"] },
+      ),
+      /“items” is a list with several/,
+    ],
+    [
+      "an unselected list with unsupported options",
+      makeFieldsPdf([
+        "/FT/Ch/T(options)/Opt[(Test)(caf\xe9)]/Rect[20 50 180 140]",
+      ]),
+      /“options” holds characters/,
+    ],
+    [
+      "an appearance that overrides the form font",
+      makeFieldsPdf(
+        [
+          "/FT/Tx/T(local)/V(caf\xe9)/Rect[20 50 180 80]/AP<</N 5 0 R>>",
+          "/FT/Tx/T(blank)/Rect[20 10 180 40]",
+        ],
+        {
+          winAnsi: true,
+          appearanceFont: "10 0 R",
+          extraObjects: ["<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"],
+        },
+      ),
+      /“local” holds characters/,
+    ],
+    [
+      "auto-sized text wider than its appearance",
+      makeFieldsPdf(
+        [
+          "/FT/Tx/T(email)/V(John.Smith@longcompanyname.com)/Rect[20 50 180 80]",
+        ],
+        { fontSize: 0 },
+      ),
+      /“email” would risk cutting off/,
+    ],
     [
       "a checkbox selected without a state",
       makeFieldsPdf(["/FT/Btn/T(agree)/V/Yes/AP<<>>/Rect[20 50 40 70]"]),
-      /“agree” is a ticked box/,
+      /“agree” may lose its selection/,
     ],
     [
       "a checkbox whose state contradicts its value",
       makeFieldsPdf(["/FT/Btn/T(agree)/V/Yes/AS/Off/AP<<>>/Rect[20 50 40 70]"]),
-      /“agree” is a ticked box/,
+      /“agree” may lose its selection/,
     ],
     [
       "a password another widget would force qpdf to redraw",
@@ -211,27 +396,27 @@ describe("pdf flatten", () => {
       makeFieldsPdf([], {
         annotations: ["/Subtype/Stamp/F 36/Rect[20 50 180 80]/AP<</N 5 0 R>>"],
       }),
-      /print but not show on screen/,
+      /hidden from screen view/,
     ],
     [
       "a ticked box saved without an appearance",
       makeFormPdf({ kind: "checkbox" }),
-      /“name” is a ticked box/,
+      /“name” may lose its selection/,
     ],
     [
       "a ticked box whose appearance dictionary is empty",
       makeFieldsPdf([`${ticked}/AP<<>>`]),
-      /“agree” is a ticked box/,
+      /“agree” may lose its selection/,
     ],
     [
       "a ticked box whose appearance points at a missing object",
       makeFieldsPdf([`${ticked}/AP<</N<</Yes 99 0 R>>>>`]),
-      /“agree” is a ticked box/,
+      /“agree” may lose its selection/,
     ],
     [
       "a ticked box whose appearance for its state is empty",
       makeFieldsPdf([`${ticked}/AP<</N<</Yes 7 0 R/Off 5 0 R>>>>`]),
-      /“agree” is a ticked box/,
+      /“agree” may lose its selection/,
     ],
     [
       "a multi-select list with two items chosen",
@@ -313,6 +498,36 @@ describe("pdf flatten", () => {
       // "café" in WinAnsi: é is 0xE9, written as hex or an octal escape.
       expect(text).toMatch(/<636166e9> Tj|\(caf\\351\) Tj/i);
       expect(text).not.toMatch(/\(caf\?\) Tj/);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "uses a local WinAnsi font even when the form default is standard",
+    async () => {
+      await open("/tools/pdf/flatten");
+      await setFile(
+        "local.pdf",
+        makeFieldsPdf(
+          [
+            "/FT/Tx/T(local)/V(caf\xe9)/Rect[20 50 180 80]/AP<</N 5 0 R>>",
+            "/FT/Tx/T(blank)/Rect[20 10 180 40]",
+          ],
+          {
+            appearanceFont: "10 0 R",
+            extraObjects: [
+              "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+            ],
+          },
+        ),
+      );
+      await page.getByRole("button", { name: "Flatten PDF" }).click();
+      await waitForLive(/ready to download|cannot be flattened/);
+      expect(await liveText()).toMatch(/ready to download/);
+      const [display] = await visibleText(await lastPdf());
+      expect(
+        display.items.some((item) => item.str === "café" && item.visible),
+      ).toBe(true);
     },
     RUN_TIMEOUT,
   );

@@ -42,6 +42,32 @@ describe("time tools", () => {
   const row = (page: Page, zone: string) =>
     page.locator(`[data-zone="${zone}"]`);
 
+  it("uses a local fixed offset absent from the city list", async () => {
+    const page = await openAt(
+      "/tools/time/timezone",
+      Date.parse("2026-11-01T14:30:00Z"),
+      "Etc/GMT+8",
+    );
+    expect(
+      await page.getByText("UTC-08:00", { exact: true }).count(),
+    ).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Now" }).click();
+    await expect
+      .poll(() => page.locator("#tz-datetime").inputValue())
+      .toBe("2026-11-01T06:30");
+    await expect.poll(() => row(page, "UTC").textContent()).toMatch(/14:30/);
+    for (const alias of ["GMT", "Etc"]) {
+      await page.locator("#tz-source").click();
+      await page.keyboard.press("Home");
+      const focused = () =>
+        page.evaluate(() => document.activeElement?.textContent);
+      await expect.poll(focused).not.toContain("UTC-08:00");
+      await page.keyboard.type(alias);
+      await expect.poll(focused).toContain("UTC-08:00");
+      await page.keyboard.press("Escape");
+    }
+    await page.context().close();
+  });
   it("keeps the instant Now read during the hour that repeats", async () => {
     // 06:30 UTC on 1 November 2026 is 01:30 in New York for the second time:
     // the clocks went back at 06:00 UTC.

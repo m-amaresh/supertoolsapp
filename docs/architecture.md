@@ -65,7 +65,7 @@ _Conforming._ Every tool listed above.
 
 ### 3. Where field actions go
 
-**An action belongs in the label row of the field it acts on, and acts on that field only.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties its own field and whatever was computed from it — never a neighbouring field such as a key or passphrase — and returns focus to the field. A reset of several fields says so in its label (`Clear both`) and sits in the run row, where its scope is plain. Paste goes through the same update as typing.
+**An action belongs in the label row of the field it acts on, and acts on that field only.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties its own field and whatever was computed from it — never a neighbouring field such as a key or passphrase — and returns focus to the field. JWT sample loading replaces several inputs together and indicates its scope in the run row. A reset of several fields says so in its label (`Clear both`) and sits in the run row, where its scope is plain. Paste goes through the same update as typing.
 
 A `Copy` away from its field does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
 
@@ -73,7 +73,7 @@ _Conforming._ Every tool follows this; there is no toolbar left to drift back to
 
 ### 3a. When a result goes stale
 
-**A result stays tied to the inputs that produced it.** A verdict — RSA's "signature valid" — is hidden as soon as any input changes. A result worth keeping — generated passwords, AES output, a signature, parsed certificates — stays copyable with a `ToolOutdatedNote` under its header, and keeps its own metadata (a password batch keeps the strength it was generated with).
+**A result stays tied to the inputs that produced it.** A verdict — RSA's "signature valid" — is hidden as soon as any input changes. A result worth keeping — generated passwords, AES output, a signature, parsed certificates — stays copyable with a `ToolOutdatedNote` under its header, and keeps its own metadata (a password batch keeps the strength it was generated with). AES keeps the operation that produced its output. RSA keeps verification edits separate from the generated signature. During the hash debounce the last digest rows stay visible with an update notice and disabled copy buttons. Verification edits clear the live verdict as well as the visible one.
 
 ### 4. What a field is called
 
@@ -179,7 +179,9 @@ Consequences worth knowing about:
 - **The engine is not bundled.** `qpdf.js` and `qpdf.wasm` are copied from
   `node_modules` into `public/pdf/` by
   [`scripts/copy-qpdf-wasm.mjs`](../scripts/copy-qpdf-wasm.mjs), which runs from
-  `dev` and `build`. They are gitignored. This keeps a 1.3 MB binary out of the
+  `dev` and `build`. The same script writes `qpdf-fonts.js` from the
+  standard font metrics in `src/lib/pdf-stamp-metrics.ts`. The classic
+  worker loads it only for form redraws. All three assets are gitignored. This keeps a 1.3 MB binary out of the
   app bundle, means nothing about qpdf is downloaded until someone actually
   unlocks a file, and avoids stubbing the Node built-ins that the Emscripten
   glue references from an unreachable code path.
@@ -237,6 +239,9 @@ Consequences worth knowing about:
     appearance. Radio groups can have unselected siblings. A compressed
     stream that decodes to nothing or a stream with wrong content can still
     pass these structural checks.
+  - Widget-only children are grouped by the field that owns their value.
+    Separate unnamed checkboxes stay independent. A button stored as a
+    string is compared with its named appearance after decoding.
   - A missing text or choice appearance can trigger a form-wide redraw.
     The worker removes unusable appearances and sets `/NeedAppearances`
     through a JSON update when needed. Before any redraw, it checks filled
@@ -244,9 +249,19 @@ Consequences worth knowing about:
     export values, multiple selections, and characters the engine cannot
     render. It decodes binary strings using PDFDocEncoding or their Unicode
     byte order mark. For regenerated text it accepts ASCII and, with a
-    WinAnsi font, Western European characters.
-  - A NoView widget or an annotation with NoView and an appearance can
-    become visible during flattening, so the worker refuses those runs
+    WinAnsi font, Western European characters. The worker resolves indirect
+    values, checks list options even without a selection, and checks the
+    appearance's local font before falling back to form resources.
+    Single-line clipping checks use the appearance box or widget rectangle,
+    declared font widths or the 14 standard PDF fonts' metrics, and
+    qpdf's 11-point automatic-size fallback. The engine test checks that
+    a six-point field still gets eleven-point type.
+    Estimated widths for unknown fonts can reject text that would fit.
+    This check cannot guarantee identical rendering in all viewers.
+  - The worker walks the page tree before and after flattening, including
+    pages with missing or indirect types. It checks repeated nodes once
+    so qpdf can repair duplicate pages. A NoView widget or an annotation
+    with NoView and an appearance can become visible during flattening, so the worker refuses those runs
     unless the annotation is hidden. A remaining widget prevents download.
     The result counts visible annotations left editable, excluding links
     and popups. A link with a drawable appearance can lose its action.
@@ -269,9 +284,8 @@ Consequences worth knowing about:
   the JSON input to 32 MiB, the tree to 10,000 pages, the object table to
   200,000 entries and expanded content references to 250,000. It reads each
   page's visible box (CropBox clipped to MediaBox, inherited through the page
-  tree), `/Rotate` and `/UserUnit`, lays out text in display coordinates and
-  builds a JSON
-  update that adds one form XObject per page, with standard Helvetica fonts
+  tree), `/Rotate` and `/UserUnit`, preserves fractional page origins,
+  lays out text in display coordinates and builds a JSON update that adds one form XObject per page, with standard Helvetica fonts
   and its own opacity, plus `q` … `Q` around the page's own content so a
   graphics state it leaves behind cannot move the stamp. The `stamp`
   operation applies it with `--update-from-json`; the page's own content

@@ -46,7 +46,11 @@ export function ToolbarGroup({ label, htmlFor, children }: ToolbarGroupProps) {
 interface ToolbarSelectBaseProps {
   value: string;
   onChange: (value: string) => void;
-  options: readonly { value: string; label: string }[];
+  options: readonly {
+    value: string;
+    label: string;
+    aliases?: readonly string[];
+  }[];
   /** Shown while `value` matches no option, e.g. an "add" picker. */
   placeholder?: string;
   className?: string;
@@ -72,12 +76,46 @@ export function ToolbarSelect({
   placeholder,
   className = "",
 }: ToolbarSelectProps) {
+  // Radix handles label prefixes. An open list may also have exact
+  // keyboard aliases for an option whose display name differs from its ID.
+  const typed = React.useRef({ text: "", at: 0 });
+  const matchAlias = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.key.length !== 1
+    ) {
+      typed.current.text = "";
+      return;
+    }
+    const { text, at } = typed.current;
+    const next = (
+      (event.timeStamp - at < 1000 ? text : "") + event.key.toLowerCase()
+    ).slice(-64);
+    typed.current = { text: next, at: event.timeStamp };
+    const index = options.findIndex((option) =>
+      option.aliases?.some((alias) => alias.toLowerCase() === next),
+    );
+    if (index < 0) return;
+    event.preventDefault();
+    // Radix queues prefix matches. Run after those earlier key presses.
+    const item =
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')[
+        index
+      ];
+    setTimeout(() => item?.focus(), 0);
+  };
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        onKeyDown={
+          options.some((opt) => opt.aliases?.length) ? matchAlias : undefined
+        }
+      >
         {options.map((opt) => (
           <SelectItem key={opt.value} value={opt.value}>
             {opt.label}

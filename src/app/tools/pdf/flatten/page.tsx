@@ -165,7 +165,7 @@ export default function PdfFlattenTool() {
     <ToolPage>
       <ToolHeader
         title={toolName("/tools/pdf/flatten")}
-        description="Turn filled form fields, comments and stamps into ordinary page content, so they print as shown and can no longer be edited. The file never leaves your browser."
+        description="Turn filled form fields and drawable annotations into page content. Review the result before sharing. The file never leaves your browser."
       />
 
       <ToolCard>
@@ -304,11 +304,12 @@ export default function PdfFlattenTool() {
       <ToolFootnote>
         Flattened fields become page content. Missing appearances can trigger a
         redraw of all text and choice fields. The tool stops if it detects risks
-        such as revealing a password, clipping multiline text or losing a
-        selection. Some comments can stay editable and some links can stop
-        working. Check the result before sharing it and keep the original.
-        Password-protected PDFs must be unlocked first. It runs locally through
-        a WebAssembly build of qpdf, and no bytes are sent anywhere.
+        such as revealing a password, clipping text or losing a selection. Font
+        measurements are estimates and can reject a field that would fit. Some
+        comments can stay editable and some links can stop working. Check the
+        result before sharing it and keep the original. Password-protected PDFs
+        must be unlocked first. It runs locally through a WebAssembly build of
+        qpdf, and no bytes are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

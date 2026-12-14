@@ -41,8 +41,10 @@ mounted. A refusal that arrives late is dropped the same way. Reading the
 clipboard can wait on a permission prompt; without the guard, a paste that
 resolves after Clear writes the cleared text back. Call `cancel` when the
 field's source changes without its text changing, such as a file being
-chosen, even if the file will fail validation. The latest `apply` is called, so a mode switched while the clipboard
-was answering is respected. A tool with two pasteable fields calls the hook
+chosen, even if the file will fail validation. The returned Paste callback
+keeps its identity and uses the latest `onStart` and `apply`. Only apply
+a new field value or clear its completed verdict when the clipboard
+succeeds. Changes to the mode while waiting still apply. A tool with two pasteable fields calls the hook
 once per field.
 
 ### `useAttempt`

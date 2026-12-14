@@ -121,8 +121,8 @@ export default function HashGenerator() {
 
     // Sequence counter + debounce timer ensure only the latest keystroke's
     // result is applied. Earlier in-flight async computations are ignored.
+    setIsProcessing(true);
     const timer = setTimeout(() => {
-      setIsProcessing(true);
       setError(null);
 
       Promise.all([
@@ -215,15 +215,14 @@ export default function HashGenerator() {
 
   const handleFileSelect = useCallback(
     async (file: File) => {
-      const attempt = source.begin();
       cancelPaste();
-      setIsReadingFile(false);
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB to keep the browser responsive.`,
         );
         return;
       }
+      const attempt = source.begin();
 
       try {
         setSourceMode("file");
@@ -286,7 +285,7 @@ export default function HashGenerator() {
     : "";
 
   const announcement = useAnnouncement(
-    hashes
+    hashes && !isProcessing
       ? `${Object.keys(hashes).length} digests computed${hmacs ? `, ${Object.keys(hmacs).length} HMACs` : ""}.`
       : "",
     500,
@@ -405,7 +404,7 @@ export default function HashGenerator() {
                     Reading file… {fileReadProgress.toFixed(0)}%
                   </ToolMeta>
                 )}
-                {isProcessing && <ToolMeta>Computing…</ToolMeta>}
+                {isProcessing && <ToolMeta>Updating digests…</ToolMeta>}
                 <UploadAction
                   onChange={handleFileSelect}
                   disabled={isReadingFile}
@@ -453,7 +452,7 @@ export default function HashGenerator() {
           <TooltipProvider>
             <div className="border-t border-border">
               <ToolFieldHeader label="Hash Results" className="mb-0 px-4 py-3">
-                <CopyButton text={allHashesText} />
+                <CopyButton disabled={isProcessing} text={allHashesText} />
               </ToolFieldHeader>
               <div className="divide-y divide-border">
                 {hashAlgorithms.map((alg) => (
@@ -492,7 +491,10 @@ export default function HashGenerator() {
                     <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
                       {formatHash(hashes[alg])}
                     </code>
-                    <CopyButton text={formatHash(hashes[alg])} />
+                    <CopyButton
+                      disabled={isProcessing}
+                      text={formatHash(hashes[alg])}
+                    />
                   </div>
                 ))}
               </div>
@@ -507,7 +509,9 @@ export default function HashGenerator() {
         {hmacEnabled && (
           <div className="border-t border-border">
             <ToolFieldHeader label="HMAC Results" className="mb-0 px-4 py-3">
-              {hmacs && <CopyButton text={allHmacText} />}
+              {hmacs && (
+                <CopyButton disabled={isProcessing} text={allHmacText} />
+              )}
             </ToolFieldHeader>
 
             {hmacs ? (
@@ -551,7 +555,10 @@ export default function HashGenerator() {
                       <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
                         {formatHash(hmacs[alg])}
                       </code>
-                      <CopyButton text={formatHash(hmacs[alg])} />
+                      <CopyButton
+                        disabled={isProcessing}
+                        text={formatHash(hmacs[alg])}
+                      />
                     </div>
                   ))}
                 </div>

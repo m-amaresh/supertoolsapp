@@ -444,6 +444,32 @@ describe("page geometry", () => {
     ]);
   });
 
+  it("preserves fractional origins at maximum UserUnit", () => {
+    const json = pagesJson(
+      {
+        "obj:3 0 R": {
+          value: {
+            "/Type": "/Page",
+            "/MediaBox": [0.00049, 0.00049, 0.01049, 0.01049],
+            "/Rotate": 90,
+            "/UserUnit": 75000,
+          },
+        },
+      },
+      ["3 0 R"],
+    );
+    const objects = JSON.parse(buildStampUpdate(json, ["x\n"])).qpdf[1];
+    expect(Object.values(objects)).toContainEqual(
+      expect.objectContaining({
+        stream: expect.objectContaining({
+          dict: expect.objectContaining({
+            "/Matrix": [0, 0.0000133333, -0.0000133333, 0, 0.01049, 0.00049],
+          }),
+        }),
+      }),
+    );
+  });
+
   it("turns display space back onto the page", () => {
     const box: PageGeometry["box"] = [40, 60, 340, 460];
     /** Where a display point lands in user space. */

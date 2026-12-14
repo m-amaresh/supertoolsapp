@@ -37,7 +37,11 @@ export function buildFlattenArgs(
   ];
 }
 
-const WORDING: TransformWording = { verb: "flatten", noun: "Flattening" };
+const WORDING: TransformWording = {
+  verb: "flatten",
+  noun: "Flattening",
+  refusal: flattenRefusalMessage,
+};
 
 export function runFlatten(bytes: Uint8Array): {
   promise: Promise<TransformResult>;
@@ -52,22 +56,9 @@ export function runFlatten(bytes: Uint8Array): {
   return { promise: job.promise.then(refuseUnflattened), cancel: job.cancel };
 }
 
-/**
- * Refuse a run that would not flatten the form faithfully: a field found
- * beforehand that would be drawn wrongly or lost, or form widgets left
- * behind, still there to edit and with what they held not drawn.
- */
+/** Reject a completed rewrite if any form widgets are still editable. */
 export function refuseUnflattened(result: TransformResult): TransformResult {
   if (!result.ok) return result;
-  const unsupported = result.info?.unsupported ?? [];
-  if (unsupported.length > 0) {
-    return {
-      ok: false,
-      code: "unknown",
-      message: flattenRefusalMessage(unsupported),
-      detail: "",
-    };
-  }
   const remaining = result.info?.remaining ?? 0;
   if (remaining === 0) return result;
   return {

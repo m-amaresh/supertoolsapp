@@ -142,14 +142,14 @@ export default function TlsCertificateViewer() {
   const handleUpload = useCallback(
     async (file: File) => {
       cancelPaste();
+      if (file.size > MAX_INPUT_SIZE) {
+        setError("Certificate files must be 2 MB or smaller.");
+        return;
+      }
       cancelWork();
       const attempt = work.begin();
 
       try {
-        if (file.size > MAX_INPUT_SIZE) {
-          setError("Certificate files must be 2 MB or smaller.");
-          return;
-        }
         const text = await file.text();
         if (!work.isCurrent(attempt)) return;
         setInput(text);

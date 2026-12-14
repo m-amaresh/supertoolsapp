@@ -122,6 +122,8 @@ export async function qdfPages(pdf: Uint8Array): Promise<string[]> {
 /** A piece of text pdf.js reads off a page, where the reader sees it. */
 export interface VisibleText {
   str: string;
+  /** Advance in display points for horizontal text. */
+  advance: number;
   /** From the top-left of the page as displayed (rotation applied). */
   x: number;
   y: number;
@@ -154,6 +156,7 @@ export async function visibleText(
       );
       items.push({
         str: item.str,
+        advance: item.width * page.userUnit,
         x,
         y,
         visible:

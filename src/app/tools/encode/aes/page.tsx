@@ -74,6 +74,8 @@ export default function AesGcmTool() {
   const [textEncoding, setTextEncoding] = useState<AesTextEncoding>("utf8");
   const [iterations, setIterations] = useState("250000");
   const [fileName, setFileName] = useState("");
+  const [pendingName, setPendingName] = useState("");
+  const [outputMode, setOutputMode] = useState<Mode>("encrypt");
   const [fileMime, setFileMime] = useState("");
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
@@ -162,7 +164,10 @@ export default function AesGcmTool() {
       URL.revokeObjectURL(downloadUrl);
     }
     setDownloadUrl(null);
+    setRanWith("");
+    announce("");
   }, [
+    announce,
     cancelCrypto,
     cancelPaste,
     downloadUrl,
@@ -174,16 +179,15 @@ export default function AesGcmTool() {
 
   const handleUpload = useCallback(
     async (file: File) => {
-      const attempt = source.begin();
       cancelPaste();
-      setIsReadingFile(false);
-      cancelCrypto();
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
         return;
       }
+      const attempt = source.begin();
+      cancelCrypto();
 
       setError(null);
       setSuccess(null);
@@ -191,8 +195,9 @@ export default function AesGcmTool() {
       setUploadId((n) => n + 1);
       setIsReadingFile(true);
       setFileReadProgress(0);
-      setFileName(file.name);
-      setFileMime(file.type || "application/octet-stream");
+      setPendingName(file.name);
+      setFileName("");
+      setFileMime("");
       setFileBytes(null);
       setInput("");
 
@@ -226,11 +231,15 @@ export default function AesGcmTool() {
           chunks.length = 0;
 
           if (!source.isCurrent(attempt)) return;
+          setError(null);
+          setFileName(file.name);
+          setFileMime(file.type || "application/octet-stream");
           setFileBytes(merged);
           setSuccess(`Loaded file: ${file.name}`);
         } else {
           const text = await file.text();
           if (!source.isCurrent(attempt)) return;
+          setError(null);
           setInput(text);
           setFileReadProgress(100);
           setSuccess(`Loaded encrypted payload file: ${file.name}`);
@@ -267,6 +276,8 @@ export default function AesGcmTool() {
     if (isProcessing || isReadingFile) return;
     const attempt = cryptoRun.begin();
     setRanWith(inputKey);
+    setOutputMode(mode);
+    announce("");
     setError(null);
     setSuccess(null);
     setOutput("");
@@ -404,6 +415,7 @@ export default function AesGcmTool() {
                   source.invalidate();
                   cancelCrypto();
                   setIsReadingFile(false);
+                  setSuccess(null);
                   setMode(value as Mode);
                 }}
                 ariaLabel="AES operation"
@@ -422,6 +434,7 @@ export default function AesGcmTool() {
                 source.invalidate();
                 cancelCrypto();
                 setIsReadingFile(false);
+                setSuccess(null);
                 setSourceMode(value as SourceMode);
               }}
               ariaLabel="AES input source"
@@ -474,7 +487,7 @@ export default function AesGcmTool() {
           {isReadingFile && (
             <AlertBox variant="warn">
               <span>
-                Reading file {fileName}... {fileReadProgress.toFixed(0)}%
+                Reading file {pendingName}... {fileReadProgress.toFixed(0)}%
               </span>
             </AlertBox>
           )}
@@ -532,6 +545,7 @@ export default function AesGcmTool() {
                 source.invalidate();
                 cancelCrypto();
                 setIsReadingFile(false);
+                setSuccess(null);
                 setInput(e.target.value);
                 if (sourceMode === "file") {
                   setSourceMode("text");
@@ -582,7 +596,9 @@ export default function AesGcmTool() {
           <div className="border-t px-4 pb-4 pt-4 border-border">
             <ToolFieldHeader
               label={
-                mode === "encrypt" ? "Encrypted Payload" : "Decrypted Output"
+                outputMode === "encrypt"
+                  ? "Encrypted Payload"
+                  : "Decrypted Output"
               }
               htmlFor="aes-output"
             >
@@ -618,7 +634,9 @@ export default function AesGcmTool() {
             {mode === "encrypt" ? "Encrypt" : "Decrypt"}
           </ToolEmptyState>
         )}
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion
+          message={output && ranWith === inputKey ? announcement : ""}
+        />
       </ToolCard>
 
       <ToolFootnote>

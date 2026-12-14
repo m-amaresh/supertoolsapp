@@ -85,7 +85,7 @@ export default function Base64Tool() {
       setError(null);
       setOutput("");
 
-      if (!text.trim()) return;
+      if (!text || (currentMode === "decode" && !text.trim())) return;
 
       if (text.length > MAX_INPUT_SIZE) {
         setError(
@@ -135,7 +135,7 @@ export default function Base64Tool() {
       setMode(newMode);
       setOutput("");
       setError(null);
-      if (input.trim()) {
+      if (input) {
         processInput(input, newMode, textEncoding, variant);
       }
     },
@@ -171,15 +171,14 @@ export default function Base64Tool() {
 
   const handleFileSelect = useCallback(
     async (file: File) => {
-      const attempt = source.begin();
       cancelPaste();
-
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB to keep the browser responsive.`,
         );
         return;
       }
+      const attempt = source.begin();
 
       try {
         const base64 = await fileToBase64(file, variant);
@@ -201,7 +200,7 @@ export default function Base64Tool() {
       const nextEncoding = value as Base64TextEncoding;
       source.invalidate();
       setTextEncoding(nextEncoding);
-      if (input.trim()) {
+      if (input) {
         processInput(input, mode, nextEncoding, variant);
       }
     },
@@ -213,7 +212,7 @@ export default function Base64Tool() {
       source.invalidate();
       const nextVariant = value as Base64Variant;
       setVariant(nextVariant);
-      if (input.trim()) {
+      if (input) {
         processInput(input, mode, textEncoding, nextVariant);
       } else {
         setOutput("");

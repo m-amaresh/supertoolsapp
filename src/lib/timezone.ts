@@ -37,11 +37,13 @@ export function currentZoneName(zone: string): string {
   return RENAMED_ZONES[zone] ?? zone;
 }
 
-/** Every IANA zone the browser knows, under current names, plus UTC, sorted. */
-export function listTimeZones(): string[] {
+/** Zones enumerated by Intl, plus UTC and the local zone, under current names. */
+export function listTimeZones(local?: string): string[] {
   const zones = new Set(
     Intl.supportedValuesOf("timeZone").map(currentZoneName),
   );
+  // Fixed-offset zones may resolve locally but be absent from supportedValuesOf.
+  if (local) zones.add(currentZoneName(local));
   zones.add("UTC");
   return [...zones].sort();
 }
@@ -51,6 +53,13 @@ export function zoneParts(zone: string): {
   city: string;
   region: string | null;
 } {
+  // IANA Etc/GMT names use the POSIX sign, opposite the displayed UTC offset.
+  const fixed = /^Etc\/GMT([+-]\d{1,2})$/.exec(zone);
+  if (fixed)
+    return {
+      city: `UTC${formatOffset(-Number(fixed[1]) * 3600)}`,
+      region: null,
+    };
   const parts = zone.split("/");
   if (parts.length === 1) return { city: zone, region: null };
   return {
@@ -59,12 +68,16 @@ export function zoneParts(zone: string): {
   };
 }
 
+/** Fixed offsets display a UTC label, so preserve keyboard lookup by IANA name. */
+export function zoneAliases(zone: string): string[] | undefined {
+  if (!zone.startsWith("Etc/GMT")) return undefined;
+  return ["Etc", "GMT", zone, zone.slice(4)];
+}
+
 /** "America/New_York" -> "New York (America)"; "UTC" stays "UTC". */
 export function zoneLabel(zone: string): string {
-  const parts = zone.split("/");
-  if (parts.length === 1) return zone;
-  const city = parts[parts.length - 1].replaceAll("_", " ");
-  return `${city} (${parts.slice(0, -1).join("/").replaceAll("_", " ")})`;
+  const { city, region } = zoneParts(zone);
+  return region ? `${city} (${region})` : city;
 }
 
 /**

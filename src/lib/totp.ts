@@ -130,31 +130,43 @@ export function parseOtpauthUri(uri: string): OtpauthResult {
   if (url.protocol !== "otpauth:") {
     return { ok: false, message: "That is not a valid otpauth:// link." };
   }
-  if (url.hostname.toLowerCase() !== "totp") {
+  if (url.hostname.toLowerCase() === "hotp") {
     return {
       ok: false,
       message:
         "This is a counter-based (HOTP) link. Only time-based (TOTP) codes are supported.",
     };
   }
+  if (url.hostname.toLowerCase() !== "totp")
+    return {
+      ok: false,
+      message: "Unknown link type. Use an otpauth://totp/ link.",
+    };
+  for (const name of ["secret", "algorithm", "digits", "period", "issuer"]) {
+    if (url.searchParams.getAll(name).length > 1)
+      return {
+        ok: false,
+        message: `The link contains more than one ${name} parameter.`,
+      };
+  }
   const secret = url.searchParams.get("secret");
   if (!secret) return { ok: false, message: "The link has no secret." };
 
   const algorithmParam = (url.searchParams.get("algorithm") ?? "SHA1")
     .toUpperCase()
-    .replace("-", "");
+    .replace(/^SHA-/, "SHA");
   const algorithm = (
     { SHA1: "SHA-1", SHA256: "SHA-256", SHA512: "SHA-512" } as const
   )[algorithmParam as "SHA1" | "SHA256" | "SHA512"];
   if (!algorithm) {
     return { ok: false, message: `Unsupported algorithm: ${algorithmParam}.` };
   }
-  const digits = Number(url.searchParams.get("digits") ?? 6);
-  if (digits !== 6 && digits !== 8) {
+  const digits = url.searchParams.get("digits") ?? "6";
+  if (digits !== "6" && digits !== "8") {
     return { ok: false, message: "Only 6- and 8-digit codes are supported." };
   }
-  const period = Number(url.searchParams.get("period") ?? 30);
-  if (period !== 30 && period !== 60) {
+  const period = url.searchParams.get("period") ?? "30";
+  if (period !== "30" && period !== "60") {
     return {
       ok: false,
       message: "Only 30- and 60-second codes are supported.",
@@ -177,7 +189,11 @@ export function parseOtpauthUri(uri: string): OtpauthResult {
   return {
     ok: true,
     secret,
-    settings: { algorithm, digits, period },
+    settings: {
+      algorithm,
+      digits: digits === "6" ? 6 : 8,
+      period: period === "30" ? 30 : 60,
+    },
     issuer: url.searchParams.get("issuer") ?? labelIssuer ?? null,
     account: labelAccount?.trim() || null,
   };

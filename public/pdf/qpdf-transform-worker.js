@@ -268,23 +268,20 @@ function isDrawable(objects, value) {
 }
 
 /**
- * Whether a widget has an appearance qpdf can draw for its current state: a
+ * The drawable stream dictionary for the current widget state, from a
  * normal (/N) appearance that is a drawable stream, or a state dictionary
  * whose current state (/AS) is one. An empty /AP, one pointing at a missing
  * object, or an empty stream draws nothing.
  */
-function hasUsableAppearance(objects, widgetRef) {
+function drawableAppearance(objects, widgetRef) {
   const widget = resolve(objects, widgetRef);
   const appearance = resolve(objects, widget?.["/AP"]);
-  if (!appearance || typeof appearance !== "object") return false;
-  const normal = appearance["/N"];
-  if (isDrawable(objects, normal)) return true;
+  const normal = appearance?.["/N"];
+  if (isDrawable(objects, normal)) return resolve(objects, normal).dict;
   const states = resolve(objects, normal);
-  if (!states || typeof states !== "object" || Array.isArray(states)) {
-    return false;
-  }
-  const state = widget["/AS"];
-  return typeof state === "string" && isDrawable(objects, states[state]);
+  const state = resolve(objects, widget?.["/AS"]);
+  const selected = typeof state === "string" ? states?.[state] : null;
+  return isDrawable(objects, selected) ? resolve(objects, selected).dict : null;
 }
 
 /** A field value worth drawing: text, or a list with any selected text. */
@@ -366,15 +363,77 @@ function firstUndrawable(text, winAnsi) {
   return null;
 }
 
-/** The first value in a /DA string's "/Name size Tf". */
-function fontName(da) {
-  const text = textOf(da);
-  const match = text ? /\/([^\s/[\]()<>{}%]+)\s+[\d.]+\s+Tf/.exec(text) : null;
-  return match ? `/${match[1]}` : null;
+// qpdf uses 11pt when a field requests automatic sizing (0 Tf).
+function drawingStyle(objects, da, ref, fonts) {
+  const widget = resolve(objects, ref);
+  const text = textOf(resolve(objects, da));
+  const match = text && /\/([^\s/[\]()<>{}%]+)\s+([\d.]+)\s+Tf/.exec(text);
+  const name = match ? `/${match[1]}` : null;
+  const stream = drawableAppearance(objects, ref);
+  const resources = resolve(objects, stream?.["/Resources"]);
+  const local = resolve(objects, resources?.["/Font"]);
+  const font = resolve(objects, local?.[name] ?? fonts?.[name]);
+  return {
+    winAnsi: resolve(objects, font?.["/Encoding"]) === "/WinAnsiEncoding",
+    font,
+    size: Number(match?.[2]) || 11,
+    box: resolve(objects, stream?.["/BBox"] ?? widget?.["/Rect"]),
+  };
+}
+
+function risksClipping(objects, style, text) {
+  const { font, size, box } = style;
+  if (!Array.isArray(box) || box.length !== 4) return true;
+  const coords = box.map((n) => resolve(objects, n));
+  if (!coords.every(Number.isFinite)) return true;
+  const [left, bottom, right, top] = coords;
+  const available = Math.abs(right - left) - 1;
+  if (Math.abs(top - bottom) < size) return true;
+  const widths = resolve(objects, font?.["/Widths"]);
+  const first = resolve(objects, font?.["/FirstChar"]);
+  const base = resolve(objects, font?.["/BaseFont"]);
+  const standardWidths = self.pdfFonts.widths[base];
+  let advance = 0;
+  for (const ch of text) {
+    const point = ch.codePointAt(0);
+    const code = self.pdfFonts.extra[point] ?? point;
+    const declared =
+      Array.isArray(widths) && Number.isInteger(first)
+        ? resolve(objects, widths[code - first])
+        : null;
+    const standard =
+      typeof standardWidths === "number"
+        ? standardWidths
+        : standardWidths?.[code];
+    // A conservative estimate when no advance is available.
+    advance +=
+      Number.isFinite(declared) && declared >= 0 ? declared : standard || 1015;
+    if (advance * size > available * 1000) return true;
+  }
+  return false;
 }
 
 const HIDDEN = 2;
 const NO_VIEW = 32;
+
+// Follow the actual tree, including leaves with missing or indirect /Type.
+function* documentPages(objects) {
+  const root = resolve(objects, objects.trailer?.value?.["/Root"]);
+  const stack = [root?.["/Pages"]];
+  const seen = new Set();
+  while (stack.length) {
+    const ref = stack.pop();
+    // qpdf repairs duplicate pages. Inspect each shared node once.
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    const page = resolve(objects, ref);
+    if (!page) throw new Error("Missing page in PDF page tree.");
+    const kids = resolve(objects, page["/Kids"]);
+    if (Array.isArray(kids) && resolve(objects, page["/Type"]) !== "/Page") {
+      for (const kid of kids) stack.push(kid);
+    } else yield page;
+  }
+}
 
 /**
  * What flattening left on the pages: form widgets, and annotations someone
@@ -384,15 +443,13 @@ const NO_VIEW = 32;
 function countLeftovers(objects) {
   let widgets = 0;
   let annotations = 0;
-  for (const entry of Object.values(objects)) {
-    const page = entry?.value;
-    if (page?.["/Type"] !== "/Page") continue;
+  for (const page of documentPages(objects)) {
     const list = resolve(objects, page["/Annots"]);
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       const annotation = resolve(objects, item);
       if (!annotation || typeof annotation !== "object") continue;
-      const subtype = annotation["/Subtype"];
+      const subtype = resolve(objects, annotation["/Subtype"]);
       if (subtype === "/Widget") {
         widgets += 1;
         continue;
@@ -431,33 +488,53 @@ function hasDistinctLabels(objects, field) {
   return false;
 }
 
-// qpdf lists one entry per widget. A field with several widgets (a radio
-// group, or a checkbox placed twice with different on-states) normally has
-// one active widget and several Off siblings, so check each field once, by
-// its full name, and require a drawable widget matching its value. (`object`
-// is the widget, and `parent` can be a shared non-terminal parent, so
-// neither identifies the field.)
+// Widget-only children share the field that owns their value. Standalone
+// widgets remain separate even if both names are blank or identical.
+function buttonOwner(objects, ref) {
+  for (let depth = 0; depth < 64; depth++) {
+    const node = resolve(objects, ref);
+    if (
+      !node?.["/Parent"] ||
+      node["/V"] !== undefined ||
+      node["/T"] !== undefined ||
+      node["/Kids"] !== undefined
+    )
+      break;
+    ref = node["/Parent"];
+  }
+  return ref;
+}
+
+function buttonState(value) {
+  if (typeof value !== "string" || value.startsWith("/")) return value;
+  const label = textOf(value);
+  if (label === "") return "/Off";
+  return label === null ? value : `/${label}`;
+}
+
 function checkButtons(objects, fields, unsupported) {
   const groups = new Map();
   for (const field of fields) {
     if (field.fieldtype !== "/Btn") continue;
-    const id = field.fullname ?? field.object;
+    const id = buttonOwner(objects, field.object);
     const group = groups.get(id) ?? [];
     group.push(field);
     groups.set(id, group);
   }
   for (const group of groups.values()) {
     const field = group[0];
-    const value = field.value;
+    const value = buttonState(field.value);
     const selected = value && value !== "/Off";
     let matched = false;
     let invalid = false;
     for (const item of group) {
-      const state = item.annotation?.appearancestate;
+      const state = buttonState(
+        resolve(objects, item.annotation?.appearancestate),
+      );
       if (!state || state === "/Off") continue;
       if (
         (value && state !== value) ||
-        !hasUsableAppearance(objects, item.annotation.object)
+        !drawableAppearance(objects, item.annotation.object)
       )
         invalid = true;
       if (state === value) matched = true;
@@ -471,9 +548,7 @@ function checkButtons(objects, fields, unsupported) {
 // NoView is different from Hidden. qpdf's "all" can make print-only
 // annotations visible in every viewer, even on pages without a form.
 function hasNoViewAnnotation(objects) {
-  for (const entry of Object.values(objects)) {
-    const page = entry?.value;
-    if (page?.["/Type"] !== "/Page") continue;
+  for (const page of documentPages(objects)) {
     const list = resolve(objects, page["/Annots"]);
     if (!Array.isArray(list)) continue;
     for (const item of list) {
@@ -483,7 +558,8 @@ function hasNoViewAnnotation(objects) {
         typeof flags === "number" &&
         flags & NO_VIEW &&
         !(flags & HIDDEN) &&
-        (annotation["/Subtype"] === "/Widget" || annotation["/AP"])
+        (resolve(objects, annotation["/Subtype"]) === "/Widget" ||
+          annotation["/AP"])
       )
         return true;
     }
@@ -542,6 +618,20 @@ function prepareFlatten(qpdf) {
     return { info, update: null };
   }
   if (!form?.hasacroform || fields.length === 0) return { info, update: null };
+  const unresolved = new Set();
+  for (const field of fields) {
+    if (!field.istext && !field.ischoice && field.fieldtype !== "/Btn")
+      continue;
+    const raw = field.value;
+    field.value = resolve(objects, raw);
+    if (raw != null && field.value === null) {
+      if (field.fieldtype === "/Btn")
+        info.unsupported.push({ name: field.fullname, reason: "binary" });
+      else unresolved.add(field);
+    }
+    if (Array.isArray(field.value))
+      field.value = field.value.map((item) => resolve(objects, item));
+  }
   checkButtons(objects, fields, info.unsupported);
   const rootRef = objects.trailer?.value?.["/Root"];
   const rootKey = `obj:${rootRef}`;
@@ -565,12 +655,6 @@ function prepareFlatten(qpdf) {
     const widget = resolve(objects, field.annotation?.object);
     return widget?.["/DA"] ?? acroForm?.["/DA"];
   };
-  const isWinAnsi = (field) => {
-    const name = fontName(appearanceString(field));
-    const font = name && fonts ? resolve(objects, fonts[name]) : null;
-    return resolve(objects, font?.["/Encoding"]) === "/WinAnsiEncoding";
-  };
-
   const drawn = []; // text and choice fields qpdf may redraw
   const missing = []; // ...of which these have no usable appearance
   for (const field of fields) {
@@ -578,14 +662,20 @@ function prepareFlatten(qpdf) {
     if (typeof ref !== "string" || !REFERENCE.test(ref)) continue;
     if (!(field.istext || field.ischoice)) continue;
     drawn.push(field);
-    if (!hasUsableAppearance(objects, ref)) missing.push(field);
+    if (!drawableAppearance(objects, ref)) missing.push(field);
   }
 
   const redraws = missing.length > 0 || form.needappearances === true;
   if (redraws) {
+    if (!self.pdfFonts) importScripts("/pdf/qpdf-fonts.js");
     for (const field of drawn) {
-      if (!hasValue(field.value)) continue;
+      if (unresolved.has(field)) {
+        info.unsupported.push({ name: field.fullname, reason: "binary" });
+        continue;
+      }
       const flags = typeof field.fieldflags === "number" ? field.fieldflags : 0;
+      const list = field.ischoice && !(flags & COMBO);
+      if (!hasValue(field.value) && !list) continue;
       if (field.istext && flags & PASSWORD) {
         info.unsupported.push({ name: field.fullname, reason: "password" });
         continue;
@@ -606,32 +696,35 @@ function prepareFlatten(qpdf) {
       }
       // A list box draws its options as well as the choice; a combo box and
       // a text field draw the value.
-      const texts =
-        field.ischoice && !(flags & COMBO)
-          ? [
-              field.value,
-              ...(Array.isArray(field.choices) ? field.choices : []),
-            ]
-          : [field.value];
-      const winAnsi = isWinAnsi(field);
-      for (const value of texts) {
-        // Choices arrive as plain text, values as qpdf JSON strings.
-        const text =
-          typeof value === "string" && /^[ub]:/.test(value)
-            ? textOf(value)
-            : value;
+      const texts = hasValue(field.value) ? [textOf(field.value)] : [];
+      if (list && Array.isArray(field.choices)) {
+        for (const choice of field.choices) texts.push(choice);
+      }
+      const style = drawingStyle(
+        objects,
+        appearanceString(field),
+        field.annotation.object,
+        fonts,
+      );
+      for (const text of texts) {
         if (text === null) {
           info.unsupported.push({ name: field.fullname, reason: "binary" });
           break;
         }
         const character =
-          typeof text === "string" ? firstUndrawable(text, winAnsi) : null;
+          typeof text === "string"
+            ? firstUndrawable(text, style.winAnsi)
+            : null;
         if (character) {
           info.unsupported.push({
             name: field.fullname,
             reason: "characters",
             character,
           });
+          break;
+        }
+        if (field.istext && risksClipping(objects, style, text)) {
+          info.unsupported.push({ name: field.fullname, reason: "clipping" });
           break;
         }
       }
