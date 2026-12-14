@@ -31,6 +31,7 @@ import {
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   ACCEPTED_IMAGE_TYPES,
   buildImagePdf,
@@ -300,8 +301,11 @@ export default function ImagesToPdfTool() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [result, setResult] = useState<BuiltResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const nextIdRef = useRef(1);
   const resultUrlRef = useRef<string | null>(null);
   const attemptRef = useRef(0);
@@ -446,6 +450,7 @@ export default function ImagesToPdfTool() {
         pages: pages.length,
         reduced,
       });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setProgress(null);
@@ -454,7 +459,7 @@ export default function ImagesToPdfTool() {
       activeRunRef.current = null;
       finish();
     }
-  }, [images, isWorking, pageSize, resetOutput, totalBytes]);
+  }, [images, isWorking, pageSize, resetOutput, totalBytes, requestFocus]);
 
   let liveMessage = "";
   if (progress) {
@@ -546,12 +551,19 @@ export default function ImagesToPdfTool() {
                   </ToolAction>
                 )}
                 {(images.length > 0 || result || error) && (
-                  <ToolAction icon={faXmark} onClick={clearAll}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      clearAll();
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept={ACCEPTED_IMAGE_TYPES}
                 multiple
@@ -677,7 +689,7 @@ export default function ImagesToPdfTool() {
                   </ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

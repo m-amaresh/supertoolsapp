@@ -26,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import {
   type AllocatedSubnet,
   type CidrInfo,
@@ -55,7 +55,6 @@ function makeRequest(prefix: number, name = ""): SubnetRequest {
 }
 
 export default function CidrCalculator() {
-  const { readText, pasteError } = useClipboard();
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<Mode>("info");
   const [requests, setRequests] = useState<SubnetRequest[]>(() => [
@@ -72,10 +71,10 @@ export default function CidrCalculator() {
     [mode, input, requests],
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text.trim());
-  }, [readText]);
+  const applyPaste = useCallback((text: string) => {
+    setInput(text.trim());
+  }, []);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const addRequest = useCallback(() => {
     setRequests((prev) => {

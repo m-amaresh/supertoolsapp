@@ -37,7 +37,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
@@ -62,7 +63,6 @@ const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 const DEPRECATED_ALGORITHMS = new Set<HashAlgorithm>(["MD5", "SHA-1"]);
 
 export default function HashGenerator() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, error }, { setInput, setError }] = useToolState();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +88,8 @@ export default function HashGenerator() {
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [fileReadProgress, setFileReadProgress] = useState(0);
   const hashSeqRef = useRef(0);
+  // Text edits, Paste and Clear abandon a file still being read.
+  const source = useAttempt();
 
   useEffect(() => {
     if (sourceMode === "text" && input.length > MAX_INPUT_SIZE) {
@@ -173,7 +175,26 @@ export default function HashGenerator() {
     setError,
   ]);
 
+  const applyPaste = useCallback(
+    (text: string) => {
+      source.invalidate();
+      setIsReadingFile(false);
+      setSourceMode("text");
+      setFileName("");
+      setFileBytes(null);
+      setInput(text);
+    },
+    [setInput, source],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste);
+
   const handleClear = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
     setSourceMode("text");
     setInput("");
     setFileName("");
@@ -182,17 +203,7 @@ export default function HashGenerator() {
     setHmacs(null);
     setIsReadingFile(false);
     setFileReadProgress(0);
-  }, [setInput]);
-
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
-      setSourceMode("text");
-      setFileName("");
-      setFileBytes(null);
-      setInput(text);
-    }
-  }, [readText, setInput]);
+  }, [cancelPaste, setInput, source]);
 
   const handleFileSelect = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -209,6 +220,8 @@ export default function HashGenerator() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       try {
         setFileName(file.name);
         setIsReadingFile(true);
@@ -220,6 +233,10 @@ export default function HashGenerator() {
 
         while (true) {
           const { value, done } = await reader.read();
+          if (!source.isCurrent(attempt)) {
+            void reader.cancel();
+            return;
+          }
           if (done) break;
           if (value) {
             chunks.push(value);
@@ -240,15 +257,16 @@ export default function HashGenerator() {
         setInput("");
         setError(null);
       } catch {
+        if (!source.isCurrent(attempt)) return;
         setError("Failed to read file");
       } finally {
-        setIsReadingFile(false);
+        if (source.isCurrent(attempt)) setIsReadingFile(false);
         if (fileInputRef.current) {
           fileInputRef.current.value = "";
         }
       }
     },
-    [setError, setInput],
+    [cancelPaste, setError, setInput, source],
   );
 
   const formatHash = (hash: string) =>
@@ -396,6 +414,8 @@ export default function HashGenerator() {
               id="hash-input-text"
               value={input}
               onChange={(e) => {
+                source.invalidate();
+                setIsReadingFile(false);
                 setSourceMode("text");
                 setFileName("");
                 setFileBytes(null);

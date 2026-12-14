@@ -1,7 +1,7 @@
 "use client";
 
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
@@ -20,7 +20,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { BASE_LABELS, convertBase, type NumberBase } from "@/lib/baseconv";
 import { toolName } from "@/lib/tools";
 
@@ -34,8 +34,6 @@ const baseOptions = [
 const allBases: NumberBase[] = ["bin", "oct", "dec", "hex"];
 
 export default function NumberBaseConverter() {
-  const { readText, pasteError } = useClipboard();
-
   const [input, setInput] = useState("");
   const [fromBase, setFromBase] = useState<NumberBase>("dec");
 
@@ -56,10 +54,7 @@ export default function NumberBaseConverter() {
       result.dec.length > 0 ||
       result.hex.length > 0);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   return (
     <ToolPage>

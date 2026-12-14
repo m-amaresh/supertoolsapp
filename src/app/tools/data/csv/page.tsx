@@ -26,7 +26,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
@@ -50,7 +50,6 @@ const jsonIndentOptions = [
 ];
 
 export default function CsvJsonConverter() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
@@ -129,12 +128,13 @@ export default function CsvJsonConverter() {
     processInput(output, nextMode, format, hasHeader, jsonIndent);
   }, [format, hasHeader, jsonIndent, mode, output, processInput, setInput]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setInput(text);
-    }
-  }, [readText, setInput]);
+    },
+    [setInput],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const announcement = useAnnouncement(
     output

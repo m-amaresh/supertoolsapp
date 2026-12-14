@@ -36,25 +36,81 @@ describe("pdf policy", () => {
     await server?.stop();
   });
 
-  /** Message the worker directly and return the stage it answers with. */
-  async function askWorker(op: string, args: string[]) {
+  /** A stamp update that adds nothing: valid, so only the flags can fail. */
+  const EMPTY_UPDATE = JSON.stringify({ qpdf: [{ jsonversion: 2 }, {}] });
+
+  interface Extra {
+    /** JSON update text sent as the request's `update` buffer. */
+    update?: string;
+    /** Any other request field, sent as is. */
+    fields?: Record<string, unknown>;
+    /** Argument indexes to delete, leaving holes in the array. */
+    holes?: number[];
+  }
+
+  /**
+   * Message the worker directly. The reply's stage, exit code and output,
+   * plus the first bytes of any file it returned: qpdf failing also answers
+   * at the "run" stage, so a stage alone proves nothing ran.
+   */
+  async function askWorker(op: string, args: string[], extra: Extra = {}) {
     return page.evaluate(
-      async ({ op, args, pdf }) => {
+      async ({ op, args, pdf, extra }) => {
         const worker = new Worker("/pdf/qpdf-transform-worker.js");
         const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
-        const reply = await new Promise<{ stage: string; output: string }>(
-          (resolve) => {
-            worker.onmessage = (event) => resolve(event.data);
-            worker.postMessage({ op, args, bytes: bytes.buffer }, [
-              bytes.buffer,
-            ]);
-          },
-        );
+        // Holes have to be made here: JSON would turn them into nulls.
+        const sent = [...args];
+        for (const index of extra.holes ?? []) delete sent[index];
+        const update =
+          extra.update === undefined
+            ? undefined
+            : new TextEncoder().encode(extra.update).buffer;
+        const request: Record<string, unknown> = {
+          op,
+          args: sent,
+          bytes: bytes.buffer,
+          ...(update ? { update } : {}),
+          ...extra.fields,
+        };
+        const reply = await new Promise<{
+          stage: string;
+          exitCode: number;
+          output: string;
+          bytes: ArrayBuffer | null;
+        }>((resolve) => {
+          worker.onmessage = (event) => resolve(event.data);
+          worker.postMessage(
+            request,
+            update ? [bytes.buffer, update] : [bytes.buffer],
+          );
+        });
         worker.terminate();
-        return reply;
+        const out = reply.bytes ? new Uint8Array(reply.bytes) : null;
+        return {
+          stage: reply.stage,
+          exitCode: reply.exitCode,
+          output: reply.output,
+          size: out?.byteLength ?? 0,
+          head: out
+            ? String.fromCharCode(...out.subarray(0, Math.min(16, out.length)))
+            : "",
+        };
       },
-      { op, args, pdf: makePdf("W", 1).toString("base64") },
+      { op, args, pdf: makePdf("W", 1).toString("base64"), extra },
     );
+  }
+
+  type Reply = Awaited<ReturnType<typeof askWorker>>;
+
+  /** The run really succeeded and returned a document (or the JSON asked for). */
+  function expectRan(reply: Reply, kind: "pdf" | "json" = "pdf") {
+    expect(reply.stage, reply.output).toBe("run");
+    expect([0, 3], `qpdf exited ${reply.exitCode}: ${reply.output}`).toContain(
+      reply.exitCode,
+    );
+    expect(reply.size, "no output returned").toBeGreaterThan(0);
+    if (kind === "pdf") expect(reply.head).toMatch(/^%PDF-/);
+    else expect(reply.head.trimStart()).toMatch(/^\{/);
   }
 
   describe("transform worker contract", () => {
@@ -67,47 +123,55 @@ describe("pdf policy", () => {
     ];
 
     it(
-      "accepts what the builders emit",
+      "accepts what the builders emit, and runs it",
       async () => {
         await page.goto(`${server.baseUrl}/tools/pdf/compress`);
-        expect(
-          (await askWorker("compress", [...lossless, ...tail])).stage,
-        ).toBe("run");
-        expect(
-          (await askWorker("rotate", ["--rotate=-90:1", ...tail])).stage,
-        ).toBe("run");
-        expect(
-          (
-            await askWorker("metadata", [
-              "--remove-info",
-              "--remove-metadata",
-              ...tail,
-            ])
-          ).stage,
-        ).toBe("run");
-        expect((await askWorker("check", tail)).stage).toBe("checked");
-        expect(
-          (
-            await askWorker("organize", [
-              "--rotate=+90:2",
-              "--rotate=-90:1",
-              "--pages",
-              ".",
-              "1,1",
-              "--",
-              ...tail,
-            ])
-          ).stage,
-        ).toBe("run");
-        expect(
-          (
-            await askWorker("flatten", [
-              "--generate-appearances",
-              "--flatten-annotations=all",
-              ...tail,
-            ])
-          ).stage,
-        ).toBe("run");
+        expectRan(await askWorker("compress", [...lossless, ...tail]));
+        expectRan(await askWorker("rotate", ["--rotate=-90:1", ...tail]));
+        expectRan(
+          await askWorker("metadata", [
+            "--remove-info",
+            "--remove-metadata",
+            ...tail,
+          ]),
+        );
+        const checked = await askWorker("check", tail);
+        expect(checked.stage, checked.output).toBe("checked");
+        expect(checked.output).toMatch(/file is not encrypted/i);
+        expectRan(
+          await askWorker("organize", [
+            "--rotate=+90:2",
+            "--rotate=-90:1",
+            "--pages",
+            ".",
+            "1,1",
+            "--",
+            ...tail,
+          ]),
+        );
+        expectRan(
+          await askWorker("flatten", [
+            "--generate-appearances",
+            "--flatten-annotations=all",
+            ...tail,
+          ]),
+        );
+        expectRan(
+          await askWorker("pages", [
+            "--json-output",
+            "--json-key=pages",
+            "--json-stream-data=none",
+            ...tail,
+          ]),
+          "json",
+        );
+        expectRan(
+          await askWorker(
+            "stamp",
+            ["--update-from-json=stamp-update.json", ...tail],
+            { update: EMPTY_UPDATE },
+          ),
+        );
       },
       TIMEOUT,
     );
@@ -172,26 +236,98 @@ describe("pdf policy", () => {
         ["--flatten-annotations=all"],
       ],
       [
-        "a stamp with no stamp document",
+        "two rotations naming the same output page",
+        "organize",
+        ["--rotate=+90:1", "--rotate=-90:1", "--pages", ".", "1,1", "--"],
+      ],
+      [
+        "rotations out of the builder's order",
+        "organize",
+        ["--rotate=-90:1", "--rotate=+90:2", "--pages", ".", "1,1", "--"],
+      ],
+      [
+        "a rotation of a page the order does not have",
+        "organize",
+        ["--rotate=+90:3", "--pages", ".", "1,1", "--"],
+      ],
+      [
+        "a rotation listing a page twice",
+        "organize",
+        ["--rotate=+90:1,1", "--pages", ".", "1,1", "--"],
+      ],
+      [
+        "a stamp overlaying another document",
         "stamp",
         ["--overlay", "stamp.pdf", "--to=1-z", "--from=1-z", "--"],
       ],
       [
-        "an underlay instead of an overlay",
+        "a stamp applying an update from another path",
         "stamp",
-        ["--underlay", "stamp.pdf", "--to=1-z", "--from=1-z", "--"],
+        ["--update-from-json=in.pdf"],
       ],
       [
-        "an overlay from another file",
-        "stamp",
-        ["--overlay", "in.pdf", "--to=1-z", "--from=1-z", "--"],
+        "reading pages with their stream data",
+        "pages",
+        ["--json-output", "--json-key=pages"],
       ],
     ];
     for (const [label, op, flags] of refused) {
       it(
         `refuses ${label}`,
         async () => {
-          const reply = await askWorker(op, [...flags, ...tail]);
+          // A stamp request carries a valid update, so the flags are the
+          // only thing that can be wrong with it.
+          const reply = await askWorker(
+            op,
+            [...flags, ...tail],
+            op === "stamp" ? { update: EMPTY_UPDATE } : {},
+          );
+          expect(reply.stage).toBe("startup");
+          expect(reply.output).toMatch(/Invalid transform arguments/);
+        },
+        TIMEOUT,
+      );
+    }
+
+    const stampArgs = ["--update-from-json=stamp-update.json", ...tail];
+    const malformed: [string, string, string[], Extra][] = [
+      ["a stamp with no update", "stamp", stampArgs, {}],
+      [
+        "a stamp whose update is not a buffer",
+        "stamp",
+        stampArgs,
+        { fields: { update: EMPTY_UPDATE } },
+      ],
+      [
+        "an update on another operation",
+        "compress",
+        [...lossless, ...tail],
+        { update: EMPTY_UPDATE },
+      ],
+      [
+        "an overlay document, which no operation takes",
+        "stamp",
+        stampArgs,
+        { update: EMPTY_UPDATE, fields: { overlay: "x" } },
+      ],
+      [
+        "an argument list with a hole in it",
+        "stamp",
+        stampArgs,
+        { update: EMPTY_UPDATE, holes: [0] },
+      ],
+      [
+        "a hole inside an allowed flag list",
+        "compress",
+        [...lossless, ...tail],
+        { holes: [1] },
+      ],
+    ];
+    for (const [label, op, args, extra] of malformed) {
+      it(
+        `refuses ${label}`,
+        async () => {
+          const reply = await askWorker(op, args, extra);
           expect(reply.stage).toBe("startup");
           expect(reply.output).toMatch(/Invalid transform arguments/);
         },

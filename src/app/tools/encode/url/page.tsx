@@ -29,7 +29,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { toolName } from "@/lib/tools";
 import {
@@ -47,7 +47,6 @@ const modeOptions = [
 ];
 
 export default function UrlEncoderDecoder() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
@@ -130,13 +129,14 @@ export default function UrlEncoderDecoder() {
     processInput(output, newMode, encodeMode);
   }, [encodeMode, mode, output, processInput, setInput]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setInput(text);
       processInput(text, mode, encodeMode);
-    }
-  }, [readText, encodeMode, mode, processInput, setInput]);
+    },
+    [encodeMode, mode, processInput, setInput],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const currentModeInfo = urlEncodeModes.find((m) => m.value === encodeMode);
 

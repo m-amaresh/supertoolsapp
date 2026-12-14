@@ -29,7 +29,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
@@ -55,7 +55,6 @@ function plural(n: number, word: string): string {
 }
 
 export default function XmlFormatter() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, output }, { setInput, setOutput, handleClear }] =
     useToolState();
 
@@ -114,10 +113,7 @@ export default function XmlFormatter() {
     output,
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleUseOutput = useCallback(() => {
     if (output) setInput(output);

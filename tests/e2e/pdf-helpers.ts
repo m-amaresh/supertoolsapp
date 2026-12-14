@@ -118,3 +118,53 @@ export async function qdfPages(pdf: Uint8Array): Promise<string[]> {
   const text = Buffer.from(run.out).toString("latin1");
   return text.split(/%% Page \d+\n/).slice(1);
 }
+
+/** A piece of text pdf.js reads off a page, where the reader sees it. */
+export interface VisibleText {
+  str: string;
+  /** From the top-left of the page as displayed (rotation applied). */
+  x: number;
+  y: number;
+  /** Inside the visible page, not cropped away. */
+  visible: boolean;
+}
+
+/**
+ * Each page's text and its displayed size, read by pdf.js the way a viewer
+ * would: positions are in the page's viewport, so cropped or misplaced text
+ * shows up as outside it, which a search of the raw file cannot tell.
+ */
+export async function visibleText(
+  pdf: Uint8Array,
+): Promise<{ width: number; height: number; items: VisibleText[] }[]> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = pdfjs.getDocument({ data: new Uint8Array(pdf), verbosity: 0 });
+  const document = await task.promise;
+  const pages = [];
+  for (let number = 1; number <= document.numPages; number++) {
+    const page = await document.getPage(number);
+    const viewport = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    const items: VisibleText[] = [];
+    for (const item of content.items) {
+      if (!("str" in item) || item.str.trim() === "") continue;
+      const [x, y] = viewport.convertToViewportPoint(
+        item.transform[4],
+        item.transform[5],
+      );
+      items.push({
+        str: item.str,
+        x,
+        y,
+        visible:
+          x >= -0.5 &&
+          y >= -0.5 &&
+          x <= viewport.width + 0.5 &&
+          y <= viewport.height + 0.5,
+      });
+    }
+    pages.push({ width: viewport.width, height: viewport.height, items });
+  }
+  await task.destroy();
+  return pages;
+}

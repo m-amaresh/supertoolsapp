@@ -80,11 +80,15 @@ describe("qpdf-transform: info passthrough", () => {
     const result = interpretTransformResponse(
       response({
         bytes: new Uint8Array([1]).buffer,
-        info: { fields: 3, generated: 1 },
+        info: { fields: 3, generated: 1, remaining: 0 },
       }),
       WORDING,
     );
-    expect(result.ok && result.info).toEqual({ fields: 3, generated: 1 });
+    expect(result.ok && result.info).toEqual({
+      fields: 3,
+      generated: 1,
+      remaining: 0,
+    });
   });
 
   it("omits info when the worker sends none", () => {

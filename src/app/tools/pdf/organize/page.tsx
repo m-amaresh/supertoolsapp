@@ -36,6 +36,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   deletePage,
   describeOrganize,
@@ -86,6 +87,7 @@ export default function PdfOrganizeTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [result, setResult] = useState<OrganizedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
   const { status, documentRef } = usePdfDocument(previewFile, {
@@ -98,6 +100,8 @@ export default function PdfOrganizeTool() {
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const gridRef = useRef<HTMLOListElement>(null);
   const resultUrlRef = useRef<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -246,12 +250,13 @@ export default function PdfOrganizeTool() {
         summary: describeOrganize(plan, pageCount),
         warnings: response.warnings,
       });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [isWorking, pageCount, pages, previewFile, resetOutput]);
+  }, [isWorking, pageCount, pages, previewFile, resetOutput, requestFocus]);
 
   const shownError = error ?? loadError ?? checked.error;
   const shownDetail = error
@@ -343,12 +348,19 @@ export default function PdfOrganizeTool() {
                   </ToolAction>
                 )}
                 {(file || shownError) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}
@@ -505,7 +517,7 @@ export default function PdfOrganizeTool() {
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

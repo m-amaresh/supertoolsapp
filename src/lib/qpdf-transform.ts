@@ -2,7 +2,7 @@
  * The contract with `public/pdf/qpdf-transform-worker.js`, shared by every
  * tool that is "one PDF in, one qpdf rewrite, one PDF out": compress, rotate,
  * metadata removal, page organizing, form flattening and stamping (page
- * numbers, watermarks).
+ * numbers, watermarks), plus reading a document's pages as JSON for stamping.
  *
  * Those tools differ only in the flags they pass and in what a failure means
  * to their reader, so the worker protocol, the encryption refusal and the
@@ -38,6 +38,7 @@ export type TransformOperation =
   | "organize"
   | "flatten"
   | "stamp"
+  | "pages"
   | "check";
 
 /** What a `flatten` run found: form fields, and how many needed drawing. */
@@ -45,6 +46,29 @@ export interface TransformInfo {
   fields: number;
   /** Filled fields that had no appearance, drawn by qpdf before flattening. */
   generated: number;
+  /** Form widgets still in the output, which qpdf could not draw. */
+  remaining: number;
+  /**
+   * Visible annotations still in the output (not links, popups or hidden
+   * ones): comments and markup saved without an appearance to draw.
+   */
+  annotations?: number;
+  /** Fields that cannot be flattened faithfully, found before the run. */
+  unsupported?: UnsupportedField[];
+}
+
+/** A field flattening would get wrong, and why. */
+export interface UnsupportedField {
+  name: string;
+  /**
+   * `button`: ticked, with no appearance for that state (qpdf never draws
+   * buttons). `multi-select`: several items chosen, which qpdf redraws with
+   * none marked. `characters`: text the field's font cannot show, which qpdf
+   * writes as "?". `binary`: a value that is not text at all.
+   */
+  reason: "button" | "multi-select" | "characters" | "binary";
+  /** The first character that cannot be drawn, for `characters`. */
+  character?: string;
 }
 
 type TransformErrorCode =
@@ -81,8 +105,8 @@ interface TransformWorkerRequest {
   bytes: ArrayBuffer;
   /** Flags, then `--`, then the input and output paths. */
   args: string[];
-  /** The stamp PDF a `stamp` run overlays; no other operation sends one. */
-  overlay?: ArrayBuffer;
+  /** The JSON update a `stamp` run applies; no other operation sends one. */
+  update?: ArrayBuffer;
 }
 
 /** Raw worker report; `interpretTransformResponse` classifies it. */
@@ -291,7 +315,7 @@ export function runTransform(
   bytes: Uint8Array,
   args: string[],
   wording: TransformWording,
-  overlay?: Uint8Array,
+  update?: Uint8Array,
 ): { promise: Promise<TransformResult>; cancel: () => void } {
   // qpdf's UMD bundle requires a classic worker.
   const worker = new Worker(TRANSFORM_WORKER_URL);
@@ -319,17 +343,14 @@ export function runTransform(
   });
 
   const buffer = bytes.buffer as ArrayBuffer;
-  const overlayBuffer = overlay?.buffer as ArrayBuffer | undefined;
+  const updateBuffer = update?.buffer as ArrayBuffer | undefined;
   const request: TransformWorkerRequest = {
     op,
     bytes: buffer,
     args,
-    ...(overlayBuffer ? { overlay: overlayBuffer } : {}),
+    ...(updateBuffer ? { update: updateBuffer } : {}),
   };
-  worker.postMessage(
-    request,
-    overlayBuffer ? [buffer, overlayBuffer] : [buffer],
-  );
+  worker.postMessage(request, updateBuffer ? [buffer, updateBuffer] : [buffer]);
 
   return {
     promise,

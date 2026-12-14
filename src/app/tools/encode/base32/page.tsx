@@ -31,7 +31,8 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { decodeBase32, encodeBase32, fileToBase32 } from "@/lib/base32";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
@@ -43,11 +44,12 @@ type Mode = "encode" | "decode";
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function Base32Tool() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
   ] = useToolState();
+  // Edits, Paste, mode changes and Clear abandon a file still being read.
+  const source = useAttempt();
 
   const [mode, setMode] = useState<Mode>("encode");
 
@@ -70,6 +72,7 @@ export default function Base32Tool() {
       nextPadding?: boolean,
       nextLowercase?: boolean,
     ) => {
+      source.invalidate();
       const usePadding = nextPadding ?? padding;
       const useLowercase = nextLowercase ?? lowercase;
 
@@ -102,13 +105,26 @@ export default function Base32Tool() {
         setError(e instanceof Error ? e.message : "Failed to process");
       }
     },
-    [lowercase, padding, setError, setInput, setOutput],
+    [source, lowercase, padding, setError, setInput, setOutput],
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) process(text, mode, encoding);
-  }, [readText, encoding, mode, process]);
+  const applyPaste = useCallback(
+    (text: string) => {
+      process(text, mode, encoding);
+    },
+    [encoding, mode, process],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, applyPaste);
+
+  const clearAll = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
+    handleClear();
+  }, [cancelPaste, handleClear, source]);
 
   const handleSwap = useCallback(() => {
     if (!output) return;
@@ -131,19 +147,23 @@ export default function Base32Tool() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       try {
         const encoded = await fileToBase32(file, { padding, lowercase });
+        if (!source.isCurrent(attempt)) return;
         setMode("encode");
         setInput("");
         setOutput(encoded);
         setError(null);
       } catch (e) {
+        if (!source.isCurrent(attempt)) return;
         setError(e instanceof Error ? e.message : "Failed to read file");
       } finally {
         inputElement.value = "";
       }
     },
-    [lowercase, padding, setError, setInput, setOutput],
+    [cancelPaste, source, lowercase, padding, setError, setInput, setOutput],
   );
 
   return (
@@ -235,7 +255,7 @@ export default function Base32Tool() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input || output ? clearAll : undefined}
               >
                 <UploadAction onChange={handleUpload} />
               </InputActions>

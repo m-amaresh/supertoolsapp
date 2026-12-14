@@ -27,7 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import {
   commonTimezones,
@@ -39,7 +39,6 @@ import {
 import { toolName } from "@/lib/tools";
 
 export default function TimestampConverter() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, error }, { setInput, setError }] = useToolState();
 
   const [timezone, setTimezone] = useState("UTC");
@@ -99,10 +98,7 @@ export default function TimestampConverter() {
     setError(null);
   }, [setError, setInput]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleUseLocalTimezone = useCallback(() => {
     setTimezone(localTimezone);

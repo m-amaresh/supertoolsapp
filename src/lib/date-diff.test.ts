@@ -75,17 +75,72 @@ describe("dateDifference", () => {
       ["2026-01-31", "2026-03-01"],
       ["2024-02-29", "2025-02-28"],
       ["2020-05-31", "2026-11-30"],
+      ["2026-02-28", "2026-01-31"],
+      ["2025-03-01", "2024-02-29"],
+      ["2026-12-14", "2026-12-13"],
+      ["0001-01-01", "9999-12-31"],
+      ["9999-12-31", "0001-01-01"],
     ]) {
-      const diff = dateDifference(d(a), d(b));
-      const months = diff.years * 12 + diff.months;
-      const anchor = shiftDate(d(a), months, "months").date;
-      expect(shiftDate(anchor, diff.days, "days").date).toEqual(d(b));
+      for (const includeEnd of [false, true]) {
+        const diff = dateDifference(d(a), d(b), includeEnd);
+        const sign = diff.negative ? -1 : 1;
+        const months = sign * (diff.years * 12 + diff.months);
+        const anchor = shiftDate(d(a), months, "months").date;
+        // The parts lead to the day past the last one counted.
+        const limit = shiftDate(d(b), includeEnd ? sign : 0, "days").date;
+        expect(
+          shiftDate(anchor, sign * diff.days, "days").date,
+          `${a} to ${b}${includeEnd ? " inclusive" : ""}`,
+        ).toEqual(limit);
+      }
     }
+  });
+
+  it("counts backwards from the start date", () => {
+    // One month back from 28 February is 28 January, past the end.
+    expect(dateDifference(d("2026-02-28"), d("2026-01-31"))).toMatchObject({
+      negative: true,
+      months: 0,
+      days: 28,
+      totalDays: 28,
+    });
+    // The start date is counted, so Monday back to Sunday is one weekday.
+    expect(dateDifference(d("2026-12-14"), d("2026-12-13"))).toMatchObject({
+      negative: true,
+      totalDays: 1,
+      businessDays: 1,
+    });
+    // Sunday back to Saturday counts the Sunday: no weekday.
+    expect(dateDifference(d("2026-12-13"), d("2026-12-12")).businessDays).toBe(
+      0,
+    );
+    // Inclusive, the end date is counted too: Monday back to Friday.
+    expect(
+      dateDifference(d("2026-12-14"), d("2026-12-11"), true),
+    ).toMatchObject({ totalDays: 4, businessDays: 2 });
   });
 
   it("can include the end date", () => {
     const diff = dateDifference(d("2026-12-14"), d("2026-12-18"), true);
     expect(diff).toMatchObject({ totalDays: 5, days: 5, businessDays: 5 });
+  });
+
+  it("counts an inclusive whole month as a month", () => {
+    expect(
+      dateDifference(d("2026-01-01"), d("2026-01-31"), true),
+    ).toMatchObject({ months: 1, days: 0, totalDays: 31 });
+    expect(
+      dateDifference(d("2024-02-01"), d("2024-02-29"), true),
+    ).toMatchObject({ months: 1, days: 0, totalDays: 29 });
+    expect(
+      dateDifference(d("2026-01-31"), d("2026-01-01"), true),
+    ).toMatchObject({ negative: true, months: 1, days: 0, totalDays: 31 });
+    expect(
+      dateDifference(d("0001-01-01"), d("9999-12-31"), true),
+    ).toMatchObject({ years: 9999, months: 0, days: 0 });
+    expect(
+      dateDifference(d("2026-01-01"), d("2026-01-01"), true),
+    ).toMatchObject({ days: 1, totalDays: 1 });
   });
 
   it("handles an end before the start and the same day", () => {

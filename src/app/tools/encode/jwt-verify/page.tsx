@@ -33,7 +33,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
@@ -81,8 +81,6 @@ function formatDate(date: Date): string {
 }
 
 export default function JwtVerifyPage() {
-  const { readText, pasteError } = useClipboard();
-
   const [mode, setMode] = useState<Mode>("verify");
   const [token, setToken] = useState("");
   const [header, setHeader] = useState(DEFAULT_HEADER);
@@ -137,13 +135,17 @@ export default function JwtVerifyPage() {
       ? "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
       : "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n\nor a JWK / JWK Set as JSON";
 
-  const handlePasteToken = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPasteToken = useCallback(
+    (text: string) => {
       setToken(text);
       invalidate();
-    }
-  }, [invalidate, readText]);
+    },
+    [invalidate],
+  );
+  const { paste: handlePasteToken, pasteError } = useGuardedPaste(
+    token,
+    applyPasteToken,
+  );
 
   const handleSample = useCallback(async () => {
     invalidate();

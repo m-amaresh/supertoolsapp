@@ -61,6 +61,8 @@ export default function PdfToTextTool() {
   const [error, setError] = useState<string | null>(null);
   const attemptRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
 
@@ -215,12 +217,19 @@ export default function PdfToTextTool() {
                   </ToolAction>
                 )}
                 {(file || shownError) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}

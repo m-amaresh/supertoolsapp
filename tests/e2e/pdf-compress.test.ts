@@ -87,6 +87,12 @@ describe("pdf compress", () => {
       await expect(
         page.getByRole("link", { name: "Download" }).count(),
       ).resolves.toBe(0);
+      // With nothing to download, focus moves to the notice saying so.
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.activeElement?.textContent ?? ""),
+        )
+        .toMatch(/no smaller — keep your original/);
     },
     RUN_TIMEOUT,
   );

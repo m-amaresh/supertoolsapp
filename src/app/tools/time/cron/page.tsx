@@ -28,7 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { cronPresets, parseCron } from "@/lib/cron";
 import { toolName } from "@/lib/tools";
@@ -174,7 +174,6 @@ const builderTemplates: CronBuilderTemplate[] = [
 ];
 
 export default function CronParser() {
-  const { readText, pasteError } = useClipboard();
   const [{ input }, { setInput, handleClear }] = useToolState();
 
   const [viewMode, setViewMode] = useState<"parser" | "builder">("parser");
@@ -231,13 +230,14 @@ export default function CronParser() {
     });
   }, [input]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setViewMode("parser");
       setInput(text);
-    }
-  }, [readText, setInput]);
+    },
+    [setInput],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const fields = input.trim().split(/\s+/);
   const hasFields = fields.length === 5 && input.trim().length > 0;

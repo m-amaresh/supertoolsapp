@@ -49,7 +49,7 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 - **Manual tools have exactly one filled `variant="default"` button**, labelled with the verb it performs, in a `ToolActions` row placed after the last field it reads and before the output. Where a mode turns a field into output — the signature in `rsa`'s and `jwt-verify`'s sign modes — the row moves above that field.
 - A button that recomputes what is already on screen is a lie about how the tool works. Do not add one.
 
-Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize`, `pdf-flatten`, `pdf-page-numbers` and `pdf-watermark` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live. `totp` is live although it takes a secret: its code changes every 30 seconds, so a Generate button would only add a click; the secret is still never stored or sent.
+Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize`, `pdf-flatten`, `pdf-page-numbers` and `pdf-watermark` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `password`, `uuid` and `lorem` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live. `totp` is live although it takes a secret: its code changes every period (30 or 60 seconds), so a Generate button would only add a click; the secret is still never stored or sent.
 
 _Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use now` is a ghost input action that fills the input. `qrcode`'s `SVG` and `PNG` buttons export files rather than recomputing, and sit on the code's header once a code exists.
 
@@ -94,7 +94,7 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 "as you type" is the only place a live tool tells the user it is live. Never instruct a click that is not required.
 
-_Not yet conforming._ 21 of the 22 live tools end with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
+_Not yet conforming._ Every live tool but one ends with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
 
 ### 6. Where settings live
 
@@ -108,7 +108,7 @@ _Conforming._ Every mode, direction and view toggle now sits in the options bar.
 
 These are settled and enforced; do not regress them.
 
-- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`, `pdf-rotate`, `pdf-to-image`, `pdf-from-images`, `pdf-metadata`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
+- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`, `pdf-rotate`, `pdf-to-image`, `pdf-from-images`, `pdf-metadata`, `pdf-organize`, `pdf-flatten`, `pdf-page-numbers`, `pdf-watermark`, `pdf-to-text`, `pdf-compare`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`, or the outcome is announced twice.
 - `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
 - Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
@@ -116,7 +116,9 @@ These are settled and enforced; do not regress them.
 - `tests/e2e/toolbar-overflow.test.ts` asserts no control is clipped by its card at 375 px, with the folded options opened, across every available tool.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
 - `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
-- Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight.
+- Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight. Reading the clipboard is asynchronous too: `useGuardedPaste` (in `useClipboard.ts`) drops pasted text that arrives after any change to the field (even one that ends where it started, as typing then Clear does), after a newer paste or `cancel()`, or after unmount, so a slow Paste cannot restore a secret the user just cleared. Every Paste button uses it; `tests/e2e/paste-guard.test.ts` finds each one on the page, edits its field while the clipboard is still answering, and checks the late text is dropped. Reading a chosen file is asynchronous in the same way: the tools that take a file as well as text (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex`) start each read with `useAttempt` and cancel any pending paste, and an edit, Paste, mode change or Clear abandons a read still in flight, so neither can overwrite the other.
+- A manual tool's result takes focus only once its run has succeeded, and the result is whatever the run produced. The PDF tools that make a file focus its Download link (`pdf-page-numbers` and `pdf-watermark` through `ToolDownload`); `pdf-split` and `pdf-to-image` focus "Download all" when a run makes several files; `pdf-compress` focuses the notice that the copy was no smaller when there is nothing to download; `pdf-to-text` focuses the extracted text; `pdf-compare` focuses the comparison. `tests/e2e/pdf-result-focus.test.ts` drives each file-making tool to a result and checks where focus lands.
+- Clear in a PDF tool removes the file and the control that had focus with it, so focus moves to the "choose a file" button `FileDropZone` shows in its place (`chooserRef`).
 
 ## WebAssembly and the PDF Tools
 
@@ -135,7 +137,10 @@ rewrite of one document — `pdf-compress`, `pdf-rotate`, `pdf-metadata`,
 share a single worker, `qpdf-transform-worker.js`, with its protocol and
 interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
 the worker checks each operation's whole flag list against exactly what that
-tool's argument builder emits, so no combination outside the contract runs. What
+tool's argument builder emits (for `organize`, down to rotations that name
+distinct output pages in the builder's order), refuses sparse argument
+arrays, and refuses any request field the operation does not use, so no
+combination outside the contract runs. What
 they share — the PDF header check, the size ceiling, the exit code rules, the
 warning extraction, the not-a-PDF and not-encrypted detection — lives in
 [`src/lib/qpdf.ts`](../src/lib/qpdf.ts), so the tools cannot drift into
@@ -154,8 +159,8 @@ pdf.js only reads; every byte of PDF output comes from qpdf.
 pdf.js must not be the one to decide whether a file may be used: it opens a
 PDF protected only by an owner password, and can report unreadable
 permissions as none. So the tools that preview, render or read a PDF —
-rotate, PDF to image, metadata, organize, PDF to text and compare — pass the
-chosen file through
+rotate, PDF to image, metadata, organize, PDF to text, compare, page numbers
+and watermark — pass the chosen file through
 [`useCheckedPdf`](../src/hooks/useCheckedPdf.ts) first, which runs the
 transform worker's `check` operation (`--show-encryption` and nothing else).
 Only a file qpdf clears is handed to pdf.js.
@@ -218,31 +223,59 @@ Consequences worth knowing about:
   do. That is why there is no "Repair PDF" tool: it would refuse exactly the
   files people bring to it. Revisit if the engine is rebuilt with exception
   handling.
-- **Flattening draws only fields that have an appearance.**
-  `--flatten-annotations` draws each annotation's appearance stream, and
-  `--generate-appearances` creates missing ones only when the form sets
-  `/NeedAppearances`. A filled text or choice field saved without either would
-  otherwise disappear. So for the `flatten` operation the worker reads the form
-  as JSON first and, if such a field exists, sets `/NeedAppearances` through
-  `--update-from-json` (the same technique as metadata removal) before the run.
-  It reports how many fields it found and how many it had to draw.
+- **Flattening draws only fields that have an appearance, and refuses what it
+  would draw wrongly.** `--flatten-annotations` draws each annotation's
+  appearance stream, and `--generate-appearances` creates missing ones only
+  when the form sets `/NeedAppearances`. A filled text or choice field saved
+  without one would otherwise disappear, and an empty one would stay behind as
+  a live field. So for the `flatten` operation the worker reads the form as
+  JSON first. A widget's appearance is usable only if its normal appearance
+  (or the one for its current state) is a stream with content and a bounding
+  box: none, an empty `/AP`, a reference to a missing object, an empty stream
+  or one without `/BBox` all draw nothing. If any text or choice widget lacks
+  one, the worker sets `/NeedAppearances` through `--update-from-json` (the
+  same technique as metadata removal) and removes the unusable `/AP`, because
+  qpdf cannot redraw into a stream with no box. With the flag set qpdf redraws
+  every text and choice field, so before allowing it the worker checks each
+  filled one, and refuses the run, naming the fields, where qpdf would get it
+  wrong: a multi-select list (qpdf draws its options with none marked), or a
+  character the field's font cannot show (qpdf writes `?`; with
+  `/WinAnsiEncoding` Western European text is fine, otherwise only ASCII is).
+  Values qpdf's JSON gives as `b:` hex are decoded as PDFDocEncoding or a
+  marked UTF-16/UTF-8 string first. qpdf never draws checkboxes or radio
+  buttons, so a ticked one with no usable appearance for its state is refused
+  too. The objects are read in one `--json-output` pass, not one
+  `--json-object` argument per field: a few thousand arguments overflow the
+  engine's stack. After the run it counts what is left on the pages: any
+  widget refuses the run, because the form would still be editable; visible
+  annotations with nothing to draw (not links, popups or hidden ones) are
+  reported in the summary. It reports how many fields it found and how many
+  filled ones it had to draw. A compressed appearance stream that decodes to
+  nothing is not detected: that would mean reading every stream.
 - **Organizing uses `--pages .`, not `--empty`.** Starting from the input keeps
   its catalog (outlines, metadata, forms). `--rotate` page numbers in the same
   run refer to output pages, and a page listed twice becomes two page objects
   that can be rotated independently; all three were verified against the
   bundled engine.
-- **Stamping is a qpdf overlay of a PDF we write.** Page numbers and
-  watermarks are written by
-  [`src/lib/pdf-stamp.ts`](../src/lib/pdf-stamp.ts) into a small stamp PDF
-  (one page per page, standard Helvetica, nothing embedded), which the
-  worker's `stamp` operation lays over the document with `--overlay`. The
-  stamp is qpdf's _input_; the output is still qpdf's. Verified against the
-  bundled engine: qpdf fits each stamp page to the target's CropBox at scale 1
-  when the sizes match, centres it without scaling up when smaller, and turns
-  it to match the target's `/Rotate`. So each stamp page is built unrotated at
-  the page's displayed size (pdf.js's unscaled viewport), and text is laid out
-  as the reader sees the page. Text is limited to WinAnsiEncoding (Western
-  European); other characters are refused before the run.
+- **Stamping adds content through a JSON update, not `--overlay`.** Page
+  numbers and watermarks were first a stamp PDF overlaid with `--overlay`. The
+  bundled engine (qpdf 12.2) turned out to wrap the _original_ page in a form
+  clipped to its TrimBox (falling back to its CropBox) and centre that form in
+  the MediaBox, so on a page whose boxes are not centred the original content
+  moved or was cut away; it also scaled the overlay to the TrimBox. Verified
+  against the engine at every rotation. Instead, the worker's `pages`
+  operation returns the page list and every object (no stream data) as JSON;
+  [`src/lib/pdf-stamp.ts`](../src/lib/pdf-stamp.ts) reads each page's visible
+  box (CropBox clipped to MediaBox, inherited through the page tree) and
+  `/Rotate`, lays the text out in display coordinates, and builds a JSON
+  update that adds one form XObject per page, with standard Helvetica fonts
+  and its own opacity, plus `q` … `Q` around the page's own content so a
+  graphics state it leaves behind cannot move the stamp. The `stamp`
+  operation applies it with `--update-from-json`; the page's own content
+  streams are not touched, and the output is still written by qpdf. Text is
+  limited to WinAnsiEncoding (Western European) and 120 characters; other
+  characters are refused before the run, and a page number too wide for a
+  page is refused naming the page.
 - **Raw qpdf output is scrubbed before display.** `--show-encryption` prints the
   document's user password when the owner password is the one supplied, so
   `redactQpdfSecrets` strips it before any output reaches the UI.

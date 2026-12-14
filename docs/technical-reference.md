@@ -30,6 +30,32 @@ Provides:
 - clipboard read support
 - transient paste error state
 
+`useGuardedPaste(value, apply)`, in the same file, is the Paste for one
+field. It returns `{ paste, pasteError, cancel }`. `paste` reads the
+clipboard and passes the text to `apply` (the field's normal update) only if
+`value` has not changed at all since Paste was pressed (a revision counts
+every change, so typing and then clearing back to the same text still
+counts), no newer paste or `cancel()` came since, and the tool is still
+mounted. A refusal that arrives late is dropped the same way. Reading the
+clipboard can wait on a permission prompt; without the guard, a paste that
+resolves after Clear writes the cleared text back. Call `cancel` when the
+field's source changes without its text changing, such as a file being
+chosen. The latest `apply` is called, so a mode switched while the clipboard
+was answering is respected. A tool with two pasteable fields calls the hook
+once per field.
+
+### `useAttempt`
+
+File: [`src/hooks/useAttempt.ts`](../src/hooks/useAttempt.ts)
+
+An attempt counter for asynchronous work that must not outlive its inputs,
+such as reading a chosen file. `begin()` returns a token, `isCurrent(token)`
+says whether the attempt may still publish, and `invalidate()` abandons the
+attempt in flight; unmounting invalidates too. The file-capable text tools
+call `invalidate` on every edit, Paste, mode change and Clear, and check
+`isCurrent` after every `await` of a file read, including in its `catch` and
+`finally`.
+
 ### `useAnnouncement` and `useAnnouncer`
 
 File: [`src/hooks/useAnnouncement.ts`](../src/hooks/useAnnouncement.ts)

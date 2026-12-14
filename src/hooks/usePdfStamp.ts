@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
-  buildStampPdf,
+  buildStampUpdate,
   type DisplayedSize,
-  readDisplayedSizes,
+  displayedSize,
+  readPageGeometry,
+  readStampPages,
   runStamp,
   stampedFileName,
   validateRequest,
@@ -24,8 +27,13 @@ export interface StampedResult {
 
 /** What a tool asks to be stamped, once the page sizes are known. */
 export interface StampPlan {
-  /** One content stream per page; "" leaves that page untouched. */
-  contents: (sizes: DisplayedSize[]) => string[];
+  /**
+   * One content stream per page, in display coordinates; "" leaves that page
+   * untouched. A message instead refuses the run (text that cannot fit).
+   */
+  contents: (
+    sizes: DisplayedSize[],
+  ) => { ok: true; contents: string[] } | { ok: false; message: string };
   opacity?: number;
   /** Added to the file name: `report-<suffix>.pdf`. */
   suffix: string;
@@ -34,11 +42,12 @@ export interface StampPlan {
 
 /**
  * The shared run of the stamping tools (page numbers, watermark): check the
- * chosen file with qpdf, open it with pdf.js for its page sizes, build the
- * stamp PDF and overlay it in the transform worker.
+ * chosen file with qpdf (and count its pages with pdf.js), then read its page
+ * tree as JSON, build each page's stamp and apply it in the transform worker.
  *
  * Every input change, Clear and unmount invalidates a run in flight, and the
- * result's blob URL is revoked when it is replaced or the page goes.
+ * result's blob URL is revoked when it is replaced or the page goes. A
+ * successful run moves focus to the result's Download link.
  */
 export function usePdfStamp(wording: TransformWording) {
   const checked = useCheckedPdf(wording);
@@ -52,6 +61,7 @@ export function usePdfStamp(wording: TransformWording) {
   const [errorDetail, setErrorDetail] = useState("");
   const [result, setResult] = useState<StampedResult | null>(null);
 
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
   const resultUrlRef = useRef<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
   const attemptRef = useRef(0);
@@ -102,35 +112,40 @@ export function usePdfStamp(wording: TransformWording) {
       const attempt = attemptRef.current;
       const isCancelled = () => attempt !== attemptRef.current;
       setIsWorking(true);
+      const fail = (message: string, detail = "") => {
+        setIsWorking(false);
+        setError(message);
+        setErrorDetail(detail);
+      };
       try {
-        const sizes = await readDisplayedSizes(document, isCancelled);
-        const contents = plan.contents(sizes);
-        const stamp = buildStampPdf(
-          sizes.map((size, index) => ({
-            size,
-            content: contents[index] ?? "",
-          })),
-          plan.opacity,
-        );
         const bytes = new Uint8Array(await source.arrayBuffer());
         if (isCancelled()) return;
         const invalid = validateRequest(bytes);
-        if (invalid) {
-          setError(invalid.message);
-          setIsWorking(false);
-          return;
-        }
-        const job = runStamp(bytes, stamp, wording);
+        if (invalid) return fail(invalid.message);
+
+        // The worker takes the bytes it is given, so each run gets a copy.
+        const read = readStampPages(bytes.slice(), wording);
+        cancelRef.current = read.cancel;
+        const pages = await read.promise;
+        if (isCancelled()) return;
+        if (!pages.ok) return fail(pages.message, pages.detail);
+
+        const sizes = readPageGeometry(pages.json).map(displayedSize);
+        const planned = plan.contents(sizes);
+        if (!planned.ok) return fail(planned.message);
+        const update = buildStampUpdate(
+          pages.json,
+          planned.contents,
+          plan.opacity,
+        );
+
+        const job = runStamp(bytes, update, wording);
         cancelRef.current = job.cancel;
         const response = await job.promise;
         if (isCancelled()) return;
         cancelRef.current = null;
+        if (!response.ok) return fail(response.message, response.detail);
         setIsWorking(false);
-        if (!response.ok) {
-          setError(response.message);
-          setErrorDetail(response.detail);
-          return;
-        }
         const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
           type: "application/pdf",
         });
@@ -143,13 +158,14 @@ export function usePdfStamp(wording: TransformWording) {
           summary: plan.summary(sizes.length),
           warnings: response.warnings,
         });
+        requestFocus();
       } catch (e) {
         if (isCancelled()) return;
         setIsWorking(false);
         setError(e instanceof Error ? e.message : "Could not read that file.");
       }
     },
-    [documentRef, isWorking, previewFile, resetOutput, wording],
+    [documentRef, isWorking, previewFile, requestFocus, resetOutput, wording],
   );
 
   const shownError = error ?? loadError ?? checked.error;
@@ -166,6 +182,8 @@ export function usePdfStamp(wording: TransformWording) {
     pageCount,
     isWorking,
     result,
+    /** Attach to the result's Download link; it takes focus on success. */
+    resultRef,
     error: shownError,
     errorDetail: shownDetail,
     selectFile,

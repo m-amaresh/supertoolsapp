@@ -1,7 +1,7 @@
 "use client";
 
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -26,59 +26,50 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { validateJson } from "@/lib/json";
-import { jsonToTypeScript } from "@/lib/json-to-ts";
+import { jsonToTypeScript, MAX_JSON_DEPTH } from "@/lib/json-to-ts";
 import { toolName } from "@/lib/tools";
 
 type Declaration = "interface" | "type";
 
+interface Conversion {
+  output: string;
+  count: number;
+  error: { message: string; line?: number; column?: number } | null;
+}
+
+const NONE: Conversion = { output: "", count: 0, error: null };
+
 export default function JsonToTypeScript() {
-  const { readText, pasteError } = useClipboard();
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
   const [declaration, setDeclaration] = useState<Declaration>("interface");
   const [rootName, setRootName] = useState("Root");
   const [exported, setExported] = useState(true);
-  const [count, setCount] = useState(0);
-  const [error, setError] = useState<{
-    message: string;
-    line?: number;
-    column?: number;
-  } | null>(null);
   const oversized = input.length > MAX_INPUT_SIZE;
 
-  useEffect(() => {
-    if (oversized || !input.trim()) {
-      setOutput("");
-      setError(null);
-      return;
+  // Worked out from the inputs on screen, never kept from a previous render,
+  // so the types shown (and copied) always belong to the JSON and options
+  // beside them. Inference is linear, so even the largest input allowed
+  // takes a moment rather than a debounce's worth of stale output.
+  const { output, count, error } = useMemo((): Conversion => {
+    if (oversized || !input.trim()) return NONE;
+    const validation = validateJson(input);
+    if (!validation.valid) {
+      return {
+        ...NONE,
+        error: validation.error ?? { message: "Invalid JSON" },
+      };
     }
-    const timer = setTimeout(() => {
-      const validation = validateJson(input);
-      if (!validation.valid) {
-        setOutput("");
-        setError(validation.error ?? { message: "Invalid JSON" });
-        return;
-      }
-      const result = jsonToTypeScript(validation.parsed, {
-        rootName,
-        declaration,
-        exported,
-      });
-      if (!result.ok) {
-        setOutput("");
-        setError({ message: result.error });
-        return;
-      }
-      setError(null);
-      setOutput(result.output);
-      setCount(result.declarations);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [declaration, exported, input, oversized, rootName, setOutput]);
+    const result = jsonToTypeScript(validation.parsed, {
+      rootName,
+      declaration,
+      exported,
+    });
+    if (!result.ok) return { ...NONE, error: { message: result.error } };
+    return { output: result.output, count: result.declarations, error: null };
+  }, [declaration, exported, input, oversized, rootName]);
 
   const announcement = useAnnouncement(
     output
@@ -88,10 +79,8 @@ export default function JsonToTypeScript() {
     output,
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
+  const handleClear = useCallback(() => setInput(""), []);
 
   return (
     <ToolPage>
@@ -168,7 +157,7 @@ export default function JsonToTypeScript() {
             <ToolFieldHeader label="JSON to Convert" htmlFor="json-ts-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? handleClear : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -220,8 +209,9 @@ export default function JsonToTypeScript() {
         becomes optional, a key with different value types becomes a union, and
         an empty array is <code className="font-mono">unknown[]</code> because
         there is nothing to infer from. Paste a representative sample, and check
-        strings that are really dates or enums. All processing happens locally
-        in your browser.
+        strings that are really dates or enums. Input is limited to 1 MB and{" "}
+        {MAX_JSON_DEPTH} levels of nesting; deeper JSON is refused with an
+        error. All processing happens locally in your browser.
       </ToolFootnote>
     </ToolPage>
   );

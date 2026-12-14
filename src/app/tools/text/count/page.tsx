@@ -1,7 +1,7 @@
 "use client";
 
 import { faParagraph } from "@fortawesome/free-solid-svg-icons/faParagraph";
-import { useCallback, useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { InputActions } from "@/components/tool/InputActions";
@@ -18,7 +18,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
@@ -30,7 +30,6 @@ import {
 import { toolName } from "@/lib/tools";
 
 export default function WordCounter() {
-  const { readText, pasteError } = useClipboard();
   const [{ input }, { setInput, handleClear }] = useToolState();
   // Counting a long text on every keystroke would lag typing; the deferred
   // value lets React count after the input has painted.
@@ -71,10 +70,7 @@ export default function WordCounter() {
     stats ? `${stats.words}|${stats.characters}` : "",
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   return (
     <ToolPage>

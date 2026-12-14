@@ -33,6 +33,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   archiveFileName,
   buildChunkArgs,
@@ -94,6 +95,7 @@ export default function PdfSplitTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string>("");
   const [result, setResult] = useState<SplitResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLElement>();
 
   /** Page open in the reader, or null when it is closed. */
   const [viewerPage, setViewerPage] = useState<number | null>(null);
@@ -105,6 +107,8 @@ export default function PdfSplitTool() {
    */
   const countWorkerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const specInputRef = useRef<HTMLInputElement>(null);
   const urlsRef = useRef<string[]>([]);
   /** Invalidates split results after any input change or unmount. */
@@ -454,6 +458,7 @@ export default function PdfSplitTool() {
         });
 
         setResult({ pieces, warnings: outcome.warnings });
+        requestFocus();
       };
 
       worker.onerror = () => {
@@ -476,7 +481,16 @@ export default function PdfSplitTool() {
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [file, isWorking, mode, pageCount, preview, resetOutput, spec]);
+  }, [
+    file,
+    isWorking,
+    mode,
+    pageCount,
+    preview,
+    resetOutput,
+    spec,
+    requestFocus,
+  ]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -631,12 +645,19 @@ export default function PdfSplitTool() {
                   </ToolAction>
                 )}
                 {(file || result || error) && (
-                  <ToolAction icon={faXmark} onClick={handleClear}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      handleClear();
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={(files) => void selectFile(files[0])}
@@ -802,6 +823,7 @@ export default function PdfSplitTool() {
               >
                 {result.pieces.length > 1 && (
                   <Button
+                    ref={resultRef as React.Ref<HTMLButtonElement>}
                     type="button"
                     variant="outline"
                     size="sm"
@@ -819,7 +841,7 @@ export default function PdfSplitTool() {
               </ToolFieldHeader>
 
               <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-muted/25">
-                {result.pieces.map((piece) => (
+                {result.pieces.map((piece, index) => (
                   <li
                     key={piece.name}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
@@ -831,7 +853,15 @@ export default function PdfSplitTool() {
                       <ToolMeta>{formatBytes(piece.size)}</ToolMeta>
                     </div>
                     <Button asChild size="sm" variant="ghost">
-                      <a href={piece.url} download={piece.name}>
+                      <a
+                        ref={
+                          result.pieces.length === 1 && index === 0
+                            ? (resultRef as React.Ref<HTMLAnchorElement>)
+                            : undefined
+                        }
+                        href={piece.url}
+                        download={piece.name}
+                      >
                         <FontAwesomeIcon
                           icon={faDownload}
                           className="h-3 w-3"

@@ -4,6 +4,7 @@ import {
   decodeSecret,
   groupCode,
   hotp,
+  MAX_TOTP_INPUT,
   parseOtpauthUri,
   secondsRemaining,
   totp,
@@ -94,10 +95,62 @@ describe("decodeSecret", () => {
     expect(decodeSecret(`${secret}====`).ok).toBe(true);
   });
 
-  it("accepts an odd-length secret by dropping its spare bits", () => {
-    // 13 characters = 65 bits: 8 bytes and one spare bit.
+  it("decodes every possible length, refusing the impossible ones", () => {
+    // Base32 symbols per remainder: 0, 2, 4, 5 and 7 end on a byte
+    // boundary's worth of bits; 1, 3 and 6 cannot come from any encoder.
+    const bytes = [0x66, 0x6f, 0x6f, 0x62, 0x61];
+    const encoded = encodeBase32(String.fromCharCode(...bytes), {
+      padding: false,
+    }); // "MZXW6YTB"
+    for (let length = 1; length <= 8; length++) {
+      const result = decodeSecret(encoded.slice(0, length));
+      if ([1, 3, 6].includes(length % 8)) {
+        expect(result, `length ${length}`).toMatchObject({
+          ok: false,
+          message: expect.stringMatching(/cannot be \d+ characters long/),
+        });
+      } else {
+        expect(result.ok, `length ${length}`).toBe(true);
+        const wholeBytes = Math.floor((length * 5) / 8);
+        expect(result.ok && [...result.key]).toEqual(
+          bytes.slice(0, wholeBytes),
+        );
+      }
+    }
+  });
+
+  it("reports leftover bits instead of dropping them silently", () => {
+    // MY is 0x66 with two zero bits after it; MZ has a one there.
+    expect(decodeSecret("MY")).toEqual({ ok: true, key: Uint8Array.of(0x66) });
+    expect(decodeSecret("MZ")).toEqual({
+      ok: true,
+      key: Uint8Array.of(0x66),
+      warning: expect.stringMatching(/Z, ends with 2 bits past/),
+    });
+    // 13 characters = 65 bits: 8 bytes and one spare bit, set here.
     const result = decodeSecret("JBSWY3DPEHPK3");
     expect(result.ok && result.key.length).toBe(8);
+    expect(result.ok && result.warning).toMatch(/ends with a bit past/);
+    expect(decodeSecret("MYZ")).toMatchObject({ ok: false });
+  });
+
+  it("refuses characters that only look valid once uppercased", () => {
+    // "ß".toUpperCase() is "SS", which is Base32.
+    expect(decodeSecret("JBSWY3DPEHPKß")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/A–Z and the digits 2–7/),
+    });
+  });
+
+  it("bounds its work on hostile input", () => {
+    expect(decodeSecret(`${"=".repeat(50_000)}A`)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/longer than any secret key/),
+    });
+    const start = performance.now();
+    decodeSecret(`${"=".repeat(MAX_TOTP_INPUT - 1)}A`);
+    decodeSecret(`A${"=".repeat(MAX_TOTP_INPUT - 1)}`);
+    expect(performance.now() - start).toBeLessThan(50);
   });
 
   it("explains a key that is not Base32", () => {
@@ -148,6 +201,24 @@ describe("parseOtpauthUri", () => {
       parseOtpauthUri("otpauth://totp/x?secret=AAAA&digits=7"),
     ).toMatchObject({ ok: false });
     expect(parseOtpauthUri("https://example.com")).toMatchObject({ ok: false });
+  });
+
+  it("refuses a broken percent escape or invalid UTF-8 in the label", () => {
+    for (const uri of [
+      "otpauth://totp/%?secret=MY",
+      "otpauth://totp/%C3%28?secret=MY",
+    ]) {
+      expect(parseOtpauthUri(uri)).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/broken % escape/),
+      });
+    }
+  });
+
+  it("refuses input longer than any real link", () => {
+    expect(
+      parseOtpauthUri(`otpauth://totp/x?secret=${"A".repeat(MAX_TOTP_INPUT)}`),
+    ).toMatchObject({ ok: false, message: expect.stringMatching(/longer/) });
   });
 });
 

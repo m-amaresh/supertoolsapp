@@ -28,6 +28,7 @@ import {
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   type CompressionOutcome,
   compressedFileName,
@@ -74,10 +75,15 @@ export default function PdfCompressTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string>("");
   const [result, setResult] = useState<CompressedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  // With nothing to download, the notice saying so is the result.
+  const [noGainRef, focusNoGain] = useFocusResult<HTMLDivElement>();
 
   /** Terminates the run in flight, if any. */
   const cancelRef = useRef<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const resultUrlRef = useRef<string | null>(null);
   /** Invalidates asynchronous results after any input change or unmount. */
   const attemptRef = useRef(0);
@@ -199,12 +205,14 @@ export default function PdfCompressTool() {
         level: runLevel,
         warnings: response.warnings,
       });
+      if (outcome.smaller) requestFocus();
+      else focusNoGain();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [file, isWorking, level, resetOutput]);
+  }, [file, focusNoGain, isWorking, level, resetOutput, requestFocus]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -284,18 +292,22 @@ export default function PdfCompressTool() {
           )}
 
           {result && !result.outcome.smaller && (
-            <AlertBox variant="warn" role="presentation">
-              <span className="font-medium">
-                The compressed copy is no smaller — keep your original
-              </span>
-              <span className="mt-0.5 text-sm text-muted-foreground">
-                {describeOutcome(result.outcome)}. The file is already about as
-                compact as qpdf can make it
-                {result.level !== "strong"
-                  ? ". Try Strong if it contains large images."
-                  : ". Its images are already compressed about as far as JPEG quality 50 goes, and this tool does not lower their resolution."}
-              </span>
-            </AlertBox>
+            // Focusable only from script, so the outcome takes focus without
+            // joining the tab order.
+            <div ref={noGainRef} tabIndex={-1} className="outline-none">
+              <AlertBox variant="warn" role="presentation">
+                <span className="font-medium">
+                  The compressed copy is no smaller — keep your original
+                </span>
+                <span className="mt-0.5 text-sm text-muted-foreground">
+                  {describeOutcome(result.outcome)}. The file is already about
+                  as compact as qpdf can make it
+                  {result.level !== "strong"
+                    ? ". Try Strong if it contains large images."
+                    : ". Its images are already compressed about as far as JPEG quality 50 goes, and this tool does not lower their resolution."}
+                </span>
+              </AlertBox>
+            </div>
           )}
 
           {result && result.warnings.length > 0 && (
@@ -327,12 +339,19 @@ export default function PdfCompressTool() {
                   </ToolAction>
                 )}
                 {(file || result || error) && (
-                  <ToolAction icon={faXmark} onClick={handleClear}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      handleClear();
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={(files) => selectFile(files[0])}
@@ -389,7 +408,7 @@ export default function PdfCompressTool() {
                   </ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

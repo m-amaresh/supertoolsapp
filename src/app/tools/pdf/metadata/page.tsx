@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { type PdfDocumentProxy, usePdfDocument } from "@/hooks/usePdfDocument";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   cleanedFileName,
   collectMetadataFields,
@@ -62,8 +63,11 @@ export default function PdfMetadataTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [result, setResult] = useState<CleanedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const resultUrlRef = useRef<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
   const attemptRef = useRef(0);
@@ -196,12 +200,13 @@ export default function PdfMetadataTool() {
         summary: describeRemoval(found),
         warnings: response.warnings,
       });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [fields, isWorking, previewFile, resetOutput]);
+  }, [fields, isWorking, previewFile, resetOutput, requestFocus]);
 
   const shownError = error ?? checked.error;
   const shownDetail = error ? errorDetail : checked.errorDetail;
@@ -293,12 +298,19 @@ export default function PdfMetadataTool() {
                   </ToolAction>
                 )}
                 {(file || result || shownError) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}
@@ -402,7 +414,7 @@ export default function PdfMetadataTool() {
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

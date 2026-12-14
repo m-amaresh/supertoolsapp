@@ -30,7 +30,8 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import {
   type Base64TextEncoding,
@@ -53,11 +54,12 @@ const variantOptions = [
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function Base64Tool() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
   ] = useToolState();
+  // Edits, Paste, mode changes and Clear abandon a file still being read.
+  const source = useAttempt();
 
   const [mode, setMode] = useState<Mode>("encode");
 
@@ -79,6 +81,7 @@ export default function Base64Tool() {
       currentEncoding: Base64TextEncoding,
       currentVariant: Base64Variant,
     ) => {
+      source.invalidate();
       setInput(text);
       setError(null);
       setOutput("");
@@ -117,7 +120,7 @@ export default function Base64Tool() {
         setError(e instanceof Error ? e.message : "Processing failed");
       }
     },
-    [setError, setInput, setOutput],
+    [source, setError, setInput, setOutput],
   );
 
   const handleInputChange = useCallback(
@@ -148,6 +151,24 @@ export default function Base64Tool() {
     processInput(output, newMode, textEncoding, variant);
   }, [mode, output, processInput, textEncoding, variant, setInput]);
 
+  const applyPaste = useCallback(
+    (text: string) => {
+      processInput(text, mode, textEncoding, variant);
+    },
+    [mode, processInput, textEncoding, variant],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, applyPaste);
+
+  const clearAll = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
+    handleClear();
+  }, [cancelPaste, handleClear, source]);
+
   const handleFileSelect = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -163,13 +184,17 @@ export default function Base64Tool() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       try {
         const base64 = await fileToBase64(file);
+        if (!source.isCurrent(attempt)) return;
         setMode("encode");
         setInput("");
         setOutput(base64);
         setError(null);
       } catch (err) {
+        if (!source.isCurrent(attempt)) return;
         setError(err instanceof Error ? err.message : "Failed to read file");
       }
 
@@ -177,13 +202,8 @@ export default function Base64Tool() {
         fileInputRef.current.value = "";
       }
     },
-    [setError, setInput, setOutput],
+    [cancelPaste, source, setError, setInput, setOutput],
   );
-
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) processInput(text, mode, textEncoding, variant);
-  }, [readText, mode, processInput, textEncoding, variant]);
 
   const handleEncodingChange = useCallback(
     (value: string) => {
@@ -292,7 +312,7 @@ export default function Base64Tool() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input || output ? clearAll : undefined}
               >
                 <UploadAction
                   onChange={handleFileSelect}

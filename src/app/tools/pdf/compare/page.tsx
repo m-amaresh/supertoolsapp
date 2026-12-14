@@ -80,16 +80,25 @@ function PdfSlot({
   side: Side;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   return (
     <div className="min-w-0">
       <ToolFieldHeader label={label}>
         {(side.file || side.error) && (
-          <ToolAction icon={faXmark} onClick={() => side.choose(null)}>
+          <ToolAction
+            icon={faXmark}
+            onClick={() => {
+              side.choose(null);
+              focusChooser();
+            }}
+          >
             Clear
           </ToolAction>
         )}
       </ToolFieldHeader>
       <FileDropZone
+        chooserRef={chooserRef}
         inputRef={inputRef}
         accept="application/pdf,.pdf"
         onFiles={([first]) => side.choose(first ?? null)}

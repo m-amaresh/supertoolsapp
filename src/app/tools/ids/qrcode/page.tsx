@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import {
   generateQrMatrix,
   generateQrPngDataUrl,
@@ -39,7 +39,6 @@ const MARGIN = 2;
 const MODULE_SIZE = 8;
 
 export default function QrCodeGenerator() {
-  const { readText, pasteError } = useClipboard();
   const [input, setInput] = useState("");
   const [errorCorrection, setErrorCorrection] =
     useState<QrErrorCorrection>("M");
@@ -86,10 +85,7 @@ export default function QrCodeGenerator() {
     };
   }, [input, errorCorrection]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleClear = useCallback(() => {
     setInput("");

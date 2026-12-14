@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   type RegexMatch,
@@ -37,8 +37,6 @@ import { toolName } from "@/lib/tools";
 const REGEX_TIMEOUT_MS = 500;
 
 export default function RegexTester() {
-  const { readText, pasteError } = useClipboard();
-
   const [pattern, setPattern] = useState("");
   const [testString, setTestString] = useState("");
   const [flagG, setFlagG] = useState(true);
@@ -149,10 +147,10 @@ export default function RegexTester() {
     setFlagU(flagState.u);
   }, []);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setTestString(text);
-  }, [readText]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(
+    testString,
+    setTestString,
+  );
 
   const highlightedHtml = useMemo(() => {
     if (

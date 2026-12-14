@@ -26,6 +26,7 @@ import {
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeFlatten,
   flattenedFileName,
@@ -51,8 +52,11 @@ export default function PdfFlattenTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [result, setResult] = useState<FlattenedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const resultUrlRef = useRef<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
   /** Invalidates asynchronous results after any input change or unmount. */
@@ -138,12 +142,13 @@ export default function PdfFlattenTool() {
         summary: describeFlatten(response.info),
         warnings: response.warnings,
       });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [file, isWorking, resetOutput]);
+  }, [file, isWorking, resetOutput, requestFocus]);
 
   let liveMessage = "";
   if (isWorking) {
@@ -222,12 +227,19 @@ export default function PdfFlattenTool() {
                   </ToolAction>
                 )}
                 {(file || result || error) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}
@@ -274,7 +286,7 @@ export default function PdfFlattenTool() {
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"
@@ -294,9 +306,12 @@ export default function PdfFlattenTool() {
         it currently appears, and the form itself is removed, so the result
         cannot be edited or re-filled. If a filled text or list field was saved
         without an appearance, every text and list field is redrawn from its
-        value in a plain font so none is lost. Password-protected PDFs must be
-        unlocked first. It runs locally through a WebAssembly build of qpdf, and
-        no bytes are sent anywhere.
+        value in a plain font. When that would lose something (a ticked box with
+        no appearance, a list with several items chosen, or characters the
+        form&apos;s font cannot show), the fields are named and no file is made.
+        A comment with nothing to draw is left as a comment. Password-protected
+        PDFs must be unlocked first. It runs locally through a WebAssembly build
+        of qpdf, and no bytes are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

@@ -4,8 +4,9 @@
  * The types describe the sample, not every value the source could ever send:
  * a key seen in only some array items becomes optional, a key seen with
  * several value types becomes a union, and an empty array is `unknown[]`
- * because there is nothing to infer from. Identical object shapes share one
- * declaration.
+ * because there is nothing to infer from. Object shapes with the same keys
+ * and types, in any order, share one declaration. An empty object is
+ * `{ [key: string]: unknown }`, written inline.
  */
 
 export interface JsonToTsOptions {
@@ -99,6 +100,62 @@ export function pascalCase(word: string): string {
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+/**
+ * Global names a generated declaration must not take. Declaring one would
+ * shadow the built-in in a module (`interface Record` breaks every
+ * `Record<…>`) or merge into it in a script (`interface Array`).
+ */
+const RESERVED_NAMES = new Set([
+  "Array",
+  "ArrayBuffer",
+  "ArrayLike",
+  "Awaited",
+  "BigInt",
+  "Boolean",
+  "Capitalize",
+  "ConstructorParameters",
+  "DataView",
+  "Date",
+  "Error",
+  "Exclude",
+  "Extract",
+  "Function",
+  "InstanceType",
+  "Iterable",
+  "Iterator",
+  "JSON",
+  "Lowercase",
+  "Map",
+  "Math",
+  "NoInfer",
+  "NonNullable",
+  "Number",
+  "Object",
+  "Omit",
+  "Parameters",
+  "Partial",
+  "Pick",
+  "Promise",
+  "PromiseLike",
+  "Readonly",
+  "ReadonlyArray",
+  "Record",
+  "RegExp",
+  "Required",
+  "ReturnType",
+  "Set",
+  "String",
+  "Symbol",
+  "ThisType",
+  "Uncapitalize",
+  "Uppercase",
+  "WeakMap",
+  "WeakSet",
+]);
+
+/** An empty object: any keys, nothing known about their values. */
+const EMPTY_OBJECT = "{ [key: string]: unknown }";
+
 /** A property key as written in a type: bare when it can be, quoted if not. */
 export function propertyKey(key: string): string {
   return IDENTIFIER.test(key) ? key : JSON.stringify(key);
@@ -114,6 +171,12 @@ export function jsonToTypeScript(
   options: JsonToTsOptions,
 ): JsonToTsResult {
   const rootName = pascalCase(options.rootName.trim() || "Root");
+  if (RESERVED_NAMES.has(rootName)) {
+    return {
+      ok: false,
+      error: `${rootName} is a built-in TypeScript type; choose another root name.`,
+    };
+  }
   const root = emptyUnion();
   try {
     addValue(root, value, rootName, 0);
@@ -125,14 +188,22 @@ export function jsonToTypeScript(
   }
 
   const declarations: { name: string; body: string }[] = [];
-  const bodyNames = new Map<string, string>();
+  /** Declaration name by shape: its lines sorted, so key order is ignored. */
+  const shapeNames = new Map<string, string>();
   // The root's name is taken before anything nested is named.
   const usedNames = new Set<string>([rootName]);
+  /** The next suffix worth trying per base name, so collisions stay linear. */
+  const nextSuffix = new Map<string, number>();
 
   function uniqueName(hint: string): string {
     const base = pascalCase(hint);
     let name = base;
-    for (let n = 2; usedNames.has(name); n++) name = `${base}${n}`;
+    if (usedNames.has(name) || RESERVED_NAMES.has(name)) {
+      let n = nextSuffix.get(base) ?? 2;
+      while (usedNames.has(`${base}${n}`)) n++;
+      nextSuffix.set(base, n + 1);
+      name = `${base}${n}`;
+    }
     usedNames.add(name);
     return name;
   }
@@ -147,14 +218,16 @@ export function jsonToTypeScript(
   }
 
   function nameObject(shape: ObjectShape, preferred?: string): string {
-    if (shape.fields.size === 0) return "Record<string, unknown>";
+    if (shape.fields.size === 0) return EMPTY_OBJECT;
     // Render the body first so nested types are declared before this one's
-    // name is reused; identical bodies share a declaration.
+    // name is reused. Shapes match whatever order their keys came in; the
+    // declaration keeps the order of the first one seen.
     const body = objectBody(shape, "");
-    const existing = bodyNames.get(body);
+    const signature = body.split("\n").sort().join("\n");
+    const existing = shapeNames.get(signature);
     if (existing) return existing;
     const name = preferred ?? uniqueName(shape.hint);
-    bodyNames.set(body, name);
+    shapeNames.set(signature, name);
     declarations.push({ name, body });
     return name;
   }

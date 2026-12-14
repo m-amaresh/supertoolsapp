@@ -145,6 +145,20 @@ function assemble(objects: string[]): Buffer {
   return Buffer.from(body, "latin1");
 }
 
+const FIELD_KINDS = {
+  text: (value: string) => `/FT/Tx/V(${value})/Rect[20 50 180 80]`,
+  "multi-select": (value: string) =>
+    `/FT/Ch/Ff 2097152/Opt[(${value})(OTHER)]/V[(${value})(OTHER)]/I[0 1]/Rect[20 50 180 110]`,
+  checkbox: () => "/FT/Btn/V/Yes/AS/Yes/Rect[20 50 40 70]",
+};
+
+const APPEARANCES: Record<string, string> = {
+  true: "/AP<</N 7 0 R>>",
+  false: "",
+  empty: "/AP<<>>",
+  dangling: "/AP<</N 99 0 R>>",
+};
+
 /**
  * One page with one filled text field whose value is `value`.
  *
@@ -154,17 +168,23 @@ function assemble(objects: string[]): Buffer {
  * - `indirectForm`: the /AcroForm dictionary is its own object rather than
  *   inline in the catalog; the flattener's update must handle both.
  * - `needAppearances`: the form already asks viewers to draw fields.
+ * - `appearance: "empty" | "dangling"`: an /AP that draws nothing, empty or
+ *   pointing at an object the file does not have.
+ * - `kind`: a multi-select list with two items chosen (its value is an
+ *   array), or a ticked checkbox saved without any appearance.
  */
 export function makeFormPdf({
   value = "FIELDVALUE",
   appearance = false,
   indirectForm = false,
   needAppearances = false,
+  kind = "text",
 }: {
   value?: string;
-  appearance?: boolean;
+  appearance?: boolean | "empty" | "dangling";
   indirectForm?: boolean;
   needAppearances?: boolean;
+  kind?: "text" | "multi-select" | "checkbox";
 } = {}): Buffer {
   const page = "BT /F1 12 Tf 20 150 Td (Form page) Tj ET\n";
   const drawn = `/Tx BMC BT /Helv 12 Tf 2 8 Td (${value}) Tj ET EMC\n`;
@@ -174,7 +194,7 @@ export function makeFormPdf({
     "<</Type/Pages/Kids[3 0 R]/Count 1>>",
     "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Annots[5 0 R]/Resources<</Font<</F1 6 0 R>>>>>>",
     `<</Length ${page.length}>>\nstream\n${page}endstream`,
-    `<</Type/Annot/Subtype/Widget/FT/Tx/T(name)/V(${value})/Rect[20 50 180 80]/F 4/P 3 0 R/DA(/Helv 12 Tf 0 g)${appearance ? "/AP<</N 7 0 R>>" : ""}>>`,
+    `<</Type/Annot/Subtype/Widget${FIELD_KINDS[kind](value)}/T(name)/F 4/P 3 0 R/DA(/Helv 12 Tf 0 g)${APPEARANCES[String(appearance)]}>>`,
     "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
     `<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Resources<</Font<</Helv 6 0 R>>>>/Length ${drawn.length}>>\nstream\n${drawn}endstream`,
     form,
@@ -217,5 +237,92 @@ export function makeMixedPdf(): Buffer {
     label("M2"),
     label("M3"),
     "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ]);
+}
+
+/**
+ * Four pages whose visible box is not the MediaBox: a CropBox off centre,
+ * and on two pages a TrimBox inside it, at rotations 0, 90, 180 and 270.
+ * Each page draws "ORIG<n>" near the top right of its CropBox. Stamping
+ * through qpdf's --overlay moved that text off the page; a correct stamp
+ * leaves it where it was.
+ */
+export function makeBoxedPdf(): Buffer {
+  const pages = [0, 90, 180, 270].map((rotate, index) => {
+    const trim = index % 2 === 1 ? "/TrimBox[100 100 200 300]" : "";
+    return `<</Type/Page/Parent 2 0 R/MediaBox[0 0 500 600]/CropBox[40 60 340 460]${trim}/Rotate ${rotate}/Contents ${7 + index} 0 R/Resources<</Font<</F1 11 0 R>>>>>>`;
+  });
+  const label = (text: string) => {
+    const content = `BT /F1 12 Tf 280 420 Td (${text}) Tj ET\n`;
+    return `<</Length ${content.length}>>\nstream\n${content}endstream`;
+  };
+  return assemble([
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R 4 0 R 5 0 R 6 0 R]/Count 4>>",
+    ...pages,
+    label("ORIG1"),
+    label("ORIG2"),
+    label("ORIG3"),
+    label("ORIG4"),
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ]);
+}
+
+/** One page with `count` filled text fields, none with an appearance. */
+export function makeLargeFormPdf(count: number): Buffer {
+  const first = 5;
+  const refs = Array.from({ length: count }, (_, i) => `${first + i} 0 R`);
+  const widgets = Array.from(
+    { length: count },
+    (_, i) =>
+      `<</Type/Annot/Subtype/Widget/FT/Tx/T(f${i})/V(V${i})/Rect[10 ${10 + (i % 50) * 15} 200 ${22 + (i % 50) * 15}]/F 4/P 3 0 R/DA(/Helv 8 Tf 0 g)>>`,
+  );
+  return assemble([
+    `<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[${refs.join(" ")}]/DA(/Helv 8 Tf 0 g)/DR<</Font<</Helv 4 0 R>>>>>>>>`,
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Annots[${refs.join(" ")}]>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ...widgets,
+  ]);
+}
+
+/**
+ * One page carrying the given widgets and annotations, written as dictionary
+ * bodies, for flatten cases the single-field builder cannot express.
+ *
+ * Objects a body can point at: `5 0 R`, an appearance drawing (GOODVALUE)
+ * with a box; `7 0 R`, a zero-length appearance stream that still has a
+ * box. The form's font is `/Helv`, WinAnsi-encoded when `winAnsi` is set.
+ * Every widget gets `/Type/Annot/Subtype/Widget`, a page link and the form's
+ * /DA; annotations get `/Type/Annot` and the page link.
+ */
+export function makeFieldsPdf(
+  widgets: string[],
+  {
+    annotations = [],
+    winAnsi = false,
+  }: { annotations?: string[]; winAnsi?: boolean } = {},
+): Buffer {
+  const page = "BT /F1 12 Tf 20 250 Td (Form page) Tj ET\n";
+  const good = "/Tx BMC BT /Helv 12 Tf 2 8 Td (GOODVALUE) Tj ET EMC\n";
+  const first = 8;
+  const widgetRefs = widgets.map((_, i) => `${first + i} 0 R`);
+  const annotationRefs = annotations.map(
+    (_, i) => `${first + widgets.length + i} 0 R`,
+  );
+  const font = `<</Type/Font/Subtype/Type1/BaseFont/Helvetica${winAnsi ? "/Encoding/WinAnsiEncoding" : ""}>>`;
+  return assemble([
+    `<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[${widgetRefs.join(" ")}]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>>>`,
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Annots[${[...widgetRefs, ...annotationRefs].join(" ")}]/Resources<</Font<</F1 6 0 R>>>>>>`,
+    `<</Length ${page.length}>>\nstream\n${page}endstream`,
+    `<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Resources<</Font<</Helv 6 0 R>>>>/Length ${good.length}>>\nstream\n${good}endstream`,
+    font,
+    "<</Type/XObject/Subtype/Form/BBox[0 0 160 30]/Length 0>>\nstream\n\nendstream",
+    ...widgets.map(
+      (body) =>
+        `<</Type/Annot/Subtype/Widget/P 3 0 R/F 4/DA(/Helv 12 Tf 0 g)${body}>>`,
+    ),
+    ...annotations.map((body) => `<</Type/Annot/P 3 0 R${body}>>`),
   ]);
 }

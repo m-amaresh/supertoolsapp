@@ -23,7 +23,8 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
@@ -43,15 +44,18 @@ const outputFormatOptions = [
 const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 
 export default function Crc32Tool() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, error }, { setInput, setError }] = useToolState();
 
   const [encoding, setEncoding] = useState<TextEncodingMode>("utf8");
   const [outputFormat, setOutputFormat] = useState<"hex" | "uint32">("hex");
   const [fileName, setFileName] = useState("");
-  const [fileResult, setFileResult] = useState<string | null>(null);
+  // The file's checksum as a number, formatted when shown, so a format
+  // change never has to reparse a string.
+  const [fileCrc, setFileCrc] = useState<number | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [fileProgress, setFileProgress] = useState(0);
+  // Text edits, Paste and Clear abandon a file still being read.
+  const source = useAttempt();
 
   const textResult = useMemo(() => {
     if (!input.trim()) return "";
@@ -67,24 +71,33 @@ export default function Crc32Tool() {
     }
   }, [encoding, input, outputFormat]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
+      source.invalidate();
       setInput(text);
       setFileName("");
-      setFileResult(null);
+      setFileCrc(null);
+      setIsReadingFile(false);
       setError(null);
-    }
-  }, [readText, setError, setInput]);
+    },
+    [setError, setInput, source],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, applyPaste);
 
   const handleClear = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
     setInput("");
     setFileName("");
-    setFileResult(null);
+    setFileCrc(null);
     setError(null);
     setIsReadingFile(false);
     setFileProgress(0);
-  }, [setError, setInput]);
+  }, [cancelPaste, setError, setInput, source]);
 
   const handleFile = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -100,10 +113,12 @@ export default function Crc32Tool() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       setError(null);
       setInput("");
       setFileName(file.name);
-      setFileResult(null);
+      setFileCrc(null);
       setIsReadingFile(true);
       setFileProgress(0);
 
@@ -116,6 +131,10 @@ export default function Crc32Tool() {
 
         while (true) {
           const { value, done } = await reader.read();
+          if (!source.isCurrent(attempt)) {
+            void reader.cancel();
+            return;
+          }
           if (done) break;
           if (value) {
             crc = crc32Update(crc, value);
@@ -124,23 +143,25 @@ export default function Crc32Tool() {
           }
         }
 
-        const final = crc32Finalize(crc);
-        setFileResult(
-          outputFormat === "hex"
-            ? final.toString(16).padStart(8, "0").toUpperCase()
-            : String(final),
-        );
+        setFileCrc(crc32Finalize(crc) >>> 0);
       } catch {
+        if (!source.isCurrent(attempt)) return;
         setError("Failed to process file");
-        setFileResult(null);
+        setFileCrc(null);
       } finally {
-        setIsReadingFile(false);
+        if (source.isCurrent(attempt)) setIsReadingFile(false);
         inputElement.value = "";
       }
     },
-    [outputFormat, setError, setInput],
+    [cancelPaste, setError, setInput, source],
   );
 
+  const fileResult =
+    fileCrc === null
+      ? null
+      : outputFormat === "hex"
+        ? fileCrc.toString(16).padStart(8, "0").toUpperCase()
+        : String(fileCrc);
   const result = fileResult ?? textResult;
 
   const announcement = useAnnouncement(
@@ -172,23 +193,7 @@ export default function Crc32Tool() {
               id="crc32-output-format"
               value={outputFormat}
               onChange={(value) => {
-                const fmt = value as "hex" | "uint32";
-                setOutputFormat(fmt);
-                if (fileResult !== null) {
-                  const numeric = Number.parseInt(
-                    fileResult.startsWith("0x")
-                      ? fileResult
-                      : outputFormat === "hex"
-                        ? `0x${fileResult}`
-                        : fileResult,
-                    outputFormat === "hex" ? 16 : 10,
-                  );
-                  setFileResult(
-                    fmt === "hex"
-                      ? numeric.toString(16).padStart(8, "0").toUpperCase()
-                      : String(numeric >>> 0),
-                  );
-                }
+                setOutputFormat(value as "hex" | "uint32");
               }}
               options={[...outputFormatOptions]}
             />
@@ -246,9 +251,11 @@ export default function Crc32Tool() {
               id="crc32-input"
               value={input}
               onChange={(e) => {
+                source.invalidate();
                 setInput(e.target.value);
                 setFileName("");
-                setFileResult(null);
+                setFileCrc(null);
+                setIsReadingFile(false);
                 setError(null);
               }}
               placeholder="Enter text to checksum..."

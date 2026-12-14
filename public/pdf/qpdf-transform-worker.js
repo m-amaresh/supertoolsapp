@@ -1,6 +1,7 @@
 /**
  * Single-document transform worker: compress, rotate, strip metadata,
- * organize pages, flatten forms, stamp page numbers and watermarks.
+ * organize pages, flatten forms, stamp page numbers and watermarks, and read a
+ * document's page list as JSON for the stamping tools.
  *
  * Each of those tools is one qpdf rewrite of one PDF, so they share this
  * runner and differ only in the flags they send. Each operation has its own
@@ -32,10 +33,14 @@ const TRAILER_PATH = "trailer.json";
 const INFO_UPDATE_PATH = "info-update.json";
 const SCRATCH_JSON_PATH = "scratch.json";
 const FORM_UPDATE_PATH = "form-update.json";
-const STAMP_PATH = "stamp.pdf";
+const STAMP_UPDATE_PATH = "stamp-update.json";
 
-const ROTATE_FOR_PAGES = /^--rotate=(?:\+90|\+180|-90):[1-9]\d*(?:,[1-9]\d*)*$/;
+const ROTATE_FOR_PAGES = /^--rotate=(\+90|\+180|-90):([1-9]\d*(?:,[1-9]\d*)*)$/;
 const PAGE_LIST = /^[1-9]\d*(?:,[1-9]\d*)*$/;
+/** The order buildOrganizeArgs emits its rotations in. */
+const ORGANIZE_ANGLES = ["+90", "+180", "-90"];
+/** No builder emits more than this many arguments. */
+const MAX_ARGS = 16;
 
 const LOSSLESS = [
   "--object-streams=generate",
@@ -66,25 +71,50 @@ const FLAGS_ALLOWED = {
   // checkUnencrypted in src/lib/qpdf-transform.ts: inspect only, no output.
   check: (flags) => flags.length === 0,
   // buildOrganizeArgs in src/lib/pdf-organize.ts: up to one rotation per
-  // angle, each naming output pages, then the page order.
+  // angle, in the order +90, +180, -90, each naming distinct output pages in
+  // ascending order, then the page order.
   organize: (flags) => {
     const pagesAt = flags.indexOf("--pages");
     if (pagesAt < 0 || pagesAt > 3) return false;
-    const rotations = flags.slice(0, pagesAt);
-    const angles = rotations.map((flag) => flag.slice(9, flag.indexOf(":")));
-    return (
-      rotations.every((flag) => ROTATE_FOR_PAGES.test(flag)) &&
-      new Set(angles).size === angles.length &&
-      flags.length === pagesAt + 4 &&
-      flags[pagesAt + 1] === "." &&
-      PAGE_LIST.test(flags[pagesAt + 2]) &&
-      flags[pagesAt + 3] === "--"
-    );
+    if (
+      flags.length !== pagesAt + 4 ||
+      flags[pagesAt + 1] !== "." ||
+      !PAGE_LIST.test(flags[pagesAt + 2]) ||
+      flags[pagesAt + 3] !== "--"
+    ) {
+      return false;
+    }
+    const outputPages = flags[pagesAt + 2].split(",").length;
+    const rotated = new Set();
+    let lastAngle = -1;
+    for (const flag of flags.slice(0, pagesAt)) {
+      const match = ROTATE_FOR_PAGES.exec(flag);
+      if (!match) return false;
+      const angle = ORGANIZE_ANGLES.indexOf(match[1]);
+      if (angle <= lastAngle) return false;
+      lastAngle = angle;
+      let lastPosition = 0;
+      for (const position of match[2].split(",").map(Number)) {
+        if (position <= lastPosition || position > outputPages) return false;
+        if (rotated.has(position)) return false;
+        rotated.add(position);
+        lastPosition = position;
+      }
+    }
+    return true;
   },
-  // buildStampArgs in src/lib/pdf-stamp.ts: overlay the stamp PDF the
-  // request carries, page for page.
+  // readStampPages in src/lib/pdf-stamp.ts: the page list and every object,
+  // without stream data, written as JSON to the output path.
+  pages: (flags) =>
+    sameList(flags, [
+      "--json-output",
+      "--json-key=pages",
+      "--json-stream-data=none",
+    ]),
+  // buildStampArgs in src/lib/pdf-stamp.ts: apply the update the request
+  // carries, which adds each page's stamp as new content.
   stamp: (flags) =>
-    sameList(flags, ["--overlay", STAMP_PATH, "--to=1-z", "--from=1-z", "--"]),
+    sameList(flags, [`--update-from-json=${STAMP_UPDATE_PATH}`]),
   // buildFlattenArgs in src/lib/pdf-flatten.ts
   flatten: (flags) =>
     sameList(flags, ["--generate-appearances", "--flatten-annotations=all"]),
@@ -124,8 +154,16 @@ function argsAreWellFormed(op, args) {
   if (typeof op !== "string" || !Object.hasOwn(FLAGS_ALLOWED, op)) {
     return false;
   }
-  if (!Array.isArray(args) || args.length < 3) return false;
-  if (!args.every((arg) => typeof arg === "string")) return false;
+  if (!Array.isArray(args) || args.length < 3 || args.length > MAX_ARGS) {
+    return false;
+  }
+  // Index by index, so a sparse array's holes are refused too; every() and
+  // the other iteration methods skip them.
+  for (let index = 0; index < args.length; index++) {
+    if (!Object.hasOwn(args, index) || typeof args[index] !== "string") {
+      return false;
+    }
+  }
   return (
     FLAGS_ALLOWED[op](args.slice(0, -3)) &&
     args[args.length - 3] === "--" &&
@@ -173,41 +211,225 @@ function removeInfoUpdate(qpdf) {
   };
 }
 
-/** qpdf names objects "5 0 R"; --json-object takes "5,0". */
-function objectArg(ref) {
-  const match = /^(\d+) (\d+) R$/.exec(ref);
-  return match ? `--json-object=${match[1]},${match[2]}` : null;
-}
+const REFERENCE = /^\d+ \d+ R$/;
 
-/** Run qpdf's JSON output for the given selectors and parse the file it writes. */
-function readJson(qpdf, selectors) {
+/**
+ * Every object of a PDF, without stream data, keyed "obj:5 0 R", plus the
+ * trailer. One pass whatever the document's size: selecting objects one
+ * `--json-object` argument each overflows the engine's argument stack on
+ * forms with a few thousand fields.
+ */
+function readObjects(qpdf, path) {
   const code = qpdf.callMain([
     "--json-output",
-    ...selectors,
+    "--json-key=qpdf",
+    "--json-stream-data=none",
     "--",
-    INPUT_PATH,
+    path,
     SCRATCH_JSON_PATH,
   ]);
   const output = drainOutput();
   if (!succeeded(code)) throw new Error(output || `qpdf exited ${code}`);
-  return JSON.parse(
+  const objects = JSON.parse(
     new TextDecoder().decode(qpdf.FS.readFile(SCRATCH_JSON_PATH)),
-  ).qpdf[1];
+  ).qpdf?.[1];
+  if (!objects || typeof objects !== "object") {
+    throw new Error("qpdf could not read the document's objects.");
+  }
+  return objects;
+}
+
+/** Follow a reference ("5 0 R") to its value; anything else is itself. */
+function resolve(objects, value) {
+  if (typeof value === "string" && REFERENCE.test(value)) {
+    const entry = objects[`obj:${value}`];
+    return entry?.value ?? entry?.stream ?? null;
+  }
+  return value ?? null;
 }
 
 /**
- * Prepare a form for flattening.
+ * Whether a stream draws anything qpdf can place: it exists, is not empty,
+ * and has a bounding box with an area. qpdf flattens an appearance by
+ * scaling its /BBox onto the widget; with no box it draws nothing, and an
+ * empty stream draws nothing either. (A compressed stream that decodes to
+ * nothing cannot be told apart here without reading every stream.)
+ */
+function isDrawable(objects, value) {
+  if (typeof value !== "string" || !REFERENCE.test(value)) return false;
+  const dict = objects[`obj:${value}`]?.stream?.dict;
+  if (!dict) return false;
+  const length = resolve(objects, dict["/Length"]);
+  if (typeof length === "number" && length <= 0) return false;
+  const box = resolve(objects, dict["/BBox"]);
+  if (!Array.isArray(box) || box.length !== 4) return false;
+  const [x1, y1, x2, y2] = box.map((n) => resolve(objects, n));
+  if (![x1, y1, x2, y2].every((n) => typeof n === "number")) return false;
+  return x1 !== x2 && y1 !== y2;
+}
+
+/**
+ * Whether a widget has an appearance qpdf can draw for its current state: a
+ * normal (/N) appearance that is a drawable stream, or a state dictionary
+ * whose current state (/AS) is one. An empty /AP, one pointing at a missing
+ * object, or an empty stream draws nothing.
+ */
+function hasUsableAppearance(objects, widgetRef) {
+  const widget = resolve(objects, widgetRef);
+  const appearance = resolve(objects, widget?.["/AP"]);
+  if (!appearance || typeof appearance !== "object") return false;
+  const normal = appearance["/N"];
+  if (isDrawable(objects, normal)) return true;
+  const states = resolve(objects, normal);
+  if (!states || typeof states !== "object" || Array.isArray(states)) {
+    return false;
+  }
+  const state = widget["/AS"];
+  return typeof state === "string" && isDrawable(objects, states[state]);
+}
+
+/** A field value worth drawing: text, or a list with any selected text. */
+function hasValue(value) {
+  if (typeof value === "string") {
+    return value !== "" && value !== "u:" && value !== "b:";
+  }
+  return Array.isArray(value) && value.some(hasValue);
+}
+
+/** PDFDocEncoding's characters for 0x80–0x9E; 0x9F and 0xAD are unused. */
+const PDF_DOC_HIGH =
+  "\u2022\u2020\u2021\u2026\u2014\u2013\u0192\u2044\u2039\u203a\u2212\u2030\u201e\u201c\u201d\u2018\u2019\u201a\u2122\ufb01\ufb02\u0141\u0152\u0160\u0178\u017d\u0131\u0142\u0153\u0161\u017e";
+
+/**
+ * The text of a qpdf JSON string, or null when it is not text. qpdf writes
+ * "u:..." for strings it can show as Unicode and "b:<hex>" for the rest,
+ * which includes plain PDFDocEncoding strings with any byte above 0x7F
+ * ("(caf\351)" is "b:636166e9"). Those are decoded here: UTF-16 or UTF-8
+ * with a byte order mark, otherwise PDFDocEncoding.
+ */
+function textOf(value) {
+  if (typeof value !== "string") return null;
+  if (value.startsWith("u:")) return value.slice(2);
+  if (!value.startsWith("b:")) return null;
+  const hex = value.slice(2);
+  if (hex.length % 2 !== 0 || /[^0-9a-f]/i.test(hex)) return null;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  try {
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+      return new TextDecoder("utf-16be", { fatal: true }).decode(
+        bytes.subarray(2),
+      );
+    }
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+      return new TextDecoder("utf-8", { fatal: true }).decode(
+        bytes.subarray(3),
+      );
+    }
+  } catch {
+    return null;
+  }
+  let text = "";
+  for (const byte of bytes) {
+    if (byte < 0x80) text += String.fromCharCode(byte);
+    else if (byte <= 0x9e) text += PDF_DOC_HIGH[byte - 0x80];
+    else if (byte === 0xa0) text += "\u20ac";
+    else if (byte === 0x9f || byte === 0xad) return null;
+    else text += String.fromCharCode(byte);
+  }
+  return text;
+}
+
+/** CP1252's characters in 0x80–0x9F, which WinAnsiEncoding adds to Latin-1. */
+const WIN_ANSI_EXTRAS = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
+
+/**
+ * The first character qpdf could not draw in a field's font, or null. qpdf
+ * writes "?" for any character the font's encoding lacks: with
+ * /WinAnsiEncoding that is anything outside Western European, and with the
+ * standard encoding a form font gets by default, anything outside ASCII.
+ */
+function firstUndrawable(text, winAnsi) {
+  for (const character of text) {
+    const code = character.codePointAt(0);
+    if (code === 9 || code === 10 || code === 13) continue;
+    if (code >= 0x20 && code <= 0x7e) continue;
+    if (
+      winAnsi &&
+      ((code >= 0xa0 && code <= 0xff) || WIN_ANSI_EXTRAS.has(character))
+    ) {
+      continue;
+    }
+    return character;
+  }
+  return null;
+}
+
+/** The first value in a /DA string's "/Name size Tf". */
+function fontName(da) {
+  const text = textOf(da);
+  const match = text ? /\/([^\s/[\]()<>{}%]+)\s+[\d.]+\s+Tf/.exec(text) : null;
+  return match ? `/${match[1]}` : null;
+}
+
+const HIDDEN = 2;
+const NO_VIEW = 32;
+
+/**
+ * What flattening left on the pages: form widgets, and annotations someone
+ * would see (not hidden, not a link, not the popup window of a comment)
+ * that had no appearance to draw, so they are still annotations.
+ */
+function countLeftovers(objects) {
+  let widgets = 0;
+  let annotations = 0;
+  for (const entry of Object.values(objects)) {
+    const page = entry?.value;
+    if (page?.["/Type"] !== "/Page") continue;
+    const list = resolve(objects, page["/Annots"]);
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const annotation = resolve(objects, item);
+      if (!annotation || typeof annotation !== "object") continue;
+      const subtype = annotation["/Subtype"];
+      if (subtype === "/Widget") {
+        widgets += 1;
+        continue;
+      }
+      if (subtype === "/Link" || subtype === "/Popup") continue;
+      const flags = resolve(objects, annotation["/F"]);
+      if (typeof flags === "number" && flags & (HIDDEN | NO_VIEW)) continue;
+      annotations += 1;
+    }
+  }
+  return { widgets, annotations };
+}
+
+const COMBO = 1 << 17;
+
+/**
+ * Prepare a form for flattening, or say why it cannot be flattened faithfully.
  *
  * qpdf flattens a field by drawing its appearance stream into the page, and
  * generates missing appearances only when the form sets /NeedAppearances. A
- * filled text or choice field with no appearance and no such flag would
- * otherwise vanish: its form goes and nothing is drawn. So when such a field
- * exists, set /NeedAppearances through qpdf's own JSON update and let
- * --generate-appearances draw it. Fields that already have appearances are
- * left to them unless the flag is needed for another field, in which case
- * qpdf regenerates text and choice appearances it understands.
+ * filled text or choice field with no usable appearance would otherwise
+ * vanish, so when one exists, set /NeedAppearances through qpdf's own JSON
+ * update, remove the unusable /AP (qpdf cannot redraw into a stream with no
+ * bounding box), and let --generate-appearances draw it.
  *
- * Returns the update path to pass, if any, and counts for the result.
+ * With /NeedAppearances set, qpdf redraws every text and choice field, not
+ * only the missing ones. Before letting it, every filled one is checked for
+ * what qpdf would get wrong: characters the field's font cannot show (qpdf
+ * writes "?"), and multi-select lists (qpdf draws none of their selections).
+ * qpdf never draws checkboxes or radio buttons, so a ticked one without an
+ * appearance for its state is refused too: the tick would be lost.
+ *
+ * Returns the update path to pass, if any, and counts for the result:
+ * `generated` counts the filled fields that had to be drawn, and
+ * `unsupported` the fields that could not be flattened faithfully, each with
+ * its name and reason.
  */
 function prepareFlatten(qpdf) {
   // To a file, not stdout: qpdf cannot switch stdout to JSON once the
@@ -225,58 +447,156 @@ function prepareFlatten(qpdf) {
     new TextDecoder().decode(qpdf.FS.readFile(SCRATCH_JSON_PATH)),
   ).acroform;
   const fields = Array.isArray(form?.fields) ? form.fields : [];
-  const info = { fields: fields.length, generated: 0 };
-  if (!form?.hasacroform || form.needappearances) return { info, update: null };
+  const info = {
+    fields: fields.length,
+    generated: 0,
+    remaining: 0,
+    annotations: 0,
+    unsupported: [],
+  };
+  if (!form?.hasacroform || fields.length === 0) return { info, update: null };
 
-  const filled = fields.filter(
-    (field) =>
-      (field.istext || field.ischoice) &&
-      typeof field.value === "string" &&
-      field.value !== "u:" &&
-      field.value !== "",
-  );
-  const refs = [
-    ...new Set(filled.map((field) => field.annotation?.object).filter(Boolean)),
-  ];
-  const selectors = refs.map(objectArg).filter(Boolean);
-  if (selectors.length === 0) return { info, update: null };
-
-  const widgets = readJson(qpdf, selectors);
-  const missing = refs.filter((ref) => !widgets[`obj:${ref}`]?.value?.["/AP"]);
-  if (missing.length === 0) return { info, update: null };
-
-  const rootRef = readJson(qpdf, ["--json-object=trailer"]).trailer?.value?.[
-    "/Root"
-  ];
-  const rootSelector = typeof rootRef === "string" && objectArg(rootRef);
-  if (!rootSelector)
-    throw new Error("qpdf could not find the document catalog.");
+  const objects = readObjects(qpdf, INPUT_PATH);
+  const rootRef = objects.trailer?.value?.["/Root"];
   const rootKey = `obj:${rootRef}`;
-  const root = readJson(qpdf, [rootSelector])[rootKey];
-  const acroForm = root?.value?.["/AcroForm"];
+  const root = typeof rootRef === "string" ? objects[rootKey] : null;
+  if (!root?.value)
+    throw new Error("qpdf could not find the document catalog.");
+  const acroFormValue = root.value["/AcroForm"];
+  const acroForm = resolve(objects, acroFormValue);
+  const fonts = resolve(
+    objects,
+    resolve(objects, acroForm?.["/DR"])?.["/Font"],
+  );
 
-  let update;
-  if (typeof acroForm === "string") {
-    const formSelector = objectArg(acroForm);
-    if (!formSelector) throw new Error("qpdf could not read the form.");
-    const formKey = `obj:${acroForm}`;
-    const formObject = readJson(qpdf, [formSelector])[formKey];
-    if (!formObject?.value) throw new Error("qpdf could not read the form.");
-    formObject.value["/NeedAppearances"] = true;
-    update = { [formKey]: formObject };
-  } else if (acroForm && typeof acroForm === "object") {
-    acroForm["/NeedAppearances"] = true;
-    update = { [rootKey]: root };
-  } else {
-    return { info, update: null };
+  /** The /DA a field draws with: its own, a parent's, or the form's. */
+  const appearanceString = (field) => {
+    let node = resolve(objects, field.object);
+    for (let depth = 0; node && depth < 64; depth++) {
+      if (node["/DA"] !== undefined) return node["/DA"];
+      node = resolve(objects, node["/Parent"]);
+    }
+    const widget = resolve(objects, field.annotation?.object);
+    return widget?.["/DA"] ?? acroForm?.["/DA"];
+  };
+  const isWinAnsi = (field) => {
+    const name = fontName(appearanceString(field));
+    const font = name && fonts ? resolve(objects, fonts[name]) : null;
+    return resolve(objects, font?.["/Encoding"]) === "/WinAnsiEncoding";
+  };
+
+  const drawn = []; // text and choice fields qpdf may redraw
+  const missing = []; // ...of which these have no usable appearance
+  for (const field of fields) {
+    const ref = field.annotation?.object;
+    if (typeof ref !== "string" || !REFERENCE.test(ref)) continue;
+    if (field.fieldtype === "/Btn") {
+      const state = field.annotation.appearancestate;
+      if (state && state !== "/Off" && !hasUsableAppearance(objects, ref)) {
+        info.unsupported.push({ name: field.fullname, reason: "button" });
+      }
+      continue;
+    }
+    if (!(field.istext || field.ischoice)) continue;
+    drawn.push(field);
+    if (!hasUsableAppearance(objects, ref)) missing.push(field);
+  }
+
+  const redraws = missing.length > 0 || form.needappearances === true;
+  if (redraws) {
+    for (const field of drawn) {
+      if (!hasValue(field.value)) continue;
+      const flags = typeof field.fieldflags === "number" ? field.fieldflags : 0;
+      // A list with several items chosen has an array for a value. qpdf
+      // draws its options with none of them marked as chosen.
+      if (field.ischoice && Array.isArray(field.value)) {
+        info.unsupported.push({ name: field.fullname, reason: "multi-select" });
+        continue;
+      }
+      // A list box draws its options as well as the choice; a combo box and
+      // a text field draw the value.
+      const texts =
+        field.ischoice && !(flags & COMBO)
+          ? [
+              field.value,
+              ...(Array.isArray(field.choices) ? field.choices : []),
+            ]
+          : [field.value];
+      const winAnsi = isWinAnsi(field);
+      for (const value of texts) {
+        // Choices arrive as plain text, values as qpdf JSON strings.
+        const text =
+          typeof value === "string" && /^[ub]:/.test(value)
+            ? textOf(value)
+            : value;
+        if (text === null) {
+          info.unsupported.push({ name: field.fullname, reason: "binary" });
+          break;
+        }
+        const character =
+          typeof text === "string" ? firstUndrawable(text, winAnsi) : null;
+        if (character) {
+          info.unsupported.push({
+            name: field.fullname,
+            reason: "characters",
+            character,
+          });
+          break;
+        }
+      }
+    }
+  }
+  if (info.unsupported.length > 0) return { info, update: null };
+  if (!redraws) return { info, update: null };
+
+  // Set /NeedAppearances, and drop each unusable /AP so qpdf draws a fresh
+  // appearance rather than failing to redraw into a stream with no box.
+  const update = {};
+  const editable = (ref) => {
+    const key = `obj:${ref}`;
+    if (!update[key]) {
+      const entry = objects[key];
+      if (!entry?.value || typeof entry.value !== "object") return null;
+      update[key] = entry;
+    }
+    return update[key].value;
+  };
+  if (form.needappearances !== true) {
+    if (typeof acroFormValue === "string" && REFERENCE.test(acroFormValue)) {
+      const formObject = editable(acroFormValue);
+      if (!formObject) throw new Error("qpdf could not read the form.");
+      formObject["/NeedAppearances"] = true;
+    } else if (acroFormValue && typeof acroFormValue === "object") {
+      editable(rootRef)["/AcroForm"]["/NeedAppearances"] = true;
+    } else {
+      return { info, update: null };
+    }
+  }
+  for (const field of missing) {
+    const widget = editable(field.annotation.object);
+    if (widget && widget["/AP"] !== undefined) delete widget["/AP"];
   }
 
   qpdf.FS.writeFile(
     FORM_UPDATE_PATH,
     JSON.stringify({ qpdf: [{ jsonversion: 2 }, update] }),
   );
-  info.generated = missing.length;
+  info.generated = missing.filter((field) => hasValue(field.value)).length;
   return { info, update: FORM_UPDATE_PATH };
+}
+
+/** Request fields each operation may carry; anything else is refused. */
+function requestIsWellFormed(data) {
+  if (!data || typeof data !== "object") return false;
+  if (!(data.bytes instanceof ArrayBuffer)) return false;
+  const keys = Object.keys(data);
+  const allowed =
+    data.op === "stamp"
+      ? ["op", "bytes", "args", "update"]
+      : ["op", "bytes", "args"];
+  if (!keys.every((key) => allowed.includes(key))) return false;
+  // Only a stamp run carries an update, and it must carry one.
+  return data.op === "stamp" ? data.update instanceof ArrayBuffer : true;
 }
 
 self.onmessage = async (event) => {
@@ -291,14 +611,7 @@ self.onmessage = async (event) => {
     return;
   }
 
-  if (!argsAreWellFormed(data.op, data.args)) {
-    post("startup", -1, "Invalid transform arguments", null);
-    return;
-  }
-
-  // Only a stamp run carries a second document, and it must carry one.
-  const hasOverlay = data.overlay instanceof ArrayBuffer;
-  if (hasOverlay !== (data.op === "stamp")) {
+  if (!requestIsWellFormed(data) || !argsAreWellFormed(data.op, data.args)) {
     post("startup", -1, "Invalid transform arguments", null);
     return;
   }
@@ -311,8 +624,8 @@ self.onmessage = async (event) => {
 
     drainOutput(); // discard any startup chatter
     qpdf.FS.writeFile(INPUT_PATH, new Uint8Array(data.bytes));
-    if (hasOverlay) {
-      qpdf.FS.writeFile(STAMP_PATH, new Uint8Array(data.overlay));
+    if (data.op === "stamp") {
+      qpdf.FS.writeFile(STAMP_UPDATE_PATH, new Uint8Array(data.update));
     }
 
     // Pass 1: refuse encrypted input, so "remove the password first" can be
@@ -367,6 +680,20 @@ self.onmessage = async (event) => {
     if (!succeeded(runCode)) {
       post("run", runCode, runOutput, null);
       return;
+    }
+
+    if (data.op === "flatten") {
+      // Count what flattening left interactive, so a field qpdf could not
+      // draw is refused, and a comment with nothing to draw is reported,
+      // rather than either being passed off as flattened.
+      try {
+        const left = countLeftovers(readObjects(qpdf, OUTPUT_PATH));
+        info.remaining = left.widgets;
+        info.annotations = left.annotations;
+      } catch (error) {
+        post("run", -1, error?.message ? error.message : String(error), null);
+        return;
+      }
     }
 
     // Copy out of WASM memory so the transferred buffer is standalone.

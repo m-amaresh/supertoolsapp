@@ -2126,7 +2126,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/flatten": {
     about:
-      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear, except that when a filled text or list field was saved without an appearance, every text and list field is redrawn from its value in a plain font so none is lost. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
+      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear, except that when a text or list field was saved without a usable appearance, every text and list field is redrawn from its value in a plain font. Where that redrawing would lose something, such as a ticked box with no appearance, a list with several items chosen, or characters the form's font cannot show, the tool says which fields and produces no file, rather than one that is wrong or still partly editable. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
     howToUse: [
       "Drop a PDF onto the page or choose a file.",
       "Click Flatten PDF.",
@@ -2142,12 +2142,17 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Will my filled-in values be kept?",
         answer:
-          "Yes. Normally each field is drawn exactly as it currently looks. Some programs save a filled field without an appearance; if any text or list field was saved that way, or the form asks viewers to draw its fields, every text and list field is redrawn from its value in a plain font so none is lost. Checkboxes and radio buttons always keep their own appearance.",
+          "Yes. Normally each field is drawn exactly as it currently looks. Some programs save a field without an appearance, or with an empty or broken one; if any text or list field was saved that way, or the form asks viewers to draw its fields, every text and list field is redrawn from its value in a plain font. Redrawing can show plain English letters, and Western European ones such as é or ß when the form's font supports them; a list with several items chosen cannot be redrawn with its choices marked. If redrawing would lose any of that, the tool names the fields and produces no file. Checkboxes and radio buttons always keep their own appearance.",
+      },
+      {
+        question: "Why did flattening refuse my form?",
+        answer:
+          "Because a field could not be drawn as it is. Either it had no appearance the engine could draw, usually a ticked checkbox or button saved by a program that skipped it, or it would have had to be redrawn and the redrawing would lose something: a list with several items chosen, or characters such as Chinese or Cyrillic that the form's font cannot show. The message names the fields. Open the form in a PDF editor and save it so every field gets an appearance of its own, then flatten it again.",
       },
       {
         question: "Are comments and highlights flattened too?",
         answer:
-          "Yes. All annotations are flattened, not just form fields, except those marked as hidden.",
+          "Yes, every comment, highlight and stamp that has an appearance to draw. Hidden annotations stay hidden, and links keep working. A comment saved without any appearance has nothing to draw, so it is left as a comment and the summary says how many were.",
       },
       {
         question: "Can flattening be undone?",
@@ -2322,7 +2327,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/page-numbers": {
     about:
-      "Add page numbers to a PDF, or a running header or footer, without uploading it. Choose where the number goes (any corner or the centre, at the top or bottom), a format such as Page 1 of 9, the number to start from, and whether to leave the cover page unnumbered. A custom text such as Confidential · Page {n} turns it into a footer, and leaving out {n} gives a plain header or footer. Numbers are placed relative to the page as you see it, so rotated and landscape pages come out right. The stamp is drawn by a WebAssembly build of qpdf in your browser, and the original page content is not changed.",
+      "Add page numbers to a PDF, or a running header or footer, without uploading it. Choose where the number goes (any corner or the centre, at the top or bottom), a format such as Page 1 of 9, the number to start from, and whether to leave the cover page unnumbered. A custom text such as Confidential · Page {n} turns it into a footer, and leaving out {n} gives a plain header or footer. Numbers are placed relative to the page as you see it, so rotated and landscape pages come out right. The stamp is added by a WebAssembly build of qpdf in your browser as new content on top of each page; the page's own content is kept as it was.",
     howToUse: [
       "Drop a PDF onto the page or choose a file.",
       "Choose the position and format; pick Custom… to type your own text with {n} and {total}.",
@@ -2338,17 +2343,17 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I start numbering on the second page?",
         answer:
-          "Yes. Turn on Skip first page and numbering starts on page 2, beginning at the Start at number, which is useful for a cover page.",
+          "Yes. Turn on Skip first page and numbering starts on page 2, beginning at the Start at number, which is useful for a cover page. A one-page PDF cannot skip its only page.",
       },
       {
         question: "Which characters can I use?",
         answer:
-          "Western European (Latin) letters, digits and common punctuation, which the standard Helvetica font covers. Other scripts, such as Cyrillic, Greek or Chinese, are refused with a message rather than printed as blank boxes.",
+          "Western European (Latin) letters, digits and common punctuation, which the standard Helvetica font covers, up to 120 characters. Other scripts, such as Cyrillic, Greek or Chinese, are refused with a message rather than printed as blank boxes.",
       },
       {
         question: "Will the numbers cover my text?",
         answer:
-          "They sit about 10 mm from the edge, where most documents have a margin, but they are drawn on top of the page. Check pages with content near the edge.",
+          "They sit about 10 mm from the edge of the visible page, where most documents have a margin, but they are drawn on top of the page. Check pages with content near the edge. If the text is too wide for a page at the size you chose, the tool names the page and stamps nothing, rather than letting the text run off the edge.",
       },
       {
         question: "Can I number a password-protected PDF?",
@@ -2368,7 +2373,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/watermark": {
     about:
-      "Stamp a text watermark such as CONFIDENTIAL, DRAFT or COPY across every page of a PDF. Choose a diagonal or level angle, a size, colour and opacity; the watermark is centred on each page as you see it, rotated and landscape pages included. It is drawn over the content in bold Helvetica with the transparency you pick, so the page underneath stays readable. Everything happens in your browser with a WebAssembly build of qpdf, so the document is never uploaded.",
+      "Stamp a text watermark such as CONFIDENTIAL, DRAFT or COPY across every page of a PDF. Choose a diagonal or level angle, a size, colour and opacity; the watermark is centred on each page as you see it, rotated and landscape pages included. It is drawn over the content in bold Helvetica with the opacity you pick, and sized so the whole text stays on the page. At low opacity the page underneath stays readable; at high opacity, or in black at a large size, it can hide what is under it, so check the result. Everything happens in your browser with a WebAssembly build of qpdf, so the document is never uploaded.",
     howToUse: [
       "Drop a PDF onto the page or choose a file.",
       "Type the watermark text.",
@@ -2388,7 +2393,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which characters can I use?",
         answer:
-          "Western European (Latin) letters, digits and common punctuation. Other scripts are refused with a message rather than printed as blank boxes.",
+          "Western European (Latin) letters, digits and common punctuation, up to 120 characters. Other scripts are refused with a message rather than printed as blank boxes.",
+      },
+      {
+        question: "Will the watermark hide my content?",
+        answer:
+          "It can. It is drawn on top of the page, so at 75% or 100% opacity, especially in black or at a large size, it covers the text under it. Use a low opacity such as 15% or 30% to keep the page readable, and check the result before sharing it.",
       },
       {
         question: "Is the watermark on every page?",
@@ -2445,6 +2455,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Which standards does it follow?",
         answer:
           "RFC 6238 (TOTP) on top of RFC 4226 (HOTP), checked against the test vectors published in both RFCs for SHA-1, SHA-256 and SHA-512.",
+      },
+      {
+        question: "Why is my secret key refused?",
+        answer:
+          "A secret key is Base32: the letters A to Z and the digits 2 to 7, with spaces, hyphens, padding and lowercase allowed. Any other character is refused, and so is a key with a length no Base32 encoder produces, which usually means a character was missed when copying it. If the last character carries bits past the key's final byte, they are ignored, as authenticator apps do, and the tool says so. Input over 2,048 characters is not read.",
       },
     ],
   },
@@ -2508,7 +2523,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How are months counted?",
         answer:
-          "From the start date, month by month. When the start day does not exist in a month, the last day of that month is used, so 31 January plus one month is 28 or 29 February, and the tool says so.",
+          "From the start date, month by month, towards the end date, then the days left over. When the start day does not exist in a month, the last day of that month is used, so 31 January plus one month is 28 or 29 February, and the tool says so. With Include end date, the end date counts as a whole day before the months are counted, so 1 to 31 January is 1 month.",
+      },
+      {
+        question: "What if the end date is before the start date?",
+        answer:
+          "The difference is counted backwards from the start date and shown with a minus sign. 28 February back to 31 January is 28 days, not a month, because one month before 28 February is 28 January. The start date is the one that is counted, so Monday back to Sunday is one business day.",
       },
       {
         question: "Can I calculate someone's age?",
@@ -2523,7 +2543,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/data/json-to-ts": {
     about:
-      "Turn a JSON sample, such as an API response, into TypeScript interfaces or type aliases. Nested objects become their own named types, named after their keys, and array items get the singular name (users becomes User). When an array holds several objects, their shapes are merged: a key missing from some items becomes optional, and a key with different value types becomes a union such as string | null. Identical shapes share one declaration. Choose interface or type, the root type's name, and whether to export the declarations. Everything runs locally in your browser.",
+      "Turn a JSON sample, such as an API response, into TypeScript interfaces or type aliases. Nested objects become their own named types, named after their keys, and array items get the singular name (users becomes User). When an array holds several objects, their shapes are merged: a key missing from some items becomes optional, and a key with different value types becomes a union such as string | null. Shapes with the same keys and types, in any order, share one declaration. Choose interface or type, the root type's name, and whether to export the declarations. Everything runs locally in your browser.",
     howToUse: [
       "Paste JSON into the input, such as a response from your API.",
       "Choose Interface or Type.",
@@ -2550,6 +2570,16 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Does it detect dates or enums?",
         answer:
           "No. JSON has no date type, so dates are strings, and a field with a few fixed values is typed string. Narrow those by hand, for example to a union of literal values.",
+      },
+      {
+        question: "How large can the JSON be?",
+        answer:
+          "Up to 1 MB of text and 64 levels of nesting. Larger input is not converted, and deeper nesting is refused with an error rather than recursed into.",
+      },
+      {
+        question: "What happens to a key named like a built-in type?",
+        answer:
+          "Generated types never take the name of a JavaScript built-in or TypeScript utility type such as Record, Array or Date: a key named record becomes Record2, and a root name like that is refused. The output is meant for a module, a file with an import or export. In a plain script, browser globals such as Event or Document share the same scope, so a key named event would clash; keep Export on, or add export {} to the file.",
       },
       {
         question: "Is my JSON sent anywhere?",

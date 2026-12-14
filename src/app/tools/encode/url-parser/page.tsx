@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { toolName } from "@/lib/tools";
 import {
@@ -47,7 +47,6 @@ function createParam(id: string, key = "", value = ""): EditableParam {
 }
 
 export default function UrlParserBuilder() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, output }, { setInput, setOutput, handleClear }] =
     useToolState();
 
@@ -162,13 +161,14 @@ export default function UrlParserBuilder() {
     };
   }, [input, parseUrl]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setInput(text);
       parseUrl(text);
-    }
-  }, [parseUrl, readText, setInput]);
+    },
+    [parseUrl, setInput],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const handleFullClear = useCallback(() => {
     handleClear();

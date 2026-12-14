@@ -25,7 +25,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
@@ -49,7 +49,6 @@ const directionOptions = [
 ];
 
 export default function StringEscape() {
-  const { readText, pasteError } = useClipboard();
   const [{ input }, { setInput, handleClear }] = useToolState();
 
   const [mode, setMode] = useState<EscapeMode>("html");
@@ -72,10 +71,7 @@ export default function StringEscape() {
     output,
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleSwap = useCallback(() => {
     setInput(output);

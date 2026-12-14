@@ -36,7 +36,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
 import {
@@ -64,7 +65,6 @@ const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
 const MIN_PASSPHRASE_LENGTH = 12;
 
 export default function AesGcmTool() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, output, error }, { setInput, setOutput, setError }] =
     useToolState();
 
@@ -83,6 +83,9 @@ export default function AesGcmTool() {
   const [success, setSuccess] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadName, setDownloadName] = useState("decrypted.bin");
+  // Edits, Paste, mode and source changes and Clear abandon a file still
+  // being read.
+  const source = useAttempt();
 
   useEffect(() => {
     return () => {
@@ -109,7 +112,29 @@ export default function AesGcmTool() {
       : ""
     : input;
 
+  const applyPaste = useCallback(
+    (text: string) => {
+      source.invalidate();
+      setIsReadingFile(false);
+      setSourceMode("text");
+      setInput(text);
+      setFileName("");
+      setFileMime("");
+      setFileBytes(null);
+      setError(null);
+      setSuccess(null);
+    },
+    [setError, setInput, source],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste);
+
   const handleClear = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
     setInput("");
     setOutput("");
     setFileName("");
@@ -123,20 +148,7 @@ export default function AesGcmTool() {
       URL.revokeObjectURL(downloadUrl);
     }
     setDownloadUrl(null);
-  }, [downloadUrl, setError, setInput, setOutput]);
-
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
-      setSourceMode("text");
-      setInput(text);
-      setFileName("");
-      setFileMime("");
-      setFileBytes(null);
-      setError(null);
-      setSuccess(null);
-    }
-  }, [readText, setError, setInput]);
+  }, [cancelPaste, downloadUrl, setError, setInput, setOutput, source]);
 
   const handleUpload = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -152,6 +164,8 @@ export default function AesGcmTool() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       setError(null);
       setSuccess(null);
       setSourceMode("file");
@@ -171,6 +185,10 @@ export default function AesGcmTool() {
 
           while (true) {
             const { value, done } = await reader.read();
+            if (!source.isCurrent(attempt)) {
+              void reader.cancel();
+              return;
+            }
             if (done) break;
             if (value) {
               chunks.push(value);
@@ -188,22 +206,25 @@ export default function AesGcmTool() {
           // Release chunk references once the merged buffer owns the bytes.
           chunks.length = 0;
 
+          if (!source.isCurrent(attempt)) return;
           setFileBytes(merged);
           setSuccess(`Loaded file: ${file.name}`);
         } else {
           const text = await file.text();
+          if (!source.isCurrent(attempt)) return;
           setInput(text);
           setFileReadProgress(100);
           setSuccess(`Loaded encrypted payload file: ${file.name}`);
         }
       } catch {
+        if (!source.isCurrent(attempt)) return;
         setError("Failed to read file");
       } finally {
-        setIsReadingFile(false);
+        if (source.isCurrent(attempt)) setIsReadingFile(false);
         inputElement.value = "";
       }
     },
-    [mode, setError, setInput],
+    [cancelPaste, mode, setError, setInput, source],
   );
 
   const [resultRef, focusResultOnNextRender] =
@@ -353,7 +374,11 @@ export default function AesGcmTool() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={(value) => setMode(value as Mode)}
+                onChange={(value) => {
+                  source.invalidate();
+                  setIsReadingFile(false);
+                  setMode(value as Mode);
+                }}
                 ariaLabel="AES operation"
                 options={[
                   { value: "encrypt", label: "Encrypt" },
@@ -366,7 +391,11 @@ export default function AesGcmTool() {
           <ToolbarGroup label="Source">
             <SegmentedControl
               value={sourceMode}
-              onChange={(value) => setSourceMode(value as SourceMode)}
+              onChange={(value) => {
+                source.invalidate();
+                setIsReadingFile(false);
+                setSourceMode(value as SourceMode);
+              }}
               ariaLabel="AES input source"
               options={[
                 { value: "text", label: "Text" },
@@ -459,6 +488,8 @@ export default function AesGcmTool() {
               value={inputValue}
               onChange={(e) => {
                 if (isEncryptFileMode) return;
+                source.invalidate();
+                setIsReadingFile(false);
                 setInput(e.target.value);
                 if (sourceMode === "file") {
                   setSourceMode("text");

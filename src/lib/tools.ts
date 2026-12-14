@@ -664,6 +664,7 @@ export interface ToolCategoryPage {
   name: SidebarToolCategory;
   slug: string;
   heading: string;
+  /** Shown on the hub and used as its meta description: 160 characters at most. */
   description: string;
 }
 
@@ -689,14 +690,14 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "crypto",
     heading: "Crypto Tools",
     description:
-      "Generate hashes and checksums, encrypt and decrypt with AES-GCM, sign and verify with RSA, verify and sign JWTs, inspect TLS certificates and generate TOTP 2FA codes — all locally in your browser.",
+      "Hash and checksum data, encrypt with AES-GCM, sign and verify with RSA and JWT, inspect TLS certificates and generate TOTP 2FA codes, all in your browser.",
   },
   {
     name: "PDF",
     slug: "pdf",
     heading: "PDF Tools",
     description:
-      "Work with PDF files without uploading them. Merge, split, organize and compare documents, extract their text, add page numbers or a watermark, flatten forms, add a password, or remove one from files you can already open — entirely inside your browser.",
+      "Merge, split, organize and compare PDFs, extract text, add page numbers or a watermark, flatten forms, and add or remove a password you know, with no uploads.",
   },
   {
     name: "Data",

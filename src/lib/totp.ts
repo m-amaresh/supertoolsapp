@@ -22,54 +22,87 @@ export const DEFAULT_TOTP: TotpSettings = {
   period: 30,
 };
 
+/**
+ * Longest input the page reads, secret or otpauth:// link. Real secrets are
+ * 16 to 103 characters and links a few hundred; anything longer is not one.
+ */
+export const MAX_TOTP_INPUT = 2048;
+
 export type SecretResult =
-  | { ok: true; key: Uint8Array }
+  | {
+      ok: true;
+      key: Uint8Array;
+      /** Set when the key's last character had bits that were ignored. */
+      warning?: string;
+    }
   | { ok: false; message: string };
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+/** Base32 lengths, modulo 8, that end part-way through a byte. */
+const IMPOSSIBLE_REMAINDERS = new Set([1, 3, 6]);
 
 /**
  * Decode a Base32 secret as authenticator apps accept it: spaces, hyphens,
- * padding and lowercase are all fine.
+ * padding and lowercase are all fine. Nothing else is changed: characters
+ * outside the alphabet and lengths no encoder produces are refused, and
+ * leftover bits in the last character are reported, not silently dropped.
  */
 export function decodeSecret(secret: string): SecretResult {
-  const cleaned = secret
-    .replace(/[\s-]+/g, "")
-    .replace(/=+$/, "")
-    .toUpperCase();
+  if (secret.length > MAX_TOTP_INPUT) return tooLong();
+  let cleaned = secret.replace(/[\s-]+/g, "");
+  // Trailing padding, by a plain scan: a pattern anchored at the end is
+  // retried from every "=" in a long run of them.
+  let end = cleaned.length;
+  while (end > 0 && cleaned[end - 1] === "=") end--;
+  cleaned = cleaned.slice(0, end);
   if (cleaned === "") return { ok: false, message: "Enter a secret key." };
-  if (!/^[A-Z2-7]+$/.test(cleaned)) {
+  // Checked before changing case, so a character that only becomes valid
+  // when uppercased (ß -> SS) is still refused.
+  if (!/^[A-Za-z2-7]+$/.test(cleaned)) {
     return {
       ok: false,
       message:
         "A secret key uses only the letters A–Z and the digits 2–7 (Base32).",
     };
   }
-  // Authenticator apps ignore leftover bits at the end of an odd-length
-  // secret; drop them the same way rather than refusing the key.
-  const usable = cleaned.slice(
-    0,
-    cleaned.length - ((cleaned.length * 5) % 8 >= 5 ? 1 : 0),
-  );
+  const symbols = cleaned.toUpperCase();
+  const remainder = symbols.length % 8;
+  if (IMPOSSIBLE_REMAINDERS.has(remainder)) {
+    return {
+      ok: false,
+      message: `A Base32 key cannot be ${symbols.length} characters long: it would end part-way through a byte. Check for a missing or extra character.`,
+    };
+  }
+
+  // The last character carries `spare` bits past the final whole byte.
+  const spare = (symbols.length * 5) % 8;
+  const last = BASE32_ALPHABET.indexOf(symbols[symbols.length - 1]);
+  const leftover = last & ((1 << spare) - 1);
+  let warning: string | undefined;
+  let canonical = symbols;
+  if (leftover !== 0) {
+    // Authenticator apps ignore them; do the same, and say so.
+    canonical =
+      symbols.slice(0, -1) + BASE32_ALPHABET[last & ~((1 << spare) - 1)];
+    warning = `The last character, ${symbols[symbols.length - 1]}, ends with ${spare === 1 ? "a bit" : `${spare} bits`} past the key's last byte. ${spare === 1 ? "It is" : "They are"} ignored, as authenticator apps do, so check the key was copied completely.`;
+  }
   try {
-    const key = decodeBase32Bytes(
-      (usable.length * 5) % 8 === 0 ? usable : padToByte(usable),
-    );
+    const key = decodeBase32Bytes(canonical);
     if (key.length === 0) {
       return { ok: false, message: "The secret key is too short." };
     }
-    return { ok: true, key };
+    return warning ? { ok: true, key, warning } : { ok: true, key };
   } catch {
     return { ok: false, message: "That secret key is not valid Base32." };
   }
 }
 
-/** Zero the trailing bits so a strict decoder accepts a partial last byte. */
-function padToByte(base32: string): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const spare = (base32.length * 5) % 8;
-  if (spare === 0) return base32;
-  const last = alphabet.indexOf(base32[base32.length - 1]);
-  const mask = ~((1 << spare) - 1) & 31;
-  return base32.slice(0, -1) + alphabet[last & mask];
+function tooLong(): { ok: false; message: string } {
+  return {
+    ok: false,
+    message: `That is longer than any secret key or otpauth:// link (over ${MAX_TOTP_INPUT.toLocaleString("en-US")} characters).`,
+  };
 }
 
 export type OtpauthResult =
@@ -87,6 +120,7 @@ export type OtpauthResult =
  * Settings the URI leaves out take the standard defaults.
  */
 export function parseOtpauthUri(uri: string): OtpauthResult {
+  if (uri.length > MAX_TOTP_INPUT) return tooLong();
   let url: URL;
   try {
     url = new URL(uri.trim());
@@ -127,7 +161,16 @@ export function parseOtpauthUri(uri: string): OtpauthResult {
     };
   }
 
-  const label = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+  let label: string;
+  try {
+    label = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+  } catch {
+    return {
+      ok: false,
+      message:
+        "The link's account name has a broken % escape, so it is not a valid otpauth:// link.",
+    };
+  }
   const [labelIssuer, labelAccount] = label.includes(":")
     ? label.split(/:(.*)/s, 2)
     : [null, label];

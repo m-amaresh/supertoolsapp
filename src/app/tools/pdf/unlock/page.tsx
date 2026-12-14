@@ -29,6 +29,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeEncryption,
   formatBytes,
@@ -62,9 +63,12 @@ export default function PdfUnlockTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string>("");
   const [result, setResult] = useState<UnlockedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
 
   const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const resultUrlRef = useRef<string | null>(null);
   /** Invalidates asynchronous results after any input change or unmount. */
@@ -201,6 +205,7 @@ export default function PdfUnlockTool() {
           encryption: outcome.encryption,
           warnings: outcome.warnings,
         });
+        requestFocus();
       };
 
       worker.onerror = () => {
@@ -223,7 +228,7 @@ export default function PdfUnlockTool() {
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [clearResult, file, isWorking, password]);
+  }, [clearResult, file, isWorking, password, requestFocus]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -318,12 +323,19 @@ export default function PdfUnlockTool() {
                   </ToolAction>
                 )}
                 {(file || result || error) && (
-                  <ToolAction icon={faXmark} onClick={handleClear}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      handleClear();
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={(files) => selectFile(files[0])}
@@ -415,7 +427,7 @@ export default function PdfUnlockTool() {
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

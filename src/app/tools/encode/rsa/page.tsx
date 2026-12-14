@@ -2,7 +2,7 @@
 
 import { faFilePen } from "@fortawesome/free-solid-svg-icons/faFilePen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -31,7 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
 import type { ByteTextEncoding } from "@/lib/bytes";
@@ -52,7 +52,6 @@ const signatureEncodingOptions = [
 ] as const;
 
 export default function RsaSignVerifyPage() {
-  const { readText, pasteError } = useClipboard();
   const [{ error }, { setError }] = useToolState();
 
   const [mode, setMode] = useState<Mode>("sign");
@@ -104,14 +103,18 @@ export default function RsaSignVerifyPage() {
     clearResult();
   }, [clearResult]);
 
-  const handlePasteMessage = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPasteMessage = useCallback(
+    (text: string) => {
       setMessage(text);
       setError(null);
       setSuccess(null);
-    }
-  }, [readText, setError]);
+    },
+    [setError],
+  );
+  const { paste: handlePasteMessage, pasteError } = useGuardedPaste(
+    message,
+    applyPasteMessage,
+  );
 
   // Signing produces the signature textarea; verifying produces a status
   // message, and leaves that same textarea as an input the user typed into.
@@ -130,7 +133,27 @@ export default function RsaSignVerifyPage() {
   const [ranWith, setRanWith] = useState("");
   const resultIsCurrent = ranWith === inputKey;
 
+  // Signing and verifying are asynchronous. Any change to what they read
+  // (an edit, Paste, Clear, a mode or encoding change) or unmounting
+  // abandons the run in flight, so a verdict on old inputs can never be
+  // published over the current ones, or beside another verdict.
+  const attemptRef = useRef(0);
+  useEffect(() => {
+    // Runs on mount too, which costs nothing: no run is in flight yet.
+    void inputKey;
+    attemptRef.current += 1;
+    setIsProcessing(false);
+  }, [inputKey]);
+  useEffect(() => {
+    return () => {
+      attemptRef.current += 1;
+    };
+  }, []);
+
   const handleExecute = useCallback(async () => {
+    if (isProcessing) return;
+    const attempt = ++attemptRef.current;
+    const current = () => attempt === attemptRef.current;
     setRanWith(inputKey);
     setSuccess(null);
     setError(null);
@@ -171,6 +194,7 @@ export default function RsaSignVerifyPage() {
           messageEncoding,
           signatureEncoding,
         });
+        if (!current()) return;
         setSignature(nextSignature);
         setSuccess("Signature generated");
         focusResultOnNextRender();
@@ -180,26 +204,33 @@ export default function RsaSignVerifyPage() {
           messageEncoding,
           signatureEncoding,
         });
+        if (!current()) return;
 
+        // One verdict at a time: setting one clears the other.
         if (valid) {
+          setError(null);
           setSuccess("Signature is valid");
           announce("Signature is valid.");
           focusResultOnNextRender();
         } else {
           // The AlertBox carries role="alert", which announces this already.
+          setSuccess(null);
           setError("Signature is invalid");
           focusResultOnNextRender();
         }
       }
     } catch (e) {
+      if (!current()) return;
+      setSuccess(null);
       setError(
         e instanceof Error ? e.message : "Failed to process RSA operation",
       );
     } finally {
-      setIsProcessing(false);
+      if (current()) setIsProcessing(false);
     }
   }, [
     inputKey,
+    isProcessing,
     announce,
     focusResultOnNextRender,
     keyPem,
@@ -218,6 +249,9 @@ export default function RsaSignVerifyPage() {
       <Button
         type="button"
         onClick={handleExecute}
+        // Not `disabled`: that would drop focus to the page mid-run. The
+        // handler ignores a second press until the first one answers.
+        aria-disabled={isProcessing}
         aria-keyshortcuts="Meta+Enter Control+Enter"
       >
         <FontAwesomeIcon

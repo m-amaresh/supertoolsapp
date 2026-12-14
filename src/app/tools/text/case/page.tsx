@@ -1,7 +1,7 @@
 "use client";
 
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { InputActions } from "@/components/tool/InputActions";
@@ -18,14 +18,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { type CaseType, caseOptions, convertCaseMultiline } from "@/lib/case";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 
 export default function CaseConverter() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, output }, { setInput, setOutput, handleClear }] =
     useToolState();
 
@@ -70,10 +69,7 @@ export default function CaseConverter() {
     setOutput(allConversions[activeCase]);
   }, [activeCase, allConversions, setOutput]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   return (
     <ToolPage>

@@ -21,12 +21,13 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { toolName } from "@/lib/tools";
 import {
   DEFAULT_TOTP,
   decodeSecret,
   groupCode,
+  MAX_TOTP_INPUT,
   parseOtpauthUri,
   secondsRemaining,
   type TotpAlgorithm,
@@ -49,22 +50,39 @@ const periodOptions = [
   { value: "60", label: "60 seconds" },
 ];
 
-interface Codes {
+/** What one computation was for, so a late answer can be matched to it. */
+interface CodeRequest {
+  key: Uint8Array;
+  settings: TotpSettings;
   counter: number;
-  current: string;
-  next: string;
 }
 
+type Computed = CodeRequest &
+  ({ ok: true; current: string; next: string } | { ok: false });
+
+function sameRequest(a: CodeRequest, b: CodeRequest): boolean {
+  return (
+    a.key === b.key &&
+    a.settings.algorithm === b.settings.algorithm &&
+    a.settings.digits === b.settings.digits &&
+    a.settings.period === b.settings.period
+  );
+}
+
+const CRYPTO_ERROR =
+  "This browser could not compute the code with Web Crypto. Try again, or use another browser.";
+
 export default function TotpGenerator() {
-  const { readText, pasteError } = useClipboard();
   const [input, setInput] = useState("");
   const [settings, setSettings] = useState<TotpSettings>(DEFAULT_TOTP);
   const [now, setNow] = useState(() => Date.now());
-  const [codes, setCodes] = useState<Codes | null>(null);
+  const [computed, setComputed] = useState<Computed | null>(null);
 
-  // A pasted otpauth:// link carries its own secret and settings.
+  // A pasted otpauth:// link carries its own secret and settings. Input over
+  // the limit is not parsed at all; decodeSecret reports its length.
   const parsed = useMemo(() => {
     const trimmed = input.trim();
+    if (input.length > MAX_TOTP_INPUT) return null;
     if (!trimmed.toLowerCase().startsWith("otpauth:")) return null;
     return parseOtpauthUri(trimmed);
   }, [input]);
@@ -76,12 +94,13 @@ export default function TotpGenerator() {
     [input, parsed, secret],
   );
   const key = decoded?.ok ? decoded.key : null;
-  const error =
+  const inputError =
     parsed && !parsed.ok
       ? parsed.message
       : decoded && !decoded.ok
         ? decoded.message
         : null;
+  const warning = decoded?.ok ? decoded.warning : undefined;
 
   const update = useCallback((value: string) => {
     setInput(value);
@@ -92,32 +111,53 @@ export default function TotpGenerator() {
     }
   }, []);
 
-  // One tick a second while there is a key; the code itself only changes
-  // when the time step does.
+  // One tick per clock second while there is a key, scheduled just after
+  // each second boundary rather than every 1000 ms from whenever the key was
+  // entered: an interval started at x.9 s would keep showing an expired code
+  // for 0.9 s after every time step. Returning to the tab or window refreshes
+  // at once, since background timers are throttled.
   useEffect(() => {
     if (!key) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      timer = setTimeout(tick, 1000 - (time % 1000) + 5);
+    };
+    const refresh = () => {
+      clearTimeout(timer);
+      tick();
+    };
+    tick();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, [key]);
 
   const counter = totpCounter(now, settings.period);
   useEffect(() => {
+    // Without a key nothing computed for an earlier one is kept, key
+    // included.
     if (!key) {
-      setCodes(null);
+      setComputed(null);
       return;
     }
     let active = true;
+    const request = { key, settings, counter };
     const at = counter * settings.period * 1000;
     Promise.all([
       totp(key, at, settings),
       totp(key, at + settings.period * 1000, settings),
     ]).then(
       ([current, next]) => {
-        if (active) setCodes({ counter, current, next });
+        if (active) setComputed({ ...request, ok: true, current, next });
       },
       () => {
-        if (active) setCodes(null);
+        if (active) setComputed({ ...request, ok: false });
       },
     );
     return () => {
@@ -126,7 +166,22 @@ export default function TotpGenerator() {
   }, [counter, key, settings]);
 
   const remaining = secondsRemaining(now, settings.period);
-  const shown = codes && key ? codes : null;
+  // Only what was computed for this key and these settings is shown, so a
+  // code for the previous secret never sits under the new one while the new
+  // one is worked out. At a time-step change the previous run's "next" code
+  // is already the current one.
+  const matching =
+    computed && key && sameRequest(computed, { key, settings, counter })
+      ? computed
+      : null;
+  const shown =
+    matching?.ok && matching.counter === counter
+      ? { counter, current: matching.current, next: matching.next }
+      : matching?.ok && matching.counter + 1 === counter
+        ? { counter, current: matching.next, next: null }
+        : null;
+  const cryptoFailed = matching !== null && !matching.ok;
+  const error = inputError ?? (cryptoFailed ? CRYPTO_ERROR : null);
 
   // Digits read one by one, and announced once per new code.
   const announcement = useAnnouncement(
@@ -135,15 +190,10 @@ export default function TotpGenerator() {
     shown ? `${shown.counter}|${shown.current}` : "",
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) update(text);
-  }, [readText, update]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, update);
 
-  const clear = useCallback(() => {
-    setInput("");
-    setSettings(DEFAULT_TOTP);
-  }, []);
+  // Only the field: the options are the user's, even when a link set them.
+  const clear = useCallback(() => setInput(""), []);
 
   const setSetting =
     <K extends keyof TotpSettings>(name: K) =>
@@ -209,6 +259,11 @@ export default function TotpGenerator() {
               <span>{error}</span>
             </AlertBox>
           )}
+          {!error && warning && (
+            <AlertBox variant="warn">
+              <span>{warning}</span>
+            </AlertBox>
+          )}
         </ToolStatusStack>
 
         <ToolBody>
@@ -243,11 +298,13 @@ export default function TotpGenerator() {
         {shown ? (
           <div className="border-t border-border px-4 py-4">
             <ToolFieldHeader label="Current Code">
-              {label && <ToolMeta className="mr-1">{label}</ToolMeta>}
               <CopyButton text={shown.current} />
             </ToolFieldHeader>
+            {label && (
+              <ToolMeta className="mb-1 block wrap-anywhere">{label}</ToolMeta>
+            )}
             <output
-              className="block font-mono text-4xl font-semibold tracking-wider text-foreground tabular-nums"
+              className="block font-mono text-lg font-semibold tracking-wider text-foreground tabular-nums"
               data-slot="totp-code"
             >
               {groupCode(shown.current)}
@@ -262,7 +319,8 @@ export default function TotpGenerator() {
               />
             </div>
             <ToolMeta className="mt-2 block tabular-nums">
-              Changes in {remaining} s · next code {groupCode(shown.next)}
+              Changes in {remaining} s
+              {shown.next && ` · next code ${groupCode(shown.next)}`}
             </ToolMeta>
           </div>
         ) : (

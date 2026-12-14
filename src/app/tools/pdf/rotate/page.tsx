@@ -33,6 +33,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeRotation,
   formatBytes,
@@ -81,9 +82,12 @@ export default function PdfRotateTool() {
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [result, setResult] = useState<RotatedResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const specInputRef = useRef<HTMLInputElement>(null);
   const resultUrlRef = useRef<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -195,12 +199,21 @@ export default function PdfRotateTool() {
         summary: describeRotation(runDirection, pages.length, pageCount),
         warnings: response.warnings,
       });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       setIsWorking(false);
       setError(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [direction, isWorking, pageCount, previewFile, resetOutput, selection]);
+  }, [
+    direction,
+    isWorking,
+    pageCount,
+    previewFile,
+    resetOutput,
+    selection,
+    requestFocus,
+  ]);
 
   const shownError = error ?? checked.error;
   const shownDetail = error ? errorDetail : checked.errorDetail;
@@ -320,12 +333,19 @@ export default function PdfRotateTool() {
                   </ToolAction>
                 )}
                 {(file || result || shownError) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}
@@ -418,7 +438,7 @@ export default function PdfRotateTool() {
                   <ToolMeta>{formatBytes(result.size)}</ToolMeta>
                 </div>
                 <Button asChild>
-                  <a href={result.url} download={result.name}>
+                  <a ref={resultRef} href={result.url} download={result.name}>
                     <FontAwesomeIcon
                       icon={faDownload}
                       className="h-3 w-3"

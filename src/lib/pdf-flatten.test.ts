@@ -3,6 +3,7 @@ import {
   buildFlattenArgs,
   describeFlatten,
   flattenedFileName,
+  refuseUnflattened,
 } from "./pdf-flatten";
 
 describe("pdf-flatten", () => {
@@ -18,21 +19,103 @@ describe("pdf-flatten", () => {
 
   it("describes the result", () => {
     expect(describeFlatten(undefined)).toMatch(/had no form fields/);
-    expect(describeFlatten({ fields: 0, generated: 0 })).toMatch(
+    expect(describeFlatten({ fields: 0, generated: 0, remaining: 0 })).toMatch(
       /had no form fields/,
     );
-    expect(describeFlatten({ fields: 1, generated: 0 })).toBe(
+    expect(describeFlatten({ fields: 1, generated: 0, remaining: 0 })).toBe(
       "Flattened 1 form field into the page.",
     );
-    expect(describeFlatten({ fields: 4, generated: 2 })).toBe(
+    expect(describeFlatten({ fields: 4, generated: 2, remaining: 0 })).toBe(
       "Flattened 4 form fields into the page. 2 filled fields had no saved appearance, so text and list fields were redrawn from their values in a plain font.",
     );
-    expect(describeFlatten({ fields: 2, generated: 1 })).toMatch(
+    expect(describeFlatten({ fields: 2, generated: 1, remaining: 0 })).toMatch(
       /^Flattened 2 form fields into the page\. 1 filled field had no saved appearance, so/,
     );
   });
 
   it("names the output", () => {
     expect(flattenedFileName("form.pdf")).toBe("form-flattened.pdf");
+  });
+
+  it("refuses a run that left form fields behind", () => {
+    const output = {
+      ok: true as const,
+      bytes: new Uint8Array([1]),
+      warnings: [],
+    };
+    const clean = {
+      ...output,
+      info: { fields: 2, generated: 0, remaining: 0 },
+    };
+    expect(refuseUnflattened(clean)).toBe(clean);
+    expect(refuseUnflattened(output)).toBe(output);
+    const left = refuseUnflattened({
+      ...output,
+      info: { fields: 3, generated: 0, remaining: 2 },
+    });
+    expect(left).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^2 form fields have no saved appearance/),
+    });
+    const failure = {
+      ok: false as const,
+      code: "damaged" as const,
+      message: "x",
+      detail: "",
+    };
+    expect(refuseUnflattened(failure)).toBe(failure);
+  });
+
+  it("refuses fields it would draw wrongly, naming them", () => {
+    const refused = refuseUnflattened({
+      ok: true,
+      bytes: new Uint8Array([1]),
+      warnings: [],
+      info: {
+        fields: 6,
+        generated: 0,
+        remaining: 0,
+        unsupported: [
+          { name: "agree", reason: "button" },
+          { name: "toppings", reason: "multi-select" },
+          { name: "city", reason: "characters", character: "中" },
+          { name: "street", reason: "characters", character: "é" },
+          { name: "zip", reason: "characters", character: "Ж" },
+          { name: "notes", reason: "characters", character: "ß" },
+        ],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    const message = refused.ok ? "" : refused.message;
+    expect(message).toMatch(/^This form cannot be flattened without losing/);
+    expect(message).toContain(
+      "“agree” is a ticked box with no saved appearance",
+    );
+    expect(message).toContain("“toppings” is a list with several items chosen");
+    // Three names, then a count.
+    expect(message).toContain(
+      "“city”, “street”, “zip” and 1 more hold characters such as “中”",
+    );
+  });
+
+  it("reports comments left as annotations", () => {
+    expect(
+      describeFlatten({
+        fields: 1,
+        generated: 0,
+        remaining: 0,
+        annotations: 2,
+      }),
+    ).toMatch(
+      /^Flattened 1 form field into the page\. 2 comments or other annotations have no saved appearance to draw, so they were left as annotations/,
+    );
+    expect(
+      describeFlatten({
+        fields: 0,
+        generated: 0,
+        remaining: 0,
+        annotations: 1,
+      }),
+    ).toMatch(/had no form fields.* 1 comment or other annotation has/);
   });
 });

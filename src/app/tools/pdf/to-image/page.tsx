@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import type { PdfDocumentProxy } from "@/hooks/usePdfDocument";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import { summarizePages } from "@/lib/pdf-split";
 import {
   archiveFileName,
@@ -151,9 +152,12 @@ export default function PdfToImageTool() {
   const [isZipping, setIsZipping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ConvertResult | null>(null);
+  const [resultRef, requestFocus] = useFocusResult<HTMLElement>();
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const documentRef = useRef<PdfDocumentProxy | null>(null);
   const urlsRef = useRef<string[]>([]);
   /** The run in flight, so a new one waits for it to stop drawing. */
@@ -287,6 +291,7 @@ export default function PdfToImageTool() {
       }
       setProgress(null);
       setResult({ images, reducedPages });
+      requestFocus();
     } catch (e) {
       if (attempt !== attemptRef.current) return;
       // Pages drawn before the failure have no result to download from.
@@ -307,6 +312,7 @@ export default function PdfToImageTool() {
     resetOutput,
     revokeUrls,
     selection,
+    requestFocus,
   ]);
 
   /** Stored, not deflated: PNG and JPEG are already compressed. */
@@ -464,12 +470,19 @@ export default function PdfToImageTool() {
                   </ToolAction>
                 )}
                 {(file || result || shownError) && (
-                  <ToolAction icon={faXmark} onClick={() => selectFile(null)}>
+                  <ToolAction
+                    icon={faXmark}
+                    onClick={() => {
+                      selectFile(null);
+                      focusChooser();
+                    }}
+                  >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => selectFile(first ?? null)}
@@ -552,6 +565,7 @@ export default function PdfToImageTool() {
               <ToolFieldHeader label="Images">
                 {result.images.length > 1 && (
                   <Button
+                    ref={resultRef as React.Ref<HTMLButtonElement>}
                     type="button"
                     variant="outline"
                     size="sm"
@@ -571,7 +585,7 @@ export default function PdfToImageTool() {
                 className="max-h-[420px] divide-y divide-border overflow-y-auto rounded-md border border-border bg-muted/25"
                 data-slot="pdf-image-results"
               >
-                {result.images.map((image) => (
+                {result.images.map((image, index) => (
                   <li
                     key={image.name}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
@@ -587,6 +601,11 @@ export default function PdfToImageTool() {
                     </div>
                     <Button asChild variant="ghost" size="sm">
                       <a
+                        ref={
+                          result.images.length === 1 && index === 0
+                            ? (resultRef as React.Ref<HTMLAnchorElement>)
+                            : undefined
+                        }
                         href={image.url}
                         download={image.name}
                         aria-label={`Download page ${image.page}`}

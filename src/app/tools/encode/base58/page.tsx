@@ -30,7 +30,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import {
   type Base58TextEncoding,
@@ -49,7 +49,6 @@ const variantOptions = [
 ] as const;
 
 export default function Base58Tool() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
@@ -137,13 +136,14 @@ export default function Base58Tool() {
     void processInput(output, nextMode, encoding, variant);
   }, [encoding, mode, output, processInput, setInput, variant]);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setInput(text);
       void processInput(text, mode, encoding, variant);
-    }
-  }, [encoding, mode, processInput, readText, setInput, variant]);
+    },
+    [encoding, mode, processInput, setInput, variant],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   // Bump the sequence counter to discard results from any in-flight async
   // conversion that may resolve after the UI has been cleared.

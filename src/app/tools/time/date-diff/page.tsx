@@ -104,27 +104,44 @@ export default function DateCalculator() {
           ? "The result falls outside the years 1 to 9999."
           : null;
 
+  // An end before the start is a difference backwards: every row carries
+  // the sign once, in front of the whole duration, and the announcement says
+  // it in words. A zero duration has no sign, and no row leads with a zero
+  // unit ("−0 weeks and 1 day" reads as nothing backwards).
+  const signed = (text: string, zero: boolean) =>
+    diff?.negative && !zero ? `−${text}` : text;
+  const weeks = diff
+    ? diff.weeks === 0
+      ? plural(diff.weekDays, "day")
+      : `${plural(diff.weeks, "week")}${diff.weekDays ? ` and ${plural(diff.weekDays, "day")}` : ""}`
+    : "";
   const rows = diff
     ? [
         {
           label: "Difference",
-          value: `${diff.negative ? "−" : ""}${describeDifference(diff)}`,
+          value: signed(describeDifference(diff), diff.totalDays === 0),
         },
-        { label: "Total days", value: plural(diff.totalDays, "day") },
+        {
+          label: "Total days",
+          value: signed(plural(diff.totalDays, "day"), diff.totalDays === 0),
+        },
         {
           label: "Weeks",
-          value: `${plural(diff.weeks, "week")}${diff.weekDays ? ` and ${plural(diff.weekDays, "day")}` : ""}`,
+          value: signed(weeks, diff.totalDays === 0),
         },
         {
           label: "Business days",
-          value: plural(diff.businessDays, "day"),
+          value: signed(
+            plural(diff.businessDays, "day"),
+            diff.businessDays === 0,
+          ),
         },
       ]
     : [];
 
   const announcement = useAnnouncement(
     diff
-      ? `${describeDifference(diff)}, ${plural(diff.totalDays, "day")} in total.`
+      ? `${describeDifference(diff)}${diff.negative ? " before the start date" : ""}, ${plural(diff.totalDays, "day")} in total.`
       : shifted && shiftedValid
         ? `${formatLongDate(shifted.date)}.`
         : "",
@@ -142,17 +159,32 @@ export default function DateCalculator() {
       <ToolCard>
         <ToolOptionsBar
           primary={
-            <ToolbarGroup label="Calculate">
-              <SegmentedControl
-                value={mode}
-                onChange={setMode}
-                ariaLabel="Calculation"
-                options={[
-                  { value: "between", label: "Between dates" },
-                  { value: "shift", label: "Add / subtract" },
-                ]}
-              />
-            </ToolbarGroup>
+            <>
+              <ToolbarGroup label="Calculate">
+                <SegmentedControl
+                  value={mode}
+                  onChange={setMode}
+                  ariaLabel="Calculation"
+                  options={[
+                    { value: "between", label: "Between dates" },
+                    { value: "shift", label: "Add / subtract" },
+                  ]}
+                />
+              </ToolbarGroup>
+              {mode === "shift" && (
+                <ToolbarGroup label="Direction">
+                  <SegmentedControl
+                    value={direction}
+                    onChange={setDirection}
+                    ariaLabel="Add or subtract"
+                    options={[
+                      { value: "add", label: "Add" },
+                      { value: "subtract", label: "Subtract" },
+                    ]}
+                  />
+                </ToolbarGroup>
+              )}
+            </>
           }
         >
           {mode === "between" ? (
@@ -220,27 +252,21 @@ export default function DateCalculator() {
               </section>
             ) : (
               <section>
-                <ToolFieldHeader label="Amount" htmlFor="date-amount" />
-                <div className="flex items-center gap-2">
-                  <SegmentedControl
-                    value={direction}
-                    onChange={setDirection}
-                    ariaLabel="Add or subtract"
-                    options={[
-                      { value: "add", label: "Add" },
-                      { value: "subtract", label: "Subtract" },
-                    ]}
-                  />
-                  <Input
-                    id="date-amount"
-                    type="text"
-                    inputMode="numeric"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="h-10 w-28 font-mono"
-                    spellCheck={false}
-                  />
-                </div>
+                <ToolFieldHeader
+                  label={
+                    direction === "add" ? "Amount to Add" : "Amount to Subtract"
+                  }
+                  htmlFor="date-amount"
+                />
+                <Input
+                  id="date-amount"
+                  type="text"
+                  inputMode="numeric"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="h-10 w-28 font-mono"
+                  spellCheck={false}
+                />
               </section>
             )}
           </div>

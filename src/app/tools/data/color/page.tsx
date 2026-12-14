@@ -24,7 +24,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import {
   contrastRatio,
@@ -116,7 +116,6 @@ function ContrastRow({
 }
 
 export default function ColorConverter() {
-  const { readText, pasteError } = useClipboard();
   const [{ input }, { setInput, handleClear }] = useToolState();
 
   const [paletteCount, setPaletteCount] = useState("6");
@@ -156,15 +155,14 @@ export default function ColorConverter() {
     [setInput],
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError: pasteErrorInput } = useGuardedPaste(
+    input,
+    setInput,
+  );
 
-  const handlePasteBackground = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setBackground(text);
-  }, [readText]);
+  const { paste: handlePasteBackground, pasteError: pasteErrorBackground } =
+    useGuardedPaste(background, setBackground);
+  const pasteError = pasteErrorInput || pasteErrorBackground;
 
   const clearBackground = useCallback(() => {
     setBackground("");

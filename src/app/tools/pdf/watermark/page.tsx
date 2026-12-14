@@ -1,13 +1,16 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faDroplet } from "@fortawesome/free-solid-svg-icons/faDroplet";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useRef, useState } from "react";
-import { AlertBox } from "@/components/AlertBox";
+import {
+  AlertBox,
+  EngineErrorAlert,
+  EngineWarningsAlert,
+} from "@/components/AlertBox";
 import {
   SegmentedControl,
   ToolbarGroup,
@@ -17,6 +20,7 @@ import { FileDropZone } from "@/components/tool/FileDropZone";
 import {
   ToolAction,
   ToolActions,
+  ToolDownload,
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
@@ -24,6 +28,7 @@ import {
   ToolCard,
   ToolFootnote,
   ToolHeader,
+  ToolHint,
   ToolLabel,
   ToolLiveRegion,
   ToolMeta,
@@ -34,12 +39,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePdfStamp } from "@/hooks/usePdfStamp";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
-  encodeWinAnsi,
   formatBytes,
   MAX_PDF_BYTES,
   MAX_STAMP_TEXT,
-  unsupportedCharacterMessage,
+  stampTextProblem,
   type WatermarkColor,
   type WatermarkOptions,
   type WatermarkSize,
@@ -81,6 +86,8 @@ export default function PdfWatermarkTool() {
   const [color, setColor] = useState<WatermarkColor>("gray");
   const [opacity, setOpacity] = useState("0.3");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
 
   /** Every setting change drops a result made with the old settings. */
   const change =
@@ -90,14 +97,10 @@ export default function PdfWatermarkTool() {
       resetOutput();
     };
 
-  const textError = useMemo(() => {
-    if (text.trim() === "") return null;
-    if (text.length > MAX_STAMP_TEXT) {
-      return `Keep the watermark under ${MAX_STAMP_TEXT} characters.`;
-    }
-    const encoded = encodeWinAnsi(text);
-    return encoded.ok ? null : unsupportedCharacterMessage(encoded.character);
-  }, [text]);
+  const textError = useMemo(
+    () => (text.trim() === "" ? null : stampTextProblem(text.trim())),
+    [text],
+  );
 
   const options: WatermarkOptions | null =
     text.trim() === "" || textError
@@ -115,7 +118,10 @@ export default function PdfWatermarkTool() {
     void stamp.run({
       suffix: "watermarked",
       opacity: options.opacity,
-      contents: (sizes) => sizes.map((page) => watermarkContent(page, options)),
+      contents: (sizes) => ({
+        ok: true,
+        contents: sizes.map((page) => watermarkContent(page, options)),
+      }),
       summary: (count) =>
         `Watermarked ${count === 1 ? "the page" : `all ${count} pages`} with “${options.text}”.`,
     });
@@ -127,7 +133,7 @@ export default function PdfWatermarkTool() {
   else if (stamp.error)
     liveMessage = `Could not watermark the PDF. ${stamp.error}`;
   else if (stamp.result)
-    liveMessage = `${stamp.result.summary} ${stamp.result.name} is ready to download.`;
+    liveMessage = `${stamp.result.summary} ${stamp.result.name} is ready to download.${stamp.result.warnings.length > 0 ? " qpdf reported problems with the file; see the warnings." : ""}`;
   else if (stamp.ready)
     liveMessage = `PDF loaded. ${stamp.pageCount} ${stamp.pageCount === 1 ? "page" : "pages"}.`;
 
@@ -187,42 +193,28 @@ export default function PdfWatermarkTool() {
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
+          {/* Not one of the live region's states, so it announces itself. */}
           {textError && (
-            <AlertBox variant="error" role="presentation">
+            <AlertBox variant="error">
               <span>{textError}</span>
             </AlertBox>
           )}
           {stamp.error && (
-            <AlertBox variant="error" role="presentation">
-              <span>{stamp.error}</span>
-              {stamp.errorDetail && (
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-sm">
-                    Engine output
-                  </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
-                    {stamp.errorDetail}
-                  </pre>
-                </details>
-              )}
-            </AlertBox>
+            <EngineErrorAlert
+              message={stamp.error}
+              detail={stamp.errorDetail}
+            />
           )}
           {stamp.result && (
             <AlertBox variant="success" role="presentation">
               <span>{stamp.result.summary}</span>
             </AlertBox>
           )}
-          {stamp.result && stamp.result.warnings.length > 0 && (
-            <AlertBox variant="warn" role="presentation">
-              <span className="font-medium">
-                qpdf reported problems while stamping
-              </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
-                {stamp.result.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </AlertBox>
+          {stamp.result && (
+            <EngineWarningsAlert
+              title="qpdf reported problems while stamping"
+              warnings={stamp.result.warnings}
+            />
           )}
         </ToolStatusStack>
 
@@ -247,13 +239,17 @@ export default function PdfWatermarkTool() {
                 {(stamp.file || stamp.error) && (
                   <ToolAction
                     icon={faXmark}
-                    onClick={() => stamp.selectFile(null)}
+                    onClick={() => {
+                      stamp.selectFile(null);
+                      focusChooser();
+                    }}
                   >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => stamp.selectFile(first ?? null)}
@@ -283,11 +279,15 @@ export default function PdfWatermarkTool() {
                 id="watermark-text"
                 value={text}
                 onChange={(e) => change(setText)(e.target.value)}
-                maxLength={MAX_STAMP_TEXT}
                 placeholder="CONFIDENTIAL"
+                aria-describedby="watermark-text-hint"
                 className="h-10"
                 spellCheck={false}
               />
+              <ToolHint id="watermark-text-hint">
+                Up to {MAX_STAMP_TEXT} characters. Long text is drawn smaller so
+                it stays on the page.
+              </ToolHint>
             </div>
 
             <ToolActions>
@@ -307,35 +307,23 @@ export default function PdfWatermarkTool() {
           </form>
 
           {stamp.result && (
-            <div>
-              <ToolLabel>Watermarked PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {stamp.result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(stamp.result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a href={stamp.result.url} download={stamp.result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Watermarked PDF"
+              href={stamp.result.url}
+              name={stamp.result.name}
+              meta={formatBytes(stamp.result.size)}
+              linkRef={stamp.resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
 
       <ToolFootnote>
-        The watermark is drawn over each page, centred on the page as you see
-        it, in bold Helvetica, which every PDF reader has. Western European
-        (Latin) characters only. It is a visible mark, not protection: it can be
+        The watermark is drawn over each page, centred on the visible page as
+        you see it, in bold Helvetica, which every PDF reader has: up to{" "}
+        {MAX_STAMP_TEXT} Western European (Latin) characters, sized to stay on
+        the page. At high opacity or a large size it can hide what is under it,
+        so check the result. It is a visible mark, not protection: it can be
         removed with PDF editing software, and the original text underneath
         stays selectable. Password-protected PDFs must be unlocked first. It
         runs locally through a WebAssembly build of qpdf, and no bytes are sent

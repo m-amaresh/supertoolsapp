@@ -74,6 +74,7 @@ export function ToolOptionsBar({
 
   return (
     <div
+      data-slot="tool-options-bar"
       className={cn(
         "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted/30 px-4 py-3 sm:gap-x-6",
         className,

@@ -31,7 +31,8 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useAttempt } from "@/hooks/useAttempt";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
@@ -48,11 +49,12 @@ type Mode = "encode" | "decode";
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function HexTool() {
-  const { readText, pasteError } = useClipboard();
   const [
     { input, output, error },
     { setInput, setOutput, setError, handleClear },
   ] = useToolState();
+  // Edits, Paste, mode changes and Clear abandon a file still being read.
+  const source = useAttempt();
 
   const [mode, setMode] = useState<Mode>("encode");
 
@@ -73,6 +75,7 @@ export default function HexTool() {
       nextEncoding: TextEncodingMode,
       nextUppercase?: boolean,
     ) => {
+      source.invalidate();
       const useUppercase = nextUppercase ?? uppercase;
 
       setInput(text);
@@ -107,13 +110,26 @@ export default function HexTool() {
         setError(e instanceof Error ? e.message : "Failed to process");
       }
     },
-    [uppercase, setError, setInput, setOutput],
+    [source, uppercase, setError, setInput, setOutput],
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) process(text, mode, encoding);
-  }, [readText, encoding, mode, process]);
+  const applyPaste = useCallback(
+    (text: string) => {
+      process(text, mode, encoding);
+    },
+    [encoding, mode, process],
+  );
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, applyPaste);
+
+  const clearAll = useCallback(() => {
+    source.invalidate();
+    cancelPaste();
+    handleClear();
+  }, [cancelPaste, handleClear, source]);
 
   const handleSwap = useCallback(() => {
     if (!output) return;
@@ -136,19 +152,23 @@ export default function HexTool() {
         return;
       }
 
+      const attempt = source.begin();
+      cancelPaste();
       try {
         const hex = await fileToHex(file, { uppercase });
+        if (!source.isCurrent(attempt)) return;
         setMode("encode");
         setInput("");
         setOutput(hex);
         setError(null);
       } catch (e) {
+        if (!source.isCurrent(attempt)) return;
         setError(e instanceof Error ? e.message : "Failed to read file");
       } finally {
         inputElement.value = "";
       }
     },
-    [uppercase, setError, setInput, setOutput],
+    [cancelPaste, source, uppercase, setError, setInput, setOutput],
   );
 
   return (
@@ -233,7 +253,7 @@ export default function HexTool() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input || output ? clearAll : undefined}
               >
                 <UploadAction onChange={handleUpload} />
               </InputActions>

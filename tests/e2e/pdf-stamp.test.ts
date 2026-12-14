@@ -3,40 +3,30 @@ import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolveChromiumPath } from "./chromium";
-import { makeMixedPdf, makePdf } from "./make-pdf";
-import { blobsOfType, recordBlobs, runQpdf } from "./pdf-helpers";
+import { makeBoxedPdf, makeMixedPdf, makePdf } from "./make-pdf";
+import {
+  blobsOfType,
+  recordBlobs,
+  runQpdf,
+  type VisibleText,
+  visibleText,
+} from "./pdf-helpers";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
  * Drives Add Page Numbers and Add Watermark to real results under the
- * production CSP, and inspects the output with the real qpdf.
+ * production CSP, and reads the output the way a viewer does, with pdf.js.
  *
- * The stamp is a PDF the page writes and qpdf overlays. qpdf scales an
- * overlay page that does not match its target, so every overlay here must be
- * placed at scale 1: that proves each stamp page was built at its target's
- * displayed size, rotated pages included.
+ * Searching the raw file for the stamp's text is not enough: the first
+ * design (qpdf's --overlay) kept every string in the file while moving the
+ * page's own content off the visible page. So each check compares where
+ * text is *displayed*, before and after, page by page.
  */
 
 const RUN_TIMEOUT = 60_000;
 
-/** Each page's overlay placement matrix and the stamp text it draws. */
-async function stampsOf(pdf: Uint8Array) {
-  const run = await runQpdf({ "in.pdf": pdf }, [
-    "--qdf",
-    "--object-streams=disable",
-    "--",
-    "in.pdf",
-    "out.pdf",
-  ]);
-  if (!run.out) throw new Error(run.output);
-  const text = Buffer.from(run.out).toString("latin1");
-  const pages = text.split(/%% Page \d+\n/).slice(1).length;
-  const matrices = [...text.matchAll(/([-\d. ]+) cm\s*\n?\s*\/Fx\w* Do/g)].map(
-    (m) => m[1].trim().split(/\s+/).map(Number),
-  );
-  const strings = [...text.matchAll(/\(([^()]*)\) Tj/g)].map((m) => m[1]);
-  return { pages, matrices, strings, text };
-}
+/** Helvetica's descender at 10 pt above the 28 pt margin, from the bottom. */
+const BOTTOM_BASELINE = 28 + 2.07;
 
 describe("pdf stamping", () => {
   let server: RunningServer;
@@ -94,18 +84,46 @@ describe("pdf stamping", () => {
     return pdf;
   }
 
-  function expectUnscaled(matrices: number[][]) {
-    for (const [a, b] of matrices) {
-      expect(Math.hypot(a, b)).toBeCloseTo(1, 5);
-    }
+  /** Focus lands on the result's Download link once the run succeeds. */
+  async function expectDownloadFocused() {
+    await page.waitForFunction(
+      () => document.activeElement?.textContent?.trim() === "Download",
+      undefined,
+      { timeout: 5_000 },
+    );
+  }
+
+  const find = (items: VisibleText[], str: string) => {
+    const found = items.find((item) => item.str === str);
+    if (!found) throw new Error(`no "${str}" in ${JSON.stringify(items)}`);
+    return found;
+  };
+
+  /** Every piece of text the original showed is displayed where it was. */
+  function expectOriginalUntouched(
+    before: Awaited<ReturnType<typeof visibleText>>,
+    after: Awaited<ReturnType<typeof visibleText>>,
+  ) {
+    expect(after).toHaveLength(before.length);
+    before.forEach((original, index) => {
+      expect(after[index].width).toBeCloseTo(original.width, 3);
+      expect(after[index].height).toBeCloseTo(original.height, 3);
+      for (const item of original.items) {
+        const now = find(after[index].items, item.str);
+        expect(now.visible, `${item.str} on page ${index + 1}`).toBe(true);
+        expect(now.x).toBeCloseTo(item.x, 1);
+        expect(now.y).toBeCloseTo(item.y, 1);
+      }
+    });
   }
 
   it(
     "numbers every page of a mixed document at its own size",
     async () => {
-      await open("/tools/pdf/page-numbers", makeMixedPdf());
+      const input = makeMixedPdf();
+      await open("/tools/pdf/page-numbers", input);
       expect(
-        await page.getByText("First page reads “Page 1 of 3”").count(),
+        await page.getByText("First numbered page reads “Page 1 of 3”").count(),
       ).toBe(1);
       await page.getByRole("button", { name: "Add page numbers" }).click();
       await waitForLive(/ready to download/);
@@ -113,21 +131,43 @@ describe("pdf stamping", () => {
       await expect(
         page.getByRole("link", { name: "Download" }).getAttribute("download"),
       ).resolves.toBe("doc-numbered.pdf");
+      await expectDownloadFocused();
 
-      const { pages, matrices, strings } = await stampsOf(await lastPdf());
-      expect(pages).toBe(3);
-      expect(matrices.length).toBeGreaterThanOrEqual(3);
-      expectUnscaled(matrices);
-      // The rotated page's stamp is turned to match it.
-      expect(
-        matrices.some((m) => m.slice(0, 4).join() === [0, 1, -1, 0].join()),
-      ).toBe(true);
-      for (const label of ["Page 1 of 3", "Page 2 of 3", "Page 3 of 3"]) {
-        expect(strings).toContain(label);
-      }
-      // The original content is still there.
-      for (const label of ["M1", "M2", "M3"]) expect(strings).toContain(label);
+      const output = await lastPdf();
+      const before = await visibleText(input);
+      const after = await visibleText(output);
+      expectOriginalUntouched(before, after);
+      // Bottom centre of each page as displayed, the turned page included.
+      after.forEach((shown, index) => {
+        const stamp = find(shown.items, `Page ${index + 1} of 3`);
+        expect(stamp.visible).toBe(true);
+        expect(shown.height - stamp.y).toBeCloseTo(BOTTOM_BASELINE, 0);
+        expect(stamp.x).toBeGreaterThan(shown.width / 2 - 40);
+        expect(stamp.x).toBeLessThan(shown.width / 2);
+      });
       expect(pageErrors).toEqual([]);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "keeps the page's own content in place on offset and trimmed pages",
+    async () => {
+      const input = makeBoxedPdf();
+      await open("/tools/pdf/page-numbers", input);
+      await page.getByRole("button", { name: "Add page numbers" }).click();
+      await waitForLive(/ready to download/);
+
+      const before = await visibleText(input);
+      const after = await visibleText(await lastPdf());
+      expectOriginalUntouched(before, after);
+      // The stamp is laid out on the visible page at full size: a stamp
+      // scaled to the TrimBox would sit a third of the way up a small box.
+      after.forEach((shown, index) => {
+        const stamp = find(shown.items, `Page ${index + 1} of 4`);
+        expect(stamp.visible, `page ${index + 1}`).toBe(true);
+        expect(shown.height - stamp.y).toBeCloseTo(BOTTOM_BASELINE, 0);
+      });
     },
     RUN_TIMEOUT,
   );
@@ -140,32 +180,100 @@ describe("pdf stamping", () => {
       await page.getByRole("option", { name: "Custom…" }).click();
       await page.locator("#page-numbers-template").fill("Draft (v2) · {n}");
       await page.getByRole("checkbox", { name: "Skip first page" }).click();
+      expect(
+        await page
+          .getByText("First numbered page reads “Draft (v2) · 1”")
+          .count(),
+      ).toBe(1);
       await page.getByRole("button", { name: "Add page numbers" }).click();
       await waitForLive(/ready to download/);
-      expect(await liveText()).toMatch(/Numbered 2 pages, leaving the first/);
+      expect(await liveText()).toMatch(
+        /Numbered 2 pages, leaving the first page unnumbered/,
+      );
 
-      const { text, matrices } = await stampsOf(await lastPdf());
-      // Parentheses are escaped and · is written as its WinAnsi byte, 267.
-      expect(text).toContain("(Draft \\(v2\\) \\267 1) Tj");
-      expect(text).toContain("(Draft \\(v2\\) \\267 2) Tj");
-      expect(text).not.toContain("\\267 3) Tj");
-      expectUnscaled(matrices);
+      const pages = await visibleText(await lastPdf());
+      const strings = pages.map((shown) => shown.items.map((i) => i.str));
+      expect(strings[0]).toEqual(["P1"]);
+      expect(strings[1]).toContain("Draft (v2) · 1");
+      expect(strings[2]).toContain("Draft (v2) · 2");
     },
     RUN_TIMEOUT,
   );
 
   it(
-    "refuses text the standard fonts cannot show",
+    "refuses text the standard fonts cannot show, in an alert",
     async () => {
       await open("/tools/pdf/page-numbers", makePdf("P", 1));
       await page.getByRole("combobox", { name: "Format" }).click();
       await page.getByRole("option", { name: "Custom…" }).click();
       await page.locator("#page-numbers-template").fill("Стр. {n}");
+      // The footnote names the same limit, so look in the alert only.
+      await expect
+        .poll(() =>
+          page
+            .getByRole("alert")
+            .filter({ hasText: /cannot be stamped: the standard PDF fonts/ })
+            .count(),
+        )
+        .toBe(1);
       expect(
         await page
-          .getByText(/Western European \(Latin\) characters only\./)
+          .getByRole("button", { name: "Add page numbers" })
+          .isDisabled(),
+      ).toBe(true);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "reports pasted text over the limit instead of cutting it short",
+    async () => {
+      await open("/tools/pdf/watermark", makePdf("P", 1));
+      const field = page.locator("#watermark-text");
+      await field.fill("x".repeat(121));
+      expect(await field.inputValue()).toHaveLength(121);
+      await expect(
+        page
+          .getByRole("alert")
+          .filter({ hasText: /\(it has 121\)/ })
           .count(),
-      ).toBeGreaterThan(0);
+      ).resolves.toBe(1);
+      expect(
+        await page.getByRole("button", { name: "Add watermark" }).isDisabled(),
+      ).toBe(true);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "names a page too narrow for its number and offers no file",
+    async () => {
+      await open("/tools/pdf/page-numbers", makePdf("P", 2));
+      await page.getByRole("combobox", { name: "Format" }).click();
+      await page.getByRole("option", { name: "Custom…" }).click();
+      await page
+        .locator("#page-numbers-template")
+        .fill(`${"W".repeat(40)} {n}`);
+      await page.getByRole("button", { name: "Add page numbers" }).click();
+      await waitForLive(/Could not number the PDF\. Page 1 cannot fit/);
+      await expect(
+        page.getByRole("link", { name: "Download" }).count(),
+      ).resolves.toBe(0);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "will not skip the only page of a one-page PDF",
+    async () => {
+      await open("/tools/pdf/page-numbers", makePdf("P", 1));
+      await page.getByRole("checkbox", { name: "Skip first page" }).click();
+      await expect(
+        page
+          .getByRole("alert")
+          .filter({ hasText: /leaves nothing to number/ })
+          .count(),
+      ).resolves.toBe(1);
       expect(
         await page
           .getByRole("button", { name: "Add page numbers" })
@@ -178,20 +286,34 @@ describe("pdf stamping", () => {
   it(
     "watermarks every page with the chosen opacity",
     async () => {
-      await open("/tools/pdf/watermark", makeMixedPdf());
+      const input = makeBoxedPdf();
+      await open("/tools/pdf/watermark", input);
       await page.locator("#watermark-text").fill("DRAFT");
       await page.getByRole("button", { name: "Add watermark" }).click();
       await waitForLive(/ready to download/);
-      expect(await liveText()).toMatch(/Watermarked all 3 pages with “DRAFT”/);
+      expect(await liveText()).toMatch(/Watermarked all 4 pages with “DRAFT”/);
       await expect(
         page.getByRole("link", { name: "Download" }).getAttribute("download"),
       ).resolves.toBe("doc-watermarked.pdf");
+      await expectDownloadFocused();
 
-      const { matrices, strings, text } = await stampsOf(await lastPdf());
-      expect(matrices.length).toBeGreaterThanOrEqual(3);
-      expectUnscaled(matrices);
-      expect(strings.filter((s) => s === "DRAFT")).toHaveLength(3);
-      expect(text).toMatch(/\/ca 0\.3/);
+      const output = await lastPdf();
+      const after = await visibleText(output);
+      expectOriginalUntouched(await visibleText(input), after);
+      for (const shown of after) {
+        expect(find(shown.items, "DRAFT").visible).toBe(true);
+      }
+      // The opacity is the stamp's own graphics state.
+      const qdf = await runQpdf({ "in.pdf": output }, [
+        "--qdf",
+        "--object-streams=disable",
+        "--",
+        "in.pdf",
+        "out.pdf",
+      ]);
+      expect(Buffer.from(qdf.out ?? []).toString("latin1")).toMatch(
+        /\/ca 0\.3/,
+      );
       expect(pageErrors).toEqual([]);
     },
     RUN_TIMEOUT,

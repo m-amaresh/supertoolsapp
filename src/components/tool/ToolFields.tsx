@@ -1,6 +1,7 @@
 "use client";
 
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons/faTriangleExclamation";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -8,7 +9,7 @@ import type * as React from "react";
 import { createContext, useContext, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ToolLabel } from "./ToolScaffold";
+import { ToolLabel, ToolMeta } from "./ToolScaffold";
 
 /*
  * Layout rules every tool follows, so controls are always where users expect:
@@ -226,5 +227,53 @@ export function ToolOutdatedNote({ children }: ToolOutdatedNoteProps) {
       />
       <span>{children}</span>
     </p>
+  );
+}
+
+interface ToolDownloadProps {
+  /** What the file is: "Numbered PDF". */
+  label: React.ReactNode;
+  href: string;
+  /** The file's name, shown and used as the download name. */
+  name: string;
+  /** Size and other facts about the file. */
+  meta?: React.ReactNode;
+  /** The Download link; a manual tool focuses it after a successful run. */
+  linkRef?: React.Ref<HTMLAnchorElement>;
+}
+
+/**
+ * A file result: its name and size beside one Download link. Long names
+ * wrap inside the card rather than pushing it wider than the page.
+ */
+export function ToolDownload({
+  label,
+  href,
+  name,
+  meta,
+  linkRef,
+}: ToolDownloadProps) {
+  return (
+    <div>
+      <ToolLabel>{label}</ToolLabel>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col">
+          <span className="font-mono text-sm wrap-anywhere text-foreground">
+            {name}
+          </span>
+          {meta && <ToolMeta>{meta}</ToolMeta>}
+        </div>
+        <Button asChild>
+          <a ref={linkRef} href={href} download={name}>
+            <FontAwesomeIcon
+              icon={faDownload}
+              className="h-3 w-3"
+              aria-hidden="true"
+            />
+            Download
+          </a>
+        </Button>
+      </div>
+    </div>
   );
 }

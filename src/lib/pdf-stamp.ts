@@ -1,14 +1,23 @@
 /**
  * Stamp text onto every page of a PDF: page numbers and watermarks.
  *
- * The text is written into a separate one-page-per-page "stamp" PDF, which
- * qpdf lays over the document with `--overlay` (one run in the transform
- * worker). Verified against the bundled engine: qpdf maps each stamp page
- * onto the target page's visible box (its CropBox) at scale 1 when the sizes
- * match, and turns it to match the page's /Rotate. So each stamp page is built
- * unrotated at the size the page is *displayed* at, and its text is laid out
- * in display coordinates — "bottom centre" means the bottom of the page as
- * the reader sees it, whatever the page's rotation.
+ * Each page's stamp is a form XObject drawn after the page's own content,
+ * added through qpdf's JSON update (`--update-from-json`), so the output is
+ * still qpdf's. The page's original content streams are kept byte for byte,
+ * wrapped in q/Q so a graphics state they leave behind cannot shift the
+ * stamp.
+ *
+ * qpdf's own `--overlay` was the first design and is not usable: the bundled
+ * engine wraps the *original* page in a form clipped to its TrimBox and
+ * centres that in the MediaBox, so on a page whose CropBox or TrimBox is off
+ * centre the original content moves or is cut away, and the overlay itself
+ * is scaled to the TrimBox. Writing the content directly avoids both.
+ *
+ * Geometry comes from the page dictionaries themselves (read as JSON by the
+ * worker's `pages` operation): the visible box is the CropBox clipped to the
+ * MediaBox, and /Rotate turns it for display. Each stamp is laid out in
+ * display coordinates — "bottom centre" means the bottom of the page as the
+ * reader sees it — and its form's /Matrix maps that onto the page.
  *
  * Text uses the standard Helvetica fonts, which every PDF reader has, so
  * nothing is embedded. They cover WinAnsiEncoding (Western European Latin);
@@ -25,6 +34,7 @@ import {
   runTransform,
   TRANSFORM_INPUT_PATH,
   TRANSFORM_OUTPUT_PATH,
+  type TransformFailure,
   type TransformResult,
   type TransformWording,
 } from "./qpdf-transform";
@@ -35,9 +45,10 @@ export {
   validateTransformMetadata as validateRequestMetadata,
 } from "./qpdf-transform";
 
-/** Scratch path of the stamp PDF inside the worker's filesystem. */
-export const STAMP_PATH = "stamp.pdf";
+/** Scratch path of the JSON update inside the worker's filesystem. */
+export const STAMP_UPDATE_PATH = "stamp-update.json";
 
+/** Longest stamp text, in characters. */
 export const MAX_STAMP_TEXT = 120;
 
 /** A page as the reader sees it, in PDF points. */
@@ -95,8 +106,26 @@ export function unsupportedCharacterMessage(character: string): string {
   return `"${character}" cannot be stamped: the standard PDF fonts cover Western European (Latin) characters only.`;
 }
 
+/**
+ * Why `text` cannot be stamped, or null. Checks the full text as typed, so a
+ * pasted string over the limit is reported rather than cut short.
+ */
+export function stampTextProblem(text: string): string | null {
+  const length = [...text].length;
+  if (length > MAX_STAMP_TEXT) {
+    return `Keep the text to ${MAX_STAMP_TEXT} characters or fewer (it has ${length}).`;
+  }
+  const encoded = encodeWinAnsi(text);
+  return encoded.ok ? null : unsupportedCharacterMessage(encoded.character);
+}
+
+/** A number for a content stream or a JSON update: at most 3 decimals. */
+function round(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
 function num(value: number): string {
-  return String(Math.round(value * 1000) / 1000);
+  return String(round(value));
 }
 
 // ── Page numbers ──
@@ -143,6 +172,73 @@ export function pageNumberTexts(
   });
 }
 
+/** Helvetica's cap height and descender, in em. */
+const CAP_HEIGHT = 0.718;
+const DESCENDER = 0.207;
+
+/**
+ * How far Helvetica-Bold's glyphs for these codes can reach above and below
+ * the baseline, per point of font size. ASCII stays within the brackets and
+ * parentheses (0.734 up, 0.208 down); anything else may carry an accent or
+ * cedilla, so the font's bounding box (0.962, 0.228) is used.
+ */
+function verticalExtent(codes: number[]): { top: number; bottom: number } {
+  return codes.every((code) => code < 0x80)
+    ? { top: 0.734, bottom: 0.208 }
+    : { top: 0.962, bottom: 0.228 };
+}
+
+/**
+ * Why a page number cannot fit on a page of this size, or null: it must fit
+ * between the margins across, and its line between them down.
+ */
+export function pageNumberFitProblem(
+  text: string,
+  size: DisplayedSize,
+  fontSize: number,
+): string | null {
+  const encoded = encodeWinAnsi(text);
+  if (!encoded.ok) return unsupportedCharacterMessage(encoded.character);
+  const width = textWidth(encoded.codes, fontSize);
+  const room = size.width - 2 * STAMP_MARGIN;
+  if (width > room) {
+    return `“${text}” is ${Math.ceil(width)} pt wide at ${fontSize} pt, and a ${Math.floor(size.width)} pt wide page has room for ${Math.max(0, Math.floor(room))} pt. Use shorter text or a smaller size.`;
+  }
+  if (fontSize * (CAP_HEIGHT + DESCENDER) > size.height - 2 * STAMP_MARGIN) {
+    return `A ${Math.floor(size.height)} pt tall page is too short for ${fontSize} pt text inside the margins.`;
+  }
+  return null;
+}
+
+/**
+ * The page number content for every page, or the first page it cannot fit
+ * on. Pages left unnumbered get "".
+ */
+export function pageNumberContents(
+  sizes: DisplayedSize[],
+  options: PageNumberOptions,
+): { ok: true; contents: string[] } | { ok: false; message: string } {
+  const texts = pageNumberTexts(sizes.length, options);
+  const contents: string[] = [];
+  for (const [index, text] of texts.entries()) {
+    if (text === null) {
+      contents.push("");
+      continue;
+    }
+    const problem = pageNumberFitProblem(text, sizes[index], options.fontSize);
+    if (problem) {
+      return {
+        ok: false,
+        message: `Page ${index + 1} cannot fit its number. ${problem}`,
+      };
+    }
+    contents.push(
+      pageNumberContent(text, sizes[index], options.position, options.fontSize),
+    );
+  }
+  return { ok: true, contents };
+}
+
 /** Content stream that draws one page number. */
 export function pageNumberContent(
   text: string,
@@ -161,11 +257,12 @@ export function pageNumberContent(
       : horizontal === "right"
         ? size.width - STAMP_MARGIN - width
         : (size.width - width) / 2;
-  // Helvetica's cap height is 0.718 em; keep the capitals inside the margin.
+  // Keep the capitals inside the top margin, the descenders inside the
+  // bottom one.
   const y =
     vertical === "top"
-      ? size.height - STAMP_MARGIN - fontSize * 0.718
-      : STAMP_MARGIN;
+      ? size.height - STAMP_MARGIN - fontSize * CAP_HEIGHT
+      : STAMP_MARGIN + fontSize * DESCENDER;
   return `BT /F1 ${num(fontSize)} Tf 0 g ${num(x)} ${num(y)} Td ${pdfString(encoded.codes)} Tj ET\n`;
 }
 
@@ -198,9 +295,14 @@ const WATERMARK_SPAN: Record<WatermarkSize, number> = {
   large: 0.75,
 };
 
+/** The watermark keeps this share of the page clear at its edges. */
+const WATERMARK_FIT = 0.9;
+
 /**
  * Content stream that draws the watermark centred on the page, in bold,
- * sized to span a share of the page's diagonal (or width, when level).
+ * sized to span a share of the page's diagonal (or width, when level) and
+ * shrunk if needed so the whole text, turned to its angle, stays on the
+ * page: a single letter would otherwise grow taller than the page.
  */
 export function watermarkContent(
   size: DisplayedSize,
@@ -215,133 +317,455 @@ export function watermarkContent(
     : size.width;
   const unitWidth = textWidth(encoded.codes, 1, true);
   if (unitWidth === 0) return "";
-  const fontSize = (line * WATERMARK_SPAN[options.size]) / unitWidth;
-  const width = unitWidth * fontSize;
-  const capHeight = fontSize * 0.718;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  // Start of the baseline, so the text's centre lands on the page's centre.
-  const x = size.width / 2 - cos * (width / 2) + sin * (capHeight / 2);
-  const y = size.height / 2 - sin * (width / 2) - cos * (capHeight / 2);
+  // The text's box per point of font size, turned to the angle: everything
+  // a glyph can draw above and below the baseline, accents included.
+  const { top, bottom } = verticalExtent(encoded.codes);
+  const unitHeight = top + bottom;
+  const fontSize = Math.min(
+    (line * WATERMARK_SPAN[options.size]) / unitWidth,
+    (size.width * WATERMARK_FIT) / (unitWidth * cos + unitHeight * sin),
+    (size.height * WATERMARK_FIT) / (unitWidth * sin + unitHeight * cos),
+  );
+  const width = unitWidth * fontSize;
+  // How far the middle of that box sits above the baseline. Centring the
+  // cap height alone left a descender (g, y) hanging off a level watermark
+  // that was sized to fit.
+  const middle = (fontSize * (top - bottom)) / 2;
+  // Start of the baseline, so the box's centre lands on the page's centre.
+  const x = size.width / 2 - cos * (width / 2) + sin * middle;
+  const y = size.height / 2 - sin * (width / 2) - cos * middle;
   const [r, g, b] = WATERMARK_RGB[options.color];
   return `q /GS1 gs ${num(r)} ${num(g)} ${num(b)} rg BT /F2 1 Tf ${num(cos * fontSize)} ${num(sin * fontSize)} ${num(-sin * fontSize)} ${num(cos * fontSize)} ${num(x)} ${num(y)} Tm ${pdfString(encoded.codes)} Tj ET Q\n`;
 }
 
-// ── The stamp PDF ──
+// ── Page geometry, from qpdf's JSON ──
+
+/** A PDF value as qpdf's JSON v2 writes it: names "/X", references "5 0 R". */
+export type QpdfJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | QpdfJsonValue[]
+  | { [key: string]: QpdfJsonValue };
+
+type QpdfDict = { [key: string]: QpdfJsonValue };
+
+interface QpdfObject {
+  value?: QpdfJsonValue;
+  stream?: { dict: QpdfDict; data?: string };
+}
+
+/** What the worker's `pages` operation returns. */
+export interface StampPagesJson {
+  pages: { object: string }[];
+  qpdf: [{ maxobjectid: number }, Record<string, QpdfObject>];
+}
+
+const REFERENCE = /^\d+ \d+ R$/;
+
+function isReference(value: QpdfJsonValue | undefined): value is string {
+  return typeof value === "string" && REFERENCE.test(value);
+}
+
+function isDict(value: QpdfJsonValue | undefined): value is QpdfDict {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Inheritance is followed no further than this (it also stops a cycle). */
+const MAX_TREE_DEPTH = 64;
+
+/** A page's visible box in its own user space, and its display rotation. */
+export interface PageGeometry {
+  /** [left, bottom, right, top]: the CropBox clipped to the MediaBox. */
+  box: [number, number, number, number];
+  rotate: 0 | 90 | 180 | 270;
+  /**
+   * Points per user-space unit: the page's /UserUnit, 1 unless it sets one.
+   * A page with /UserUnit 3 is drawn three times larger than its box.
+   */
+  unit: number;
+}
 
 /**
- * A PDF with one page per entry, each unrotated at the given displayed size
- * and drawing the given content (an empty string leaves the page blank).
- * Fonts are referenced, not embedded: /F1 Helvetica and /F2 Helvetica-Bold,
- * both WinAnsiEncoding; /GS1 sets the fill opacity.
+ * The size a page is displayed at, in points: its box, turned by its
+ * rotation and scaled by its /UserUnit, so margins and font sizes are
+ * physical sizes on every page.
  */
-export function buildStampPdf(
-  pages: { size: DisplayedSize; content: string }[],
-  opacity = 1,
-): Uint8Array {
-  if (pages.length === 0) throw new Error("A stamp needs at least one page");
-  const objects: string[] = [];
-  const add = (body: string) => {
-    objects.push(body);
-    return objects.length;
-  };
-  const catalog = add("");
-  const tree = add("");
-  const helvetica = add(
-    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
-  );
-  const bold = add(
-    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>",
-  );
-  const alpha = Math.min(1, Math.max(0, opacity));
-  const state = add(`<</Type/ExtGState/ca ${num(alpha)}/CA ${num(alpha)}>>`);
-  const resources = `<</Font<</F1 ${helvetica} 0 R/F2 ${bold} 0 R>>/ExtGState<</GS1 ${state} 0 R>>>>`;
-  const kids: number[] = [];
-  for (const { size, content } of pages) {
-    const box = `[0 0 ${num(size.width)} ${num(size.height)}]`;
-    if (content) {
-      const stream = add(
-        `<</Length ${content.length}>>\nstream\n${content}endstream`,
-      );
-      kids.push(
-        add(
-          `<</Type/Page/Parent ${tree} 0 R/MediaBox${box}/Contents ${stream} 0 R/Resources${resources}>>`,
-        ),
-      );
-    } else {
-      kids.push(add(`<</Type/Page/Parent ${tree} 0 R/MediaBox${box}>>`));
+export function displayedSize(geometry: PageGeometry): DisplayedSize {
+  const [left, bottom, right, top] = geometry.box;
+  const width = (right - left) * geometry.unit;
+  const height = (top - bottom) * geometry.unit;
+  return geometry.rotate === 90 || geometry.rotate === 270
+    ? { width: height, height: width }
+    : { width, height };
+}
+
+/**
+ * The matrix from display coordinates in points (origin at the bottom left
+ * of the page as the reader sees it) to the page's user space. /Rotate turns
+ * the page clockwise for display, so this turns display space back, and
+ * /UserUnit scales points back to the page's units.
+ */
+export function displayMatrix(geometry: PageGeometry): number[] {
+  const [left, bottom, right, top] = geometry.box;
+  const k = 1 / geometry.unit;
+  switch (geometry.rotate) {
+    case 90:
+      return [0, k, -k, 0, right, bottom];
+    case 180:
+      return [-k, 0, 0, -k, right, top];
+    case 270:
+      return [0, -k, k, 0, left, top];
+    default:
+      return [k, 0, 0, k, left, bottom];
+  }
+}
+
+class StampJson {
+  readonly objects: Record<string, QpdfObject>;
+  constructor(json: StampPagesJson) {
+    const objects = json?.qpdf?.[1];
+    if (
+      !Array.isArray(json?.pages) ||
+      !objects ||
+      typeof objects !== "object"
+    ) {
+      throw new Error("qpdf did not describe the document's pages.");
     }
+    this.objects = objects;
   }
-  objects[catalog - 1] = `<</Type/Catalog/Pages ${tree} 0 R>>`;
-  objects[tree - 1] =
-    `<</Type/Pages/Kids[${kids.map((kid) => `${kid} 0 R`).join(" ")}]/Count ${kids.length}>>`;
 
-  // Content is ASCII (text is escaped), so string offsets are byte offsets.
-  let body = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  objects.forEach((object, index) => {
-    offsets.push(body.length);
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const xref = body.length;
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets) {
-    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  /** Follow a reference to its value; anything else is itself. */
+  resolve(value: QpdfJsonValue | undefined): QpdfJsonValue | undefined {
+    return isReference(value) ? this.objects[`obj:${value}`]?.value : value;
   }
-  body += `trailer<</Size ${objects.length + 1}/Root ${catalog} 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
-  return new TextEncoder().encode(body);
+
+  /** A page attribute, inherited from the page tree when the page lacks it. */
+  inherited(page: QpdfDict, key: string): QpdfJsonValue | undefined {
+    let node: QpdfDict | undefined = page;
+    for (let depth = 0; node && depth < MAX_TREE_DEPTH; depth++) {
+      if (node[key] !== undefined) return node[key];
+      const parent = this.resolve(node["/Parent"]);
+      node = isDict(parent) ? parent : undefined;
+    }
+    return undefined;
+  }
+
+  rectangle(value: QpdfJsonValue | undefined) {
+    const array = this.resolve(value);
+    if (!Array.isArray(array) || array.length !== 4) return null;
+    const numbers = array.map((item) => this.resolve(item));
+    if (!numbers.every((n) => typeof n === "number" && Number.isFinite(n))) {
+      return null;
+    }
+    const [a, b, c, d] = numbers as number[];
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)] as [
+      number,
+      number,
+      number,
+      number,
+    ];
+  }
+
+  page(ref: string): QpdfDict {
+    const value = this.objects[`obj:${ref}`]?.value;
+    if (!isDict(value)) throw new Error("qpdf could not read a page.");
+    return value;
+  }
+
+  geometry(page: QpdfDict): PageGeometry {
+    // Letter, as PDF readers assume for a page with no usable MediaBox.
+    const media = this.rectangle(this.inherited(page, "/MediaBox")) ?? [
+      0, 0, 612, 792,
+    ];
+    const crop = this.rectangle(this.inherited(page, "/CropBox")) ?? media;
+    const box: [number, number, number, number] = [
+      Math.max(crop[0], media[0]),
+      Math.max(crop[1], media[1]),
+      Math.min(crop[2], media[2]),
+      Math.min(crop[3], media[3]),
+    ];
+    const visible = box[2] > box[0] && box[3] > box[1] ? box : media;
+    const rotation = this.resolve(this.inherited(page, "/Rotate"));
+    const turned =
+      typeof rotation === "number" && Number.isInteger(rotation)
+        ? ((rotation % 360) + 360) % 360
+        : 0;
+    // Readers ignore a rotation that is not a multiple of 90.
+    const rotate = (turned % 90 === 0 ? turned : 0) as PageGeometry["rotate"];
+    // /UserUnit belongs to the page itself and is not inherited (PDF 1.6,
+    // at most 75,000); anything unusable reads as the default.
+    const declared = this.resolve(page["/UserUnit"]);
+    const unit =
+      typeof declared === "number" &&
+      Number.isFinite(declared) &&
+      declared > 0 &&
+      declared <= 75_000
+        ? declared
+        : 1;
+    return { box: visible, rotate, unit };
+  }
 }
 
-// ── Reading sizes and running ──
-
-/** The parts of a pdf.js document this module reads. */
-export interface PdfSizeSource {
-  numPages: number;
-  getPage: (pageNumber: number) => Promise<{
-    getViewport: (options: { scale: number }) => {
-      width: number;
-      height: number;
-    };
-    cleanup?: () => void;
-  }>;
+/** Every page's geometry, in page order. */
+export function readPageGeometry(json: StampPagesJson): PageGeometry[] {
+  const doc = new StampJson(json);
+  return json.pages.map(({ object }) => doc.geometry(doc.page(object)));
 }
+
+// ── The update ──
+
+function base64(text: string): string {
+  // Content streams here are ASCII: text is escaped by pdfString.
+  return btoa(text);
+}
+
+/** Resource name prefix, unlikely to meet one already on a page. */
+const XOBJECT_NAME = "/SuperToolsStamp";
 
 /**
- * Each page's displayed size. pdf.js's unscaled viewport is the visible box
- * with the page's rotation applied — exactly the size qpdf fits a stamp page
- * to.
+ * A qpdf JSON update that adds `contents[i]` (display-space content, "" for
+ * none) to page i. Each stamp becomes a form XObject with its own fonts and
+ * opacity, so only the page's /XObject resources and /Contents change.
  */
-export async function readDisplayedSizes(
-  document: PdfSizeSource,
-  isCancelled?: () => boolean,
-): Promise<DisplayedSize[]> {
-  const sizes: DisplayedSize[] = [];
-  for (let number = 1; number <= document.numPages; number++) {
-    if (isCancelled?.()) throw new DOMException("Cancelled", "AbortError");
-    const page = await document.getPage(number);
-    const { width, height } = page.getViewport({ scale: 1 });
-    sizes.push({ width, height });
-    page.cleanup?.();
+export function buildStampUpdate(
+  json: StampPagesJson,
+  contents: string[],
+  opacity = 1,
+): string {
+  const doc = new StampJson(json);
+  const geometry = readPageGeometry(json);
+  const maxId = json.qpdf[0]?.maxobjectid;
+  if (!Number.isInteger(maxId)) {
+    throw new Error("qpdf did not report the document's object count.");
   }
-  return sizes;
+  let nextId = maxId + 1;
+  const update: Record<string, QpdfObject> = {};
+  const add = (object: QpdfObject) => {
+    const ref = `${nextId++} 0 R`;
+    update[`obj:${ref}`] = object;
+    return ref;
+  };
+  /** The writable copy of an existing dictionary object, or null. */
+  const edit = (ref: string): QpdfDict | null => {
+    const key = `obj:${ref}`;
+    if (!update[key]) {
+      const value = doc.objects[key]?.value;
+      if (!isDict(value)) return null;
+      update[key] = { value: structuredClone(value) };
+    }
+    return update[key].value as QpdfDict;
+  };
+
+  const alpha = round(Math.min(1, Math.max(0, opacity)));
+  // Everything every stamp shares is written once: the fonts, the opacity,
+  // the stamps' own resources dictionary and the "q" that opens a page.
+  let shared: { resources: string; open: string } | null = null;
+  const sharedObjects = () => {
+    shared ??= {
+      resources: add({
+        value: {
+          "/Font": {
+            "/F1": add({
+              value: {
+                "/Type": "/Font",
+                "/Subtype": "/Type1",
+                "/BaseFont": "/Helvetica",
+                "/Encoding": "/WinAnsiEncoding",
+              },
+            }),
+            "/F2": add({
+              value: {
+                "/Type": "/Font",
+                "/Subtype": "/Type1",
+                "/BaseFont": "/Helvetica-Bold",
+                "/Encoding": "/WinAnsiEncoding",
+              },
+            }),
+          },
+          "/ExtGState": {
+            "/GS1": add({
+              value: { "/Type": "/ExtGState", "/ca": alpha, "/CA": alpha },
+            }),
+          },
+        },
+      }),
+      open: add({ stream: { dict: {}, data: base64("q\n") } }),
+    };
+    return shared;
+  };
+
+  const sharedCopies = new WeakMap<QpdfDict, string>();
+  /** The page's own resources dictionary, made writable. */
+  const pageResources = (page: QpdfDict): QpdfDict => {
+    const own = page["/Resources"];
+    if (isReference(own)) {
+      const target = edit(own);
+      if (target) return target;
+    } else if (isDict(own)) {
+      return own;
+    }
+    // Inherited (or missing): give the page its own, so the change stays on
+    // this page and the rest of the tree is untouched.
+    const inherited =
+      own === undefined ? doc.inherited(page, "/Resources") : undefined;
+    if (isReference(inherited) && edit(inherited)) {
+      page["/Resources"] = inherited;
+      return edit(inherited) as QpdfDict;
+    }
+    // A direct dictionary on an ancestor is copied once, into a new object
+    // every page that inherits it shares: copying it into each page would
+    // grow the update with pages × resources, which a small file can make
+    // enormous.
+    if (isDict(inherited)) {
+      let ref = sharedCopies.get(inherited);
+      if (!ref) {
+        ref = add({ value: structuredClone(inherited) });
+        sharedCopies.set(inherited, ref);
+      }
+      page["/Resources"] = ref;
+      return edit(ref) as QpdfDict;
+    }
+    const copy: QpdfDict = {};
+    page["/Resources"] = copy;
+    return copy;
+  };
+
+  const counters = new WeakMap<QpdfDict, number>();
+  const addXObject = (page: QpdfDict, form: string): string => {
+    const resources = pageResources(page);
+    let xobjects: QpdfDict | null = null;
+    const existing = resources["/XObject"];
+    if (isReference(existing)) xobjects = edit(existing);
+    else if (isDict(existing)) xobjects = existing;
+    if (!xobjects) {
+      xobjects = {};
+      resources["/XObject"] = xobjects;
+    }
+    let n = counters.get(xobjects) ?? 1;
+    while (xobjects[`${XOBJECT_NAME}${n}`] !== undefined) n++;
+    counters.set(xobjects, n + 1);
+    const name = `${XOBJECT_NAME}${n}`;
+    xobjects[name] = form;
+    return name;
+  };
+
+  /** A page's content streams, as references, whichever form /Contents takes. */
+  const contentRefs = (page: QpdfDict): string[] => {
+    const value = page["/Contents"];
+    const list = isReference(value)
+      ? doc.objects[`obj:${value}`]?.stream
+        ? [value]
+        : doc.resolve(value)
+      : value;
+    if (isReference(list)) return [list];
+    return Array.isArray(list) ? list.filter(isReference) : [];
+  };
+
+  json.pages.forEach(({ object }, index) => {
+    const content = contents[index] ?? "";
+    if (!content) return;
+    const page = edit(object);
+    if (!page) throw new Error("qpdf could not read a page.");
+    const { resources, open } = sharedObjects();
+    const size = displayedSize(geometry[index]);
+    const form = add({
+      stream: {
+        dict: {
+          "/Type": "/XObject",
+          "/Subtype": "/Form",
+          "/BBox": [0, 0, round(size.width), round(size.height)],
+          // Scale terms keep six significant digits: three decimals would put
+          // a /UserUnit page's stamp visibly off its box.
+          "/Matrix": displayMatrix(geometry[index]).map((n, i) =>
+            i < 4 ? Number(n.toPrecision(6)) : round(n),
+          ),
+          "/Resources": resources,
+        },
+        data: base64(content),
+      },
+    });
+    const name = addXObject(page, form);
+    const existing = contentRefs(page);
+    // The page's own content is wrapped in q … Q, so whatever state it
+    // leaves cannot move or recolour the stamp.
+    const draw = `q ${name} Do Q\n`;
+    page["/Contents"] =
+      existing.length > 0
+        ? [
+            open,
+            ...existing,
+            add({ stream: { dict: {}, data: base64(`Q\n${draw}`) } }),
+          ]
+        : [add({ stream: { dict: {}, data: base64(draw) } })];
+  });
+
+  return JSON.stringify({ qpdf: [{ jsonversion: 2 }, update] });
 }
 
-export function buildStampArgs(inputPath: string, outputPath: string) {
+// ── Running ──
+
+export function buildPagesArgs(inputPath: string, outputPath: string) {
   return [
-    "--overlay",
-    STAMP_PATH,
-    "--to=1-z",
-    "--from=1-z",
-    "--",
+    "--json-output",
+    "--json-key=pages",
+    "--json-stream-data=none",
     "--",
     inputPath,
     outputPath,
   ];
 }
 
+export function buildStampArgs(inputPath: string, outputPath: string) {
+  return [
+    `--update-from-json=${STAMP_UPDATE_PATH}`,
+    "--",
+    inputPath,
+    outputPath,
+  ];
+}
+
+/** Read the page tree as JSON, for the geometry and the update. */
+export function readStampPages(
+  bytes: Uint8Array,
+  wording: TransformWording,
+): {
+  promise: Promise<{ ok: true; json: StampPagesJson } | TransformFailure>;
+  cancel: () => void;
+} {
+  const job = runTransform(
+    "pages",
+    bytes,
+    buildPagesArgs(TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH),
+    wording,
+  );
+  const promise = job.promise.then(
+    (result): { ok: true; json: StampPagesJson } | TransformFailure => {
+      if (!result.ok) return result;
+      try {
+        return {
+          ok: true,
+          json: JSON.parse(new TextDecoder().decode(result.bytes)),
+        };
+      } catch {
+        return {
+          ok: false,
+          code: "unknown",
+          message: "qpdf could not describe the document's pages.",
+          detail: "",
+        };
+      }
+    },
+  );
+  return { promise, cancel: job.cancel };
+}
+
 export function runStamp(
   bytes: Uint8Array,
-  stamp: Uint8Array,
+  update: string,
   wording: TransformWording,
 ): { promise: Promise<TransformResult>; cancel: () => void } {
   return runTransform(
@@ -349,7 +773,7 @@ export function runStamp(
     bytes,
     buildStampArgs(TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH),
     wording,
-    stamp,
+    new TextEncoder().encode(update),
   );
 }
 

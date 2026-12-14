@@ -1,13 +1,16 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faListOl } from "@fortawesome/free-solid-svg-icons/faListOl";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useRef, useState } from "react";
-import { AlertBox } from "@/components/AlertBox";
+import {
+  AlertBox,
+  EngineErrorAlert,
+  EngineWarningsAlert,
+} from "@/components/AlertBox";
 import {
   ToolbarCheckbox,
   ToolbarGroup,
@@ -17,6 +20,7 @@ import { FileDropZone } from "@/components/tool/FileDropZone";
 import {
   ToolAction,
   ToolActions,
+  ToolDownload,
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
@@ -35,16 +39,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePdfStamp } from "@/hooks/usePdfStamp";
+import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
-  encodeWinAnsi,
   formatBytes,
   MAX_PDF_BYTES,
   MAX_STAMP_TEXT,
   type NumberPosition,
   type PageNumberOptions,
-  pageNumberContent,
+  pageNumberContents,
   pageNumberTexts,
-  unsupportedCharacterMessage,
+  stampTextProblem,
 } from "@/lib/pdf-stamp";
 import { toolName } from "@/lib/tools";
 import { parseNonNegativeInt } from "@/lib/utils";
@@ -85,6 +89,8 @@ export default function PdfPageNumbersTool() {
   const [skipFirst, setSkipFirst] = useState(false);
   const [fontSize, setFontSize] = useState("10");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Clear removes the focused control; focus the chooser that replaces it.
+  const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
 
   /** Every setting change drops a result made with the old settings. */
   const change =
@@ -102,12 +108,13 @@ export default function PdfPageNumbersTool() {
       return "Start at must be a whole number from 1 to 99999.";
     }
     if (template.trim() === "") return "Enter the text to stamp.";
-    if (template.length > MAX_STAMP_TEXT) {
-      return `Keep the text under ${MAX_STAMP_TEXT} characters.`;
+    const textProblem = stampTextProblem(template);
+    if (textProblem) return textProblem;
+    if (skipFirst && stamp.pageCount === 1) {
+      return "This PDF has one page, so skipping it leaves nothing to number. Clear Skip first page.";
     }
-    const encoded = encodeWinAnsi(template);
-    return encoded.ok ? null : unsupportedCharacterMessage(encoded.character);
-  }, [start, template]);
+    return null;
+  }, [skipFirst, stamp.pageCount, start, template]);
 
   const options: PageNumberOptions | null =
     settingsError || start === null
@@ -129,20 +136,10 @@ export default function PdfPageNumbersTool() {
     if (!options) return;
     void stamp.run({
       suffix: "numbered",
-      contents: (sizes) =>
-        pageNumberTexts(sizes.length, options).map((text, index) =>
-          text === null
-            ? ""
-            : pageNumberContent(
-                text,
-                sizes[index],
-                options.position,
-                options.fontSize,
-              ),
-        ),
+      contents: (sizes) => pageNumberContents(sizes, options),
       summary: (count) => {
         const numbered = options.skipFirst ? count - 1 : count;
-        return `Numbered ${numbered} ${numbered === 1 ? "page" : "pages"}${options.skipFirst ? ", leaving the first page blank" : ""}.`;
+        return `Numbered ${numbered} ${numbered === 1 ? "page" : "pages"}${options.skipFirst ? ", leaving the first page unnumbered" : ""}.`;
       },
     });
   };
@@ -153,7 +150,7 @@ export default function PdfPageNumbersTool() {
   else if (stamp.error)
     liveMessage = `Could not number the PDF. ${stamp.error}`;
   else if (stamp.result)
-    liveMessage = `${stamp.result.summary} ${stamp.result.name} is ready to download.`;
+    liveMessage = `${stamp.result.summary} ${stamp.result.name} is ready to download.${stamp.result.warnings.length > 0 ? " qpdf reported problems with the file; see the warnings." : ""}`;
   else if (stamp.ready)
     liveMessage = `PDF loaded. ${stamp.pageCount} ${stamp.pageCount === 1 ? "page" : "pages"}.`;
 
@@ -218,42 +215,28 @@ export default function PdfPageNumbersTool() {
         <ToolLiveRegion message={liveMessage} />
 
         <ToolStatusStack>
+          {/* Not one of the live region's states, so it announces itself. */}
           {settingsError && (
-            <AlertBox variant="error" role="presentation">
+            <AlertBox variant="error">
               <span>{settingsError}</span>
             </AlertBox>
           )}
           {stamp.error && (
-            <AlertBox variant="error" role="presentation">
-              <span>{stamp.error}</span>
-              {stamp.errorDetail && (
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-sm">
-                    Engine output
-                  </summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-xs whitespace-pre-wrap">
-                    {stamp.errorDetail}
-                  </pre>
-                </details>
-              )}
-            </AlertBox>
+            <EngineErrorAlert
+              message={stamp.error}
+              detail={stamp.errorDetail}
+            />
           )}
           {stamp.result && (
             <AlertBox variant="success" role="presentation">
               <span>{stamp.result.summary}</span>
             </AlertBox>
           )}
-          {stamp.result && stamp.result.warnings.length > 0 && (
-            <AlertBox variant="warn" role="presentation">
-              <span className="font-medium">
-                qpdf reported problems while stamping
-              </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-muted-foreground">
-                {stamp.result.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </AlertBox>
+          {stamp.result && (
+            <EngineWarningsAlert
+              title="qpdf reported problems while stamping"
+              warnings={stamp.result.warnings}
+            />
           )}
         </ToolStatusStack>
 
@@ -278,13 +261,17 @@ export default function PdfPageNumbersTool() {
                 {(stamp.file || stamp.error) && (
                   <ToolAction
                     icon={faXmark}
-                    onClick={() => stamp.selectFile(null)}
+                    onClick={() => {
+                      stamp.selectFile(null);
+                      focusChooser();
+                    }}
                   >
                     Clear
                   </ToolAction>
                 )}
               </ToolFieldHeader>
               <FileDropZone
+                chooserRef={chooserRef}
                 inputRef={fileInputRef}
                 accept="application/pdf,.pdf"
                 onFiles={([first]) => stamp.selectFile(first ?? null)}
@@ -295,7 +282,7 @@ export default function PdfPageNumbersTool() {
               >
                 {stamp.file && (
                   <>
-                    <span className="font-mono text-sm text-foreground">
+                    <span className="max-w-full font-mono text-sm text-foreground">
                       {stamp.file.name}
                     </span>
                     <ToolMeta>
@@ -317,7 +304,6 @@ export default function PdfPageNumbersTool() {
                   id="page-numbers-template"
                   value={custom}
                   onChange={(e) => change(setCustom)(e.target.value)}
-                  maxLength={MAX_STAMP_TEXT}
                   placeholder="Confidential · Page {n} of {total}"
                   aria-describedby="page-numbers-template-hint"
                   className="h-10"
@@ -325,13 +311,16 @@ export default function PdfPageNumbersTool() {
                 />
                 <ToolHint id="page-numbers-template-hint">
                   {"{n}"} is the page number and {"{total}"} the last number.
-                  Leave them out for a plain header or footer.
+                  Leave them out for a plain header or footer. Up to{" "}
+                  {MAX_STAMP_TEXT} characters.
                 </ToolHint>
               </div>
             )}
 
             <ToolActions
-              hint={example ? `First page reads “${example}”` : undefined}
+              hint={
+                example ? `First numbered page reads “${example}”` : undefined
+              }
             >
               <Button
                 type="submit"
@@ -349,39 +338,26 @@ export default function PdfPageNumbersTool() {
           </form>
 
           {stamp.result && (
-            <div>
-              <ToolLabel>Numbered PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {stamp.result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(stamp.result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a href={stamp.result.url} download={stamp.result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Numbered PDF"
+              href={stamp.result.url}
+              name={stamp.result.name}
+              meta={formatBytes(stamp.result.size)}
+              linkRef={stamp.resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
 
       <ToolFootnote>
-        Numbers are placed about 10 mm from the edge of each page as you see it,
-        rotated pages included, in Helvetica, which every PDF reader has.
-        Western European (Latin) characters only. The stamp is drawn over the
-        page, so check it does not cover existing text near the edge. The
-        original content is not changed. Password-protected PDFs must be
-        unlocked first. It runs locally through a WebAssembly build of qpdf, and
-        no bytes are sent anywhere.
+        Numbers are placed about 10 mm from the edge of the visible page as you
+        see it, rotated pages included, in Helvetica, which every PDF reader
+        has. The text is up to {MAX_STAMP_TEXT} Western European (Latin)
+        characters, and a page too narrow for it is reported rather than cut
+        off. The stamp is drawn over the page, so check it does not cover
+        existing text near the edge; the page&apos;s own content is kept as it
+        was. Password-protected PDFs must be unlocked first. It runs locally
+        through a WebAssembly build of qpdf, and no bytes are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

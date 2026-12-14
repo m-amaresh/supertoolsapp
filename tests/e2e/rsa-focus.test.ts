@@ -170,4 +170,103 @@ describe("rsa focus", () => {
       "focus must not move to the empty signature output on failure",
     ).not.toBe("rsa-signature");
   }, 90_000);
+
+  it("never publishes a verdict on a message that has since changed", async () => {
+    // A fresh page whose crypto.subtle.verify waits until the test releases
+    // each call, so two verifications can finish in either order.
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 1000 },
+    });
+    await context.addInitScript(() => {
+      const subtle = crypto.subtle;
+      const real = subtle.verify.bind(subtle);
+      const held: (() => void)[] = [];
+      Object.assign(window, { __held: held });
+      subtle.verify = ((...args: Parameters<SubtleCrypto["verify"]>) =>
+        new Promise((resolve, reject) => {
+          held.push(() => {
+            real(...args).then(resolve, reject);
+          });
+        })) as SubtleCrypto["verify"];
+    });
+    const held = await context.newPage();
+    await held.goto(`${server.baseUrl}/tools/encode/rsa`, {
+      waitUntil: "networkidle",
+    });
+
+    const { publicPem, signatureB64 } = await held.evaluate(async () => {
+      const pair = await crypto.subtle.generateKey(
+        {
+          name: "RSASSA-PKCS1-v1_5",
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: "SHA-256",
+        },
+        true,
+        ["sign", "verify"],
+      );
+      const spki = await crypto.subtle.exportKey("spki", pair.publicKey);
+      const sig = await crypto.subtle.sign(
+        "RSASSA-PKCS1-v1_5",
+        pair.privateKey,
+        new TextEncoder().encode("first"),
+      );
+      const b64 = (buf: ArrayBuffer) =>
+        btoa(String.fromCharCode(...new Uint8Array(buf)));
+      return {
+        publicPem: `-----BEGIN PUBLIC KEY-----\n${(b64(spki).match(/.{1,64}/g) ?? []).join("\n")}\n-----END PUBLIC KEY-----`,
+        signatureB64: b64(sig),
+      };
+    });
+    const waiting = () =>
+      held.evaluate(
+        () => (window as unknown as { __held: unknown[] }).__held.length,
+      );
+    const release = (index: number) =>
+      held.evaluate((i) => {
+        (window as unknown as { __held: (() => void)[] }).__held[i]();
+      }, index);
+
+    await held.getByRole("radio", { name: "Verify" }).click();
+    await held.locator("#rsa-message").fill("first");
+    await held.locator("#rsa-key").fill(publicPem);
+    await held.locator("#rsa-signature").fill(signatureB64);
+    const verify = held.getByRole("button", { name: /Verify|Working/ }).last();
+
+    // A: the valid signature for "first", held. A second press while it
+    // works must not start another verification.
+    await verify.click();
+    await expect.poll(waiting).toBe(1);
+    // The button says it is busy (aria-disabled) but can still be pressed;
+    // Playwright will not click it, so send the click itself.
+    await verify.dispatchEvent("click");
+    await held.waitForTimeout(200);
+    expect(await waiting(), "a second press started another run").toBe(1);
+
+    // The message changes; B verifies the same signature against "MY".
+    await held.locator("#rsa-message").fill("MY");
+    await verify.click();
+    await expect.poll(waiting).toBe(2);
+
+    // B (invalid) answers first, then A (valid).
+    await release(1);
+    await release(0);
+    await held.waitForTimeout(500);
+
+    const status = await held.evaluate(
+      () =>
+        document.querySelector('[data-slot="tool-status-stack"]')
+          ?.textContent ?? "",
+    );
+    expect(status).toContain("Signature is invalid");
+    expect(
+      status,
+      "A's verdict was published for the new message",
+    ).not.toContain("Signature is valid");
+    const live = await held.evaluate(
+      () => document.querySelector("[aria-live]")?.textContent ?? "",
+    );
+    expect(live).not.toContain("valid.");
+    await context.close();
+  }, 90_000);
 });

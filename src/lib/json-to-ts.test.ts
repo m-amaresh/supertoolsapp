@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   type JsonToTsOptions,
@@ -117,7 +121,7 @@ export interface RootItem {
     expect(ts({ none: [], mixed: [1, "a", null], meta: {} })).toContain(
       `  none: unknown[];
   mixed: (string | number | null)[];
-  meta: Record<string, unknown>;`,
+  meta: { [key: string]: unknown };`,
     );
     expect(ts({ grid: [[1, 2], [3]] })).toContain("grid: number[][];");
   });
@@ -163,5 +167,78 @@ type Owner = {
     for (let i = 0; i <= MAX_JSON_DEPTH + 1; i++) value = { a: value };
     const result = jsonToTypeScript(value, base);
     expect(result.ok).toBe(false);
+  });
+
+  it("never declares a name that shadows a built-in type", () => {
+    const output = ts({ record: { a: 1 }, array: { b: 2 }, empty: {} });
+    expect(output).toContain("interface Record2 {");
+    expect(output).toContain("interface Array2 {");
+    expect(output).not.toMatch(/interface (Record|Array) /);
+    expect(jsonToTypeScript({}, { ...base, rootName: "record" })).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Record is a built-in TypeScript type/),
+    });
+  });
+
+  it("shares a declaration between shapes whose keys come in another order", () => {
+    const output = ts({ a: { x: 1, y: 2 }, b: { y: 1, x: 2 } });
+    expect(output).toContain("  a: A;\n  b: A;");
+    expect(output.match(/interface /g)).toHaveLength(2);
+    // The declaration keeps the first shape's order.
+    expect(output).toContain("interface A {\n  x: number;\n  y: number;\n}");
+  });
+
+  it("names thousands of colliding shapes in linear time", () => {
+    const value: Record<string, unknown> = {};
+    for (let i = 0; i < 10_000; i++)
+      value[`x${i}`] = { item: { [`a${i}`]: 1 } };
+    const start = performance.now();
+    const output = ts(value);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(output).toContain("interface Item10000 {");
+  });
+
+  it("emits declarations TypeScript compiles", () => {
+    const samples: unknown[] = [
+      { record: { a: 1 }, empty: {}, list: [{ id: 1 }, { id: 2, tag: "x" }] },
+      {},
+      [],
+      [{ a: { b: [{ c: null }] } }, { a: { b: [] } }],
+      { "content-type": "x", "1": [1, "a"], nested: { deep: { deeper: {} } } },
+      { date: { a: 1 }, promise: { b: 2 }, partial: { c: 3 } },
+    ];
+    const dir = mkdtempSync(join(tmpdir(), "json-to-ts-"));
+    try {
+      const files: string[] = [];
+      samples.forEach((sample, index) => {
+        for (const declaration of ["interface", "type"] as const) {
+          for (const exported of [true, false]) {
+            const file = join(dir, `s${index}-${declaration}-${exported}.ts`);
+            writeFileSync(file, ts(sample, { declaration, exported }));
+            files.push(file);
+          }
+        }
+      });
+      // Every file is its own module, as a pasted snippet would be.
+      execFileSync(
+        join(process.cwd(), "node_modules/.bin/tsc"),
+        [
+          "--ignoreConfig",
+          "--noEmit",
+          "--strict",
+          "--moduleDetection",
+          "force",
+          "--target",
+          "es2022",
+          ...files,
+        ],
+        { stdio: "pipe" },
+      );
+    } catch (error) {
+      const out = (error as { stdout?: Buffer }).stdout?.toString() ?? "";
+      throw new Error(`tsc rejected the output:\n${out || String(error)}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

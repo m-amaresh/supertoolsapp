@@ -2,7 +2,7 @@
 
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type ReactNode, type RefObject, useState } from "react";
+import { type ReactNode, type Ref, type RefObject, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ToolMeta } from "./ToolScaffold";
 
@@ -28,6 +28,11 @@ interface FileDropZoneProps {
   /** Under the prompt while empty, typically the size limit. */
   meta?: ReactNode;
   /**
+   * The "choose a file" button. Clear removes the control that had focus, so
+   * a page focuses this once the prompt is back (`useFocusResult`).
+   */
+  chooserRef?: Ref<HTMLButtonElement>;
+  /**
    * Shown instead of the prompt once something is chosen. Leave undefined to
    * keep the prompt, as a list that keeps accepting files does.
    */
@@ -44,6 +49,7 @@ export function FileDropZone({
   prompt,
   linkText,
   meta,
+  chooserRef,
   children,
   className,
 }: FileDropZoneProps) {
@@ -84,7 +90,7 @@ export function FileDropZone({
             onFiles(multiple ? dropped : dropped.slice(0, 1));
         }}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors",
+          "flex min-w-0 flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center wrap-anywhere transition-colors",
           isDragging ? "border-ring bg-accent" : "border-input bg-muted/20",
           className,
         )}
@@ -99,6 +105,7 @@ export function FileDropZone({
             <span className="text-base text-foreground">
               {prompt}{" "}
               <button
+                ref={chooserRef}
                 type="button"
                 onClick={open}
                 className="min-h-8 cursor-pointer font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

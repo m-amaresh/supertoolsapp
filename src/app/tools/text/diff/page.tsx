@@ -30,7 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
@@ -47,8 +47,6 @@ const MAX_LINES = 3000;
 const MAX_LINE_PRODUCT = 250_000;
 
 export default function TextDiff() {
-  const { readText, pasteError } = useClipboard();
-
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [announcement, announce] = useAnnouncer();
@@ -126,15 +124,12 @@ export default function TextDiff() {
     setLineWarning(null);
   }, [left, right]);
 
-  const handlePasteLeft = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) editLeft(text);
-  }, [editLeft, readText]);
+  const { paste: handlePasteLeft, pasteError: pasteErrorLeft } =
+    useGuardedPaste(left, editLeft);
 
-  const handlePasteRight = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) editRight(text);
-  }, [editRight, readText]);
+  const { paste: handlePasteRight, pasteError: pasteErrorRight } =
+    useGuardedPaste(right, editRight);
+  const pasteError = pasteErrorLeft || pasteErrorRight;
 
   return (
     <ToolPage>

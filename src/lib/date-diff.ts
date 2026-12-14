@@ -30,7 +30,9 @@ export function toDateValue(date: PlainDate): string {
 }
 
 export function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  // Day 0 of the next month is this month's last. Not Date.UTC, which reads
+  // years 0–99 as 1900–1999.
+  return new Date(new Date(0).setUTCFullYear(year, month, 0)).getUTCDate();
 }
 
 /** Days since 1970-01-01. */
@@ -56,6 +58,7 @@ export function weekday(date: PlainDate): number {
 export interface DateDifference {
   /** True when the end date is before the start date. */
   negative: boolean;
+  /** The parts below are sizes; `negative` gives their direction. */
   years: number;
   months: number;
   days: number;
@@ -68,40 +71,52 @@ export interface DateDifference {
 }
 
 /**
- * The difference from `start` to `end`. With `includeEnd`, the end date
- * itself is counted, as when counting the days of a booking or a leave.
+ * The difference from `start` to `end`, counted from the start date in the
+ * direction of the end date: whole months first (clamping to shorter
+ * months, as shiftDate does), then days. 31 Jan to 1 Mar is 1 month and
+ * 1 day; 28 Feb back to 31 Jan is 28 days, because one month back from
+ * 28 Feb is 28 Jan, already past the end.
+ *
+ * The days counted run from the start date up to, not including, the end
+ * date. With `includeEnd` the end date is counted too, as when counting the
+ * days of a booking or a leave: the range then ends a day further on, before
+ * months are counted, so 1 to 31 January inclusive is 1 month.
  */
 export function dateDifference(
   start: PlainDate,
   end: PlainDate,
   includeEnd = false,
 ): DateDifference {
-  const negative = epochDay(end) < epochDay(start);
-  const [from, to] = negative ? [end, start] : [start, end];
+  const startDay = epochDay(start);
+  const negative = epochDay(end) < startDay;
+  const step = negative ? -1 : 1;
+  // The day just past the last one counted, in the difference's direction.
+  const limitDay = epochDay(end) + (includeEnd ? step : 0);
+  const limit = fromEpochDay(limitDay);
 
-  // Whole months first: step the start forward month by month (clamping to
-  // shorter months, as shiftDate does) while it stays on or before the end,
-  // then count the days that remain. 31 Jan to 1 Mar is 1 month and 1 day.
-  let wholeMonths = (to.year - from.year) * 12 + (to.month - from.month);
-  if (epochDay(shiftDate(from, wholeMonths, "months").date) > epochDay(to)) {
-    wholeMonths -= 1;
-  }
-  const anchor = shiftDate(from, wholeMonths, "months").date;
-  const years = Math.floor(wholeMonths / 12);
-  const months = wholeMonths % 12;
-  const days = epochDay(to) - epochDay(anchor);
+  let wholeMonths =
+    (limit.year - start.year) * 12 + (limit.month - start.month);
+  const overshoots = (months: number) => {
+    const day = epochDay(shiftDate(start, months, "months").date);
+    return negative ? day < limitDay : day > limitDay;
+  };
+  if (wholeMonths !== 0 && overshoots(wholeMonths)) wholeMonths -= step;
+  const anchor = epochDay(shiftDate(start, wholeMonths, "months").date);
+  const months = Math.abs(wholeMonths);
 
-  const extra = includeEnd ? 1 : 0;
-  const totalDays = epochDay(to) - epochDay(from) + extra;
+  const totalDays = Math.abs(limitDay - startDay);
+  // Forwards the days counted are start … limit − 1; backwards they are
+  // limit + 1 … start, the start date always among them.
+  const firstCounted = negative ? limitDay + 1 : startDay;
   return {
     negative,
-    years,
-    months,
-    days: days + extra,
+    years: Math.floor(months / 12),
+    months: months % 12,
+    days: Math.abs(limitDay - anchor),
     totalDays,
     weeks: Math.floor(totalDays / 7),
     weekDays: totalDays % 7,
-    businessDays: businessDaysFrom(from, totalDays),
+    businessDays: businessDaysFrom(fromEpochDay(firstCounted), totalDays),
   };
 }
 

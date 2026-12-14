@@ -26,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
 import {
@@ -65,7 +65,6 @@ function withStableCertificateKeys(values: ParsedTlsCertificate[]) {
 }
 
 export default function TlsCertificateViewer() {
-  const { readText, pasteError } = useClipboard();
   const [{ input, error }, { setInput, setError, handleClear }] =
     useToolState();
 
@@ -114,14 +113,15 @@ export default function TlsCertificateViewer() {
 
   useRunShortcut(handleAnalyze, !isProcessing);
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) {
+  const applyPaste = useCallback(
+    (text: string) => {
       setInput(text);
       setCertificates([]);
       setError(null);
-    }
-  }, [readText, setError, setInput]);
+    },
+    [setError, setInput],
+  );
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const handleUpload = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {

@@ -10,6 +10,8 @@ export interface WallTime {
   day: number;
   hour: number;
   minute: number;
+  /** Only where a historical offset leaves the time between minutes. */
+  second?: number;
 }
 
 /**
@@ -65,12 +67,31 @@ export function zoneLabel(zone: string): string {
   return `${city} (${parts.slice(0, -1).join("/").replaceAll("_", " ")})`;
 }
 
-/** Parse the value of an `<input type="datetime-local">`. */
+/**
+ * Milliseconds since the epoch for a UTC date and time. `Date.UTC` reads
+ * years 0–99 as 1900–1999, so the year is set separately.
+ */
+function utcMs(
+  year: number,
+  month: number,
+  day: number,
+  hour = 0,
+  minute = 0,
+  second = 0,
+): number {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  return date.getTime();
+}
+
+/** Parse the value of an `<input type="datetime-local">` (years 1 to 9999). */
 export function parseWallTime(value: string): WallTime | null {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (!match) return null;
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
-  const probe = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (year < 1) return null;
+  const probe = new Date(utcMs(year, month, day, hour, minute));
   if (
     probe.getUTCFullYear() !== year ||
     probe.getUTCMonth() !== month - 1 ||
@@ -96,6 +117,7 @@ function partsFormatter(zone: string): Intl.DateTimeFormat {
     formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
       hourCycle: "h23",
+      era: "short",
       year: "numeric",
       month: "numeric",
       day: "numeric",
@@ -108,31 +130,57 @@ function partsFormatter(zone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** The wall time in `zone` at an instant. */
-export function wallTimeAt(instant: number, zone: string): WallTime {
+/** The wall time in `zone` at an instant, with its seconds. */
+function wallClockAt(
+  instant: number,
+  zone: string,
+): WallTime & { second: number } {
   const parts = Object.fromEntries(
     partsFormatter(zone)
       .formatToParts(instant)
       .map((part) => [part.type, part.value]),
   );
+  // Gregorian years before 1 are written "1 BC", "2 BC"...: year 0, -1.
+  const year = Number(parts.year);
   return {
-    year: Number(parts.year),
+    year: parts.era === "BC" || parts.era === "B" ? 1 - year : year,
     month: Number(parts.month),
     day: Number(parts.day),
     hour: Number(parts.hour),
     minute: Number(parts.minute),
+    second: Number(parts.second),
   };
 }
 
-function wallAsUtc(wall: WallTime): number {
-  return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
+/** The wall time in `zone` at an instant, with seconds if it has any. */
+export function wallTimeAt(instant: number, zone: string): WallTime {
+  const { year, month, day, hour, minute, second } = wallClockAt(instant, zone);
+  return second
+    ? { year, month, day, hour, minute, second }
+    : { year, month, day, hour, minute };
 }
 
-/** Minutes the zone is ahead of UTC at an instant. */
+function wallAsUtc(wall: WallTime): number {
+  return utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute);
+}
+
+/**
+ * Seconds the zone is ahead of UTC at an instant. Whole seconds, because
+ * local mean time before standard zones was not whole minutes (Paris was
+ * +00:09:21 until 1911).
+ */
+export function offsetSeconds(instant: number, zone: string): number {
+  const wall = wallClockAt(instant, zone);
+  const local = wallAsUtc(wall) + wall.second * 1000;
+  // The instant's own milliseconds are not part of any wall time.
+  return Math.round(
+    (local - (instant - (((instant % 1000) + 1000) % 1000))) / 1000,
+  );
+}
+
+/** Minutes the zone is ahead of UTC at an instant, rounded. */
 export function offsetMinutes(instant: number, zone: string): number {
-  const wall = wallTimeAt(instant, zone);
-  const seconds = new Date(instant).getUTCSeconds();
-  return Math.round((wallAsUtc(wall) + seconds * 1000 - instant) / 60000);
+  return Math.round(offsetSeconds(instant, zone) / 60);
 }
 
 export type ResolvedInstant = {
@@ -146,43 +194,81 @@ export type ResolvedInstant = {
   status: "exact" | "skipped" | "repeated";
 };
 
+const HOUR = 3_600_000;
+
+/**
+ * How far either side of a wall time the zone's offsets are sampled. The
+ * instant is the wall time minus an offset of −12 to +14 hours, and a clock
+ * change can move the date by a whole day (Samoa skipped 30 December 2011),
+ * so 48 hours covers every offset the instant could have.
+ */
+const SAMPLE_SPAN = 48 * HOUR;
+/** Sampling step: far shorter than the time between two clock changes. */
+const SAMPLE_STEP = 3 * HOUR;
+
 /** The instant a wall time in `zone` refers to. */
 export function resolveWallTime(wall: WallTime, zone: string): ResolvedInstant {
   const local = wallAsUtc(wall);
-  // The offsets a few hours either side cover any transition in between.
-  const before = offsetMinutes(local - 12 * 3_600_000, zone);
-  const after = offsetMinutes(local + 12 * 3_600_000, zone);
-  const candidates = [...new Set([before, after])]
-    .map((offset) => local - offset * 60000)
-    .filter((instant) => wallAsUtc(wallTimeAt(instant, zone)) === local)
-    .sort((a, b) => a - b);
-  if (candidates.length === 0) {
-    // In a gap: read the wall time with the offset from before the jump.
-    return { instant: local - before * 60000, status: "skipped" };
+  const samples: { at: number; offset: number }[] = [];
+  for (
+    let at = local - SAMPLE_SPAN;
+    at <= local + SAMPLE_SPAN;
+    at += SAMPLE_STEP
+  ) {
+    samples.push({ at, offset: offsetSeconds(at, zone) * 1000 });
   }
-  return {
-    instant: candidates[0],
-    status: candidates.length > 1 ? "repeated" : "exact",
-  };
+  // Every offset in use near this time gives a candidate instant; keep those
+  // that really show this wall time.
+  const candidates = [...new Set(samples.map((sample) => sample.offset))]
+    .map((offset) => local - offset)
+    .filter((instant) => {
+      const shown = wallClockAt(instant, zone);
+      return wallAsUtc(shown) === local && shown.second === 0;
+    })
+    .sort((a, b) => a - b);
+  if (candidates.length > 0) {
+    return {
+      instant: candidates[0],
+      status: candidates.length > 1 ? "repeated" : "exact",
+    };
+  }
+  // In a gap: read the wall time with the offset from before the jump, so it
+  // lands the same length of time after the jump. The jump is where the
+  // offset rises between two samples while the wall time falls inside the
+  // hours it skipped.
+  for (let index = 1; index < samples.length; index++) {
+    const before = samples[index - 1];
+    const after = samples[index];
+    if (after.offset <= before.offset) continue;
+    // The skipped wall times start at the jump plus the old offset.
+    if (local - before.offset > before.at && local - after.offset < after.at) {
+      return { instant: local - before.offset, status: "skipped" };
+    }
+  }
+  const nearest = samples[Math.floor(samples.length / 2)];
+  return { instant: local - nearest.offset, status: "skipped" };
 }
 
-/** "+05:30", "-04:00", "+00:00". */
-export function formatOffset(minutes: number): string {
-  const sign = minutes < 0 ? "-" : "+";
-  const abs = Math.abs(minutes);
-  return `${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+/** "+05:30", "-04:00", "+00:00"; seconds only when there are any, "+00:09:21". */
+export function formatOffset(seconds: number): string {
+  const sign = seconds < 0 ? "-" : "+";
+  const abs = Math.abs(seconds);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hm = `${sign}${pad(Math.floor(abs / 3600))}:${pad(Math.floor(abs / 60) % 60)}`;
+  return abs % 60 === 0 ? hm : `${hm}:${pad(abs % 60)}`;
 }
 
 /** Whole days from one wall date to another (-1, 0, +1 ...). */
 export function dayDifference(from: WallTime, to: WallTime): number {
-  const a = Date.UTC(from.year, from.month - 1, from.day);
-  const b = Date.UTC(to.year, to.month - 1, to.day);
+  const a = utcMs(from.year, from.month, from.day);
+  const b = utcMs(to.year, to.month, to.day);
   return Math.round((b - a) / 86_400_000);
 }
 
 export interface ZoneTime {
   zone: string;
   wall: WallTime;
+  /** Seconds ahead of UTC. */
   offset: number;
   /** Days ahead of (positive) or behind the source date. */
   dayShift: number;
@@ -203,13 +289,17 @@ export function timeInZone(
   return {
     zone,
     wall,
-    offset: offsetMinutes(instant, zone),
+    offset: offsetSeconds(instant, zone),
     dayShift: dayDifference(sourceWall, wall),
     abbreviation,
   };
 }
 
-/** "Sat 13 Dec 2026" for a wall date, independent of the viewer's zone. */
+/**
+ * "Sat 13 Dec 2026" for a wall date, independent of the viewer's zone. A
+ * date before year 1 carries its era ("Sun 31 Dec 1 BC"), which would
+ * otherwise read as the year 1 AD.
+ */
 export function formatWallDate(wall: WallTime): string {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
@@ -217,13 +307,18 @@ export function formatWallDate(wall: WallTime): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    era: wall.year < 1 ? "short" : undefined,
   }).format(wallAsUtc(wall));
 }
 
-/** "09:30" or "9:30 AM". */
+/**
+ * "09:30" or "9:30 AM", with seconds when there are any: historical offsets
+ * such as Paris's +00:09:21 in 1900 put a wall time between minutes.
+ */
 export function formatWallTime(wall: WallTime, hour12: boolean): string {
-  const minute = String(wall.minute).padStart(2, "0");
-  if (!hour12) return `${String(wall.hour).padStart(2, "0")}:${minute}`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const minute = `${pad(wall.minute)}${wall.second ? `:${pad(wall.second)}` : ""}`;
+  if (!hour12) return `${pad(wall.hour)}:${minute}`;
   const suffix = wall.hour < 12 ? "AM" : "PM";
   const hour = wall.hour % 12 === 0 ? 12 : wall.hour % 12;
   return `${hour}:${minute} ${suffix}`;

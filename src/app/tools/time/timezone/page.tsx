@@ -12,6 +12,7 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
+import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
   ToolEmptyState,
@@ -85,10 +86,34 @@ export default function TimeZoneConverter() {
     setSource(zones.includes(local) ? local : "UTC");
   }, [zones]);
 
-  const setNow = () => setValue(toInputValue(wallTimeAt(Date.now(), source)));
+  // Now keeps the instant it read, not only the wall time it shows: in the
+  // hour that repeats when clocks go back, reading that wall time back would
+  // give the first occurrence, an hour before now. The pin lasts until the
+  // time or the zone is changed.
+  const [pinned, setPinned] = useState<{
+    value: string;
+    source: string;
+    instant: number;
+  } | null>(null);
+  const setNow = () => {
+    const instant = Math.floor(Date.now() / 60_000) * 60_000;
+    const next = toInputValue(wallTimeAt(instant, source));
+    setValue(next);
+    setPinned({ value: next, source, instant });
+  };
 
   const wall = value ? parseWallTime(value) : null;
-  const resolved = wall ? resolveWallTime(wall, source) : null;
+  const read = wall ? resolveWallTime(wall, source) : null;
+  const pinnedInstant =
+    pinned && pinned.value === value && pinned.source === source
+      ? pinned.instant
+      : null;
+  const resolved =
+    read && pinnedInstant !== null ? { ...read, instant: pinnedInstant } : read;
+  const secondOccurrence =
+    read?.status === "repeated" &&
+    pinnedInstant !== null &&
+    pinnedInstant !== read.instant;
   const rows =
     wall && resolved
       ? targets.map((zone) => timeInZone(resolved.instant, zone, wall))
@@ -101,10 +126,12 @@ export default function TimeZoneConverter() {
     )
     .join("\n");
 
+  // The token is the copied text itself, so any change to what is shown,
+  // the clock format included, announces again.
   const announcement = useAnnouncement(
     rows.length > 0 ? `Converted to ${rows.length} time zones.` : "",
     600,
-    `${value}|${source}|${targets.join(",")}`,
+    copyText,
   );
 
   const addable = zoneOptions.filter(
@@ -157,7 +184,10 @@ export default function TimeZoneConverter() {
             <AlertBox variant="warn">
               <span>
                 That time happens twice in {zoneLabel(source)}, because the
-                clocks went back. The first occurrence is shown.
+                clocks went back.{" "}
+                {secondOccurrence
+                  ? "The second occurrence, which is now, is shown."
+                  : "The first occurrence is shown."}
               </span>
             </AlertBox>
           )}
@@ -169,14 +199,11 @@ export default function TimeZoneConverter() {
               label="Date and Time to Convert"
               htmlFor="tz-datetime"
             >
-              <ToolAction icon={faClock} onClick={setNow}>
-                Now
-              </ToolAction>
-              {value && (
-                <ToolAction icon={faXmark} onClick={() => setValue("")}>
-                  Clear
+              <InputActions onClear={value ? () => setValue("") : undefined}>
+                <ToolAction icon={faClock} onClick={setNow}>
+                  Now
                 </ToolAction>
-              )}
+              </InputActions>
             </ToolFieldHeader>
             <Input
               id="tz-datetime"

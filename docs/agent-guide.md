@@ -329,8 +329,12 @@ Reference implementations to copy from:
 
 - `useToolState` for the plain input/output/error trio; custom state when a
   tool has several primary inputs.
-- `useClipboard().readText` for Paste; surface `pasteError` with the standard
+- `useGuardedPaste(value, apply)` for Paste, so a late clipboard read never
+  overwrites an edit or a Clear; surface `pasteError` with the standard
   "Clipboard access denied — use Ctrl+V / Cmd+V to paste directly." alert.
+  A field that also takes a file calls its `cancel()` when a file is chosen,
+  and reads the file under `useAttempt`, invalidated by every edit, Paste,
+  mode change and Clear.
 - **Live tools:** compute with `useMemo` (or a debounced effect for heavy work)
   and announce with `useAnnouncement(message, delayMs, token)`, where `token`
   identifies the result itself so a same-sentence new result still announces.
@@ -339,9 +343,15 @@ Reference implementations to copy from:
   disabled state; `useFocusResult()` and call `requestFocus` **only on the
   success path**. Show `<RunShortcutHint />` in the run row.
 - **Form-based PDF tools** derive the announcement from run state and submit a
-  real `<form>` (Enter runs it, no `useRunShortcut`).
+  real `<form>` (Enter runs it, no `useRunShortcut`). They still use
+  `useFocusResult` for whatever the run produced: the Download link, "Download
+  all" when it made several files, or the notice or text that is the result
+  when there is no file. Clear focuses the drop zone's chooser
+  (`FileDropZone`'s `chooserRef`).
 - **Anything async** compares against an attempt counter before publishing
-  results. Selection, input edits, Clear and unmount all increment it.
+  results. Selection, input edits, Clear and unmount all increment it. A
+  result computed asynchronously from inputs (a TOTP code, a verdict) is
+  shown only while it matches the inputs on screen.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`.
 - Heavy or untrusted computation (user regexes, WASM) goes in a Web Worker,
   created per attempt and terminated when it answers.

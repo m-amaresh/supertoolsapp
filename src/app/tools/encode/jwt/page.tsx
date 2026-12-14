@@ -27,7 +27,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useClipboard } from "@/hooks/useClipboard";
+import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { decodeJwt } from "@/lib/jwt";
@@ -53,7 +53,6 @@ function formatDate(date: Date): string {
 }
 
 export default function JwtDecoder() {
-  const { readText, pasteError } = useClipboard();
   const [{ input }, { setInput, handleClear }] = useToolState();
 
   const [mounted, setMounted] = useState(false);
@@ -76,10 +75,7 @@ export default function JwtDecoder() {
     input,
   );
 
-  const handlePaste = useCallback(async () => {
-    const text = await readText();
-    if (text !== null) setInput(text);
-  }, [readText, setInput]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleSample = useCallback(() => {
     const header = btoa(JSON.stringify(SAMPLE_HEADER))
