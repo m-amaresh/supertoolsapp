@@ -116,7 +116,7 @@ These are settled and enforced; do not regress them.
 - `tests/e2e/toolbar-overflow.test.ts` asserts no control is clipped by its card at 375 px, with the folded options opened, across every available tool.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
 - `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
-- Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight. Reading the clipboard is asynchronous too: `useGuardedPaste` (in `useClipboard.ts`) drops pasted text that arrives after any change to the field (even one that ends where it started, as typing then Clear does), after a newer paste or `cancel()`, or after unmount, so a slow Paste cannot restore a secret the user just cleared. Every Paste button uses it; `tests/e2e/paste-guard.test.ts` finds each one on the page, edits its field while the clipboard is still answering, and checks the late text is dropped. Reading a chosen file is asynchronous in the same way: the tools that take a file as well as text (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex`) start each read with `useAttempt` and cancel any pending paste, and an edit, Paste, mode change or Clear abandons a read still in flight, so neither can overwrite the other.
+- Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight. Reading the clipboard is asynchronous too: `useGuardedPaste` (in `useClipboard.ts`) drops pasted text that arrives after any change to the field (even one that ends where it started, as typing then Clear does), after a newer paste or `cancel()`, or after unmount, so a slow Paste cannot restore a secret the user just cleared. Every Paste button uses it; `tests/e2e/paste-guard.test.ts` finds each one on the page, edits its field while the clipboard is still answering, and checks the late text is dropped. Reading a chosen file is asynchronous in the same way: the tools that take a file as well as text (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex` and `tls-cert`) cancel pending clipboard work before validating a file and use `useAttempt` to track its read. Pressing Paste invalidates the previous read immediately, even if the browser is still waiting for clipboard permission. Edits, mode changes and Clear also abandon old reads.
 - A manual tool's result takes focus only once its run has succeeded, and the result is whatever the run produced. The PDF tools that make a file focus its Download link (`pdf-page-numbers` and `pdf-watermark` through `ToolDownload`); `pdf-split` and `pdf-to-image` focus "Download all" when a run makes several files; `pdf-compress` focuses the notice that the copy was no smaller when there is nothing to download; `pdf-to-text` focuses the extracted text; `pdf-compare` focuses the comparison. `tests/e2e/pdf-result-focus.test.ts` drives each file-making tool to a result and checks where focus lands.
 - Clear in a PDF tool removes the file and the control that had focus with it, so focus moves to the "choose a file" button `FileDropZone` shows in its place (`chooserRef`).
 
@@ -139,8 +139,10 @@ interpretation in [`src/lib/qpdf-transform.ts`](../src/lib/qpdf-transform.ts);
 the worker checks each operation's whole flag list against exactly what that
 tool's argument builder emits (for `organize`, down to rotations that name
 distinct output pages in the builder's order), refuses sparse argument
-arrays, and refuses any request field the operation does not use, so no
-combination outside the contract runs. What
+arrays, and refuses unexpected request fields. The allowlist covers command
+arguments and paths. For stamps the worker trusts the JSON update generated
+by the application and checks only that it is an ArrayBuffer. It does not
+validate individual PDF object edits. What
 they share — the PDF header check, the size ceiling, the exit code rules, the
 warning extraction, the not-a-PDF and not-encrypted detection — lives in
 [`src/lib/qpdf.ts`](../src/lib/qpdf.ts), so the tools cannot drift into
@@ -223,35 +225,31 @@ Consequences worth knowing about:
   do. That is why there is no "Repair PDF" tool: it would refuse exactly the
   files people bring to it. Revisit if the engine is rebuilt with exception
   handling.
-- **Flattening draws only fields that have an appearance, and refuses what it
-  would draw wrongly.** `--flatten-annotations` draws each annotation's
-  appearance stream, and `--generate-appearances` creates missing ones only
-  when the form sets `/NeedAppearances`. A filled text or choice field saved
-  without one would otherwise disappear, and an empty one would stay behind as
-  a live field. So for the `flatten` operation the worker reads the form as
-  JSON first. A widget's appearance is usable only if its normal appearance
-  (or the one for its current state) is a stream with content and a bounding
-  box: none, an empty `/AP`, a reference to a missing object, an empty stream
-  or one without `/BBox` all draw nothing. If any text or choice widget lacks
-  one, the worker sets `/NeedAppearances` through `--update-from-json` (the
-  same technique as metadata removal) and removes the unusable `/AP`, because
-  qpdf cannot redraw into a stream with no box. With the flag set qpdf redraws
-  every text and choice field, so before allowing it the worker checks each
-  filled one, and refuses the run, naming the fields, where qpdf would get it
-  wrong: a multi-select list (qpdf draws its options with none marked), or a
-  character the field's font cannot show (qpdf writes `?`; with
-  `/WinAnsiEncoding` Western European text is fine, otherwise only ASCII is).
-  Values qpdf's JSON gives as `b:` hex are decoded as PDFDocEncoding or a
-  marked UTF-16/UTF-8 string first. qpdf never draws checkboxes or radio
-  buttons, so a ticked one with no usable appearance for its state is refused
-  too. The objects are read in one `--json-output` pass, not one
-  `--json-object` argument per field: a few thousand arguments overflow the
-  engine's stack. After the run it counts what is left on the pages: any
-  widget refuses the run, because the form would still be editable; visible
-  annotations with nothing to draw (not links, popups or hidden ones) are
-  reported in the summary. It reports how many fields it found and how many
-  filled ones it had to draw. A compressed appearance stream that decodes to
-  nothing is not detected: that would mean reading every stream.
+- **Flattening checks the form before rewriting it.** The classic worker
+  reads the AcroForm and the objects as JSON, including direct and indirect
+  form dictionaries. This inspection stays alongside qpdf in the worker
+  because a form can have thousands of widgets. The worker reports
+  structured reasons to `src/lib/pdf-flatten-issues.ts` and stops before the
+  rewrite when it detects an unsafe transformation. The engine tests in
+  `tests/e2e/pdf-flatten.test.ts` exercise these decisions with real PDFs.
+  - A normal appearance must reference a stream with a nonzero bounding box
+    and no known zero length. Selected buttons need a matching drawable
+    appearance. Radio groups can have unselected siblings. A compressed
+    stream that decodes to nothing or a stream with wrong content can still
+    pass these structural checks.
+  - A missing text or choice appearance can trigger a form-wide redraw.
+    The worker removes unusable appearances and sets `/NeedAppearances`
+    through a JSON update when needed. Before any redraw, it checks filled
+    fields for passwords, multiline text, choice labels that differ from
+    export values, multiple selections, and characters the engine cannot
+    render. It decodes binary strings using PDFDocEncoding or their Unicode
+    byte order mark. For regenerated text it accepts ASCII and, with a
+    WinAnsi font, Western European characters.
+  - A NoView widget or an annotation with NoView and an appearance can
+    become visible during flattening, so the worker refuses those runs
+    unless the annotation is hidden. A remaining widget prevents download.
+    The result counts visible annotations left editable, excluding links
+    and popups. A link with a drawable appearance can lose its action.
 - **Organizing uses `--pages .`, not `--empty`.** Starting from the input keeps
   its catalog (outlines, metadata, forms). `--rotate` page numbers in the same
   run refer to output pages, and a page listed twice becomes two page objects
@@ -264,10 +262,15 @@ Consequences worth knowing about:
   the MediaBox, so on a page whose boxes are not centred the original content
   moved or was cut away; it also scaled the overlay to the TrimBox. Verified
   against the engine at every rotation. Instead, the worker's `pages`
-  operation returns the page list and every object (no stream data) as JSON;
-  [`src/lib/pdf-stamp.ts`](../src/lib/pdf-stamp.ts) reads each page's visible
-  box (CropBox clipped to MediaBox, inherited through the page tree) and
-  `/Rotate`, lays the text out in display coordinates, and builds a JSON
+  operation returns qpdf objects without stream data. Requesting the optional
+  page summary would expand shared content arrays once per page. A separate
+  cancellable TypeScript worker runs [`pdf-stamp.ts`](../src/lib/pdf-stamp.ts)
+  to traverse the tree, lay out stamps and serialize the update. It limits
+  the JSON input to 32 MiB, the tree to 10,000 pages, the object table to
+  200,000 entries and expanded content references to 250,000. It reads each
+  page's visible box (CropBox clipped to MediaBox, inherited through the page
+  tree), `/Rotate` and `/UserUnit`, lays out text in display coordinates and
+  builds a JSON
   update that adds one form XObject per page, with standard Helvetica fonts
   and its own opacity, plus `q` … `Q` around the page's own content so a
   graphics state it leaves behind cannot move the stamp. The `stamp`

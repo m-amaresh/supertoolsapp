@@ -86,6 +86,14 @@ export default function AesGcmTool() {
   // Edits, Paste, mode and source changes and Clear abandon a file still
   // being read.
   const source = useAttempt();
+  // Abandons an encryption or decryption still running. It leaves messages
+  // alone: a passphrase keystroke must not wipe "Loaded file: …" or an
+  // upload error. A finished result stays, marked outdated by `ranWith`.
+  const cryptoRun = useAttempt();
+  const cancelCrypto = useCallback(() => {
+    cryptoRun.invalidate();
+    setIsProcessing(false);
+  }, [cryptoRun]);
 
   useEffect(() => {
     return () => {
@@ -115,6 +123,7 @@ export default function AesGcmTool() {
   const applyPaste = useCallback(
     (text: string) => {
       source.invalidate();
+      cancelCrypto();
       setIsReadingFile(false);
       setSourceMode("text");
       setInput(text);
@@ -124,16 +133,21 @@ export default function AesGcmTool() {
       setError(null);
       setSuccess(null);
     },
-    [setError, setInput, source],
+    [cancelCrypto, setError, setInput, source],
   );
   const {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste);
+  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste, () => {
+    source.invalidate();
+    cancelCrypto();
+    setIsReadingFile(false);
+  });
 
   const handleClear = useCallback(() => {
     source.invalidate();
+    cancelCrypto();
     cancelPaste();
     setInput("");
     setOutput("");
@@ -148,24 +162,29 @@ export default function AesGcmTool() {
       URL.revokeObjectURL(downloadUrl);
     }
     setDownloadUrl(null);
-  }, [cancelPaste, downloadUrl, setError, setInput, setOutput, source]);
+  }, [
+    cancelCrypto,
+    cancelPaste,
+    downloadUrl,
+    setError,
+    setInput,
+    setOutput,
+    source,
+  ]);
 
   const handleUpload = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const inputElement = event.currentTarget;
-      const file = event.target.files?.[0];
-      if (!file) return;
-
+    async (file: File) => {
+      const attempt = source.begin();
+      cancelPaste();
+      setIsReadingFile(false);
+      cancelCrypto();
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
-        inputElement.value = "";
         return;
       }
 
-      const attempt = source.begin();
-      cancelPaste();
       setError(null);
       setSuccess(null);
       setSourceMode("file");
@@ -221,10 +240,9 @@ export default function AesGcmTool() {
         setError("Failed to read file");
       } finally {
         if (source.isCurrent(attempt)) setIsReadingFile(false);
-        inputElement.value = "";
       }
     },
-    [cancelPaste, mode, setError, setInput, source],
+    [cancelCrypto, cancelPaste, mode, setError, setInput, source],
   );
 
   const [resultRef, focusResultOnNextRender] =
@@ -246,6 +264,8 @@ export default function AesGcmTool() {
   const [ranWith, setRanWith] = useState("");
 
   const handleExecute = useCallback(async () => {
+    if (isProcessing || isReadingFile) return;
+    const attempt = cryptoRun.begin();
     setRanWith(inputKey);
     setError(null);
     setSuccess(null);
@@ -295,6 +315,7 @@ export default function AesGcmTool() {
           type: sourceMode === "file" ? fileMime : undefined,
         });
 
+        if (!cryptoRun.isCurrent(attempt)) return;
         const armored = serializeAesPayload(payload);
         setOutput(armored);
         setSuccess("Encryption complete");
@@ -313,6 +334,7 @@ export default function AesGcmTool() {
         const payload = parseAesPayload(input);
         const decrypted = await decryptPayloadAesGcm(payload, passphrase);
 
+        if (!cryptoRun.isCurrent(attempt)) return;
         // If the payload has a filename, the original was a file upload —
         // copy bytes into a dedicated buffer for the Blob (the crypto output
         // may share an underlying ArrayBuffer).
@@ -337,11 +359,15 @@ export default function AesGcmTool() {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to process");
+      if (cryptoRun.isCurrent(attempt))
+        setError(e instanceof Error ? e.message : "Failed to process");
     } finally {
-      setIsProcessing(false);
+      if (cryptoRun.isCurrent(attempt)) setIsProcessing(false);
     }
   }, [
+    cryptoRun,
+    isProcessing,
+    isReadingFile,
     inputKey,
     announce,
     downloadUrl,
@@ -359,7 +385,7 @@ export default function AesGcmTool() {
     textEncoding,
   ]);
 
-  useRunShortcut(handleExecute, !isProcessing);
+  useRunShortcut(handleExecute, !isProcessing && !isReadingFile);
 
   return (
     <ToolPage>
@@ -376,6 +402,7 @@ export default function AesGcmTool() {
                 value={mode}
                 onChange={(value) => {
                   source.invalidate();
+                  cancelCrypto();
                   setIsReadingFile(false);
                   setMode(value as Mode);
                 }}
@@ -393,6 +420,7 @@ export default function AesGcmTool() {
               value={sourceMode}
               onChange={(value) => {
                 source.invalidate();
+                cancelCrypto();
                 setIsReadingFile(false);
                 setSourceMode(value as SourceMode);
               }}
@@ -411,7 +439,10 @@ export default function AesGcmTool() {
             <ToolbarSelect
               id="aes-text-encoding"
               value={textEncoding}
-              onChange={(value) => setTextEncoding(value as AesTextEncoding)}
+              onChange={(value) => {
+                cancelCrypto();
+                setTextEncoding(value as AesTextEncoding);
+              }}
               options={TEXT_ENCODING_OPTIONS}
             />
           </ToolbarGroup>
@@ -423,7 +454,10 @@ export default function AesGcmTool() {
             <ToolbarSelect
               id="aes-pbkdf2-iteration-count"
               value={iterations}
-              onChange={setIterations}
+              onChange={(value) => {
+                cancelCrypto();
+                setIterations(value);
+              }}
               options={[...iterationOptions]}
             />
           </ToolbarGroup>
@@ -465,7 +499,10 @@ export default function AesGcmTool() {
               id="aes-passphrase"
               type="password"
               value={passphrase}
-              onChange={(e) => setPassphrase(e.target.value)}
+              onChange={(e) => {
+                cancelCrypto();
+                setPassphrase(e.target.value);
+              }}
               placeholder={`Enter passphrase (min ${MIN_PASSPHRASE_LENGTH} chars)`}
               className="font-mono h-10"
               aria-label="AES passphrase"
@@ -478,7 +515,11 @@ export default function AesGcmTool() {
             <ToolFieldHeader label={effectiveInputLabel} htmlFor="aes-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output || fileBytes ? handleClear : undefined}
+                onClear={
+                  input || output || fileBytes || isReadingFile
+                    ? handleClear
+                    : undefined
+                }
               >
                 <UploadAction onChange={handleUpload} />
               </InputActions>
@@ -489,6 +530,7 @@ export default function AesGcmTool() {
               onChange={(e) => {
                 if (isEncryptFileMode) return;
                 source.invalidate();
+                cancelCrypto();
                 setIsReadingFile(false);
                 setInput(e.target.value);
                 if (sourceMode === "file") {
@@ -518,6 +560,7 @@ export default function AesGcmTool() {
               type="button"
               variant="default"
               onClick={handleExecute}
+              aria-disabled={isProcessing || isReadingFile}
               aria-keyshortcuts="Meta+Enter Control+Enter"
             >
               <FontAwesomeIcon

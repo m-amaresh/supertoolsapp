@@ -87,9 +87,11 @@ describe("pdf-flatten", () => {
     });
     expect(refused.ok).toBe(false);
     const message = refused.ok ? "" : refused.message;
-    expect(message).toMatch(/^This form cannot be flattened without losing/);
+    expect(message).toMatch(
+      /^This PDF cannot be flattened without changing what it shows/,
+    );
     expect(message).toContain(
-      "“agree” is a ticked box with no saved appearance",
+      "“agree” is a ticked box with no saved appearance showing the tick",
     );
     expect(message).toContain("“toppings” is a list with several items chosen");
     // Three names, then a count.

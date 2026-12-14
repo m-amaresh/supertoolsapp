@@ -2,7 +2,7 @@
 
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -72,7 +72,6 @@ export default function Base64Tool() {
   );
   const [textEncoding, setTextEncoding] = useState<Base64TextEncoding>("utf8");
   const [variant, setVariant] = useState<Base64Variant>("standard");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processInput = useCallback(
     (
@@ -132,6 +131,7 @@ export default function Base64Tool() {
 
   const handleModeChange = useCallback(
     (newMode: Mode) => {
+      source.invalidate();
       setMode(newMode);
       setOutput("");
       setError(null);
@@ -139,7 +139,7 @@ export default function Base64Tool() {
         processInput(input, newMode, textEncoding, variant);
       }
     },
-    [input, processInput, textEncoding, variant, setError, setOutput],
+    [input, processInput, textEncoding, variant, setError, setOutput, source],
   );
 
   const handleSwap = useCallback(() => {
@@ -161,7 +161,7 @@ export default function Base64Tool() {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste);
+  } = useGuardedPaste(input, applyPaste, source.invalidate);
 
   const clearAll = useCallback(() => {
     source.invalidate();
@@ -170,24 +170,19 @@ export default function Base64Tool() {
   }, [cancelPaste, handleClear, source]);
 
   const handleFileSelect = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+    async (file: File) => {
+      const attempt = source.begin();
+      cancelPaste();
 
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB to keep the browser responsive.`,
         );
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
         return;
       }
 
-      const attempt = source.begin();
-      cancelPaste();
       try {
-        const base64 = await fileToBase64(file);
+        const base64 = await fileToBase64(file, variant);
         if (!source.isCurrent(attempt)) return;
         setMode("encode");
         setInput("");
@@ -197,34 +192,34 @@ export default function Base64Tool() {
         if (!source.isCurrent(attempt)) return;
         setError(err instanceof Error ? err.message : "Failed to read file");
       }
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     },
-    [cancelPaste, source, setError, setInput, setOutput],
+    [cancelPaste, source, setError, setInput, setOutput, variant],
   );
 
   const handleEncodingChange = useCallback(
     (value: string) => {
       const nextEncoding = value as Base64TextEncoding;
+      source.invalidate();
       setTextEncoding(nextEncoding);
       if (input.trim()) {
         processInput(input, mode, nextEncoding, variant);
       }
     },
-    [input, mode, processInput, variant],
+    [input, mode, processInput, variant, source],
   );
 
   const handleVariantChange = useCallback(
     (value: string) => {
+      source.invalidate();
       const nextVariant = value as Base64Variant;
       setVariant(nextVariant);
       if (input.trim()) {
         processInput(input, mode, textEncoding, nextVariant);
+      } else {
+        setOutput("");
       }
     },
-    [input, mode, processInput, textEncoding],
+    [input, mode, processInput, textEncoding, source, setOutput],
   );
 
   return (
@@ -314,10 +309,7 @@ export default function Base64Tool() {
                 onPaste={handlePaste}
                 onClear={input || output ? clearAll : undefined}
               >
-                <UploadAction
-                  onChange={handleFileSelect}
-                  inputRef={fileInputRef}
-                />
+                <UploadAction onChange={handleFileSelect} />
               </InputActions>
             </ToolFieldHeader>
             <Textarea

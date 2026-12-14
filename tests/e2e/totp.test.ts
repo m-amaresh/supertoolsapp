@@ -90,6 +90,17 @@ describe("totp", () => {
       .toBe(text);
   }
 
+  it("rejects oversized links before applying settings", async () => {
+    await secret().fill(
+      `otpauth://totp/x?secret=MY&algorithm=SHA512${" ".repeat(2049)}`,
+    );
+    expect(await page.locator("#totp-algorithm").textContent()).toMatch(
+      /^SHA-1/,
+    );
+    expect(await page.getByText(/2,048 characters or fewer/).count()).toBe(1);
+    expect(await code().count()).toBe(0);
+  });
+
   it("shows the RFC code and moves on at the end of the step", async () => {
     await secret().fill(RFC_SECRET);
     // HOTP(1) is 94287082; six digits keep the last six.

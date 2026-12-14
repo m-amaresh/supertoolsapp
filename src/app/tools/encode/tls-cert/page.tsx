@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
+import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
@@ -78,7 +79,15 @@ export default function TlsCertificateViewer() {
   // The text the certificates on screen were parsed from.
   const [ranWith, setRanWith] = useState("");
 
+  const work = useAttempt();
+  const cancelWork = useCallback(() => {
+    work.invalidate();
+    setIsProcessing(false);
+  }, [work]);
+
   const handleAnalyze = useCallback(async () => {
+    if (isProcessing) return;
+    const attempt = work.begin();
     setRanWith(input);
     setError(null);
     setCertificates([]);
@@ -95,6 +104,7 @@ export default function TlsCertificateViewer() {
     setIsProcessing(true);
     try {
       const parsed = await inspectTlsCertificates(input);
+      if (!work.isCurrent(attempt)) return;
       setCertificates(parsed);
       if (parsed.length === 0) {
         setError("No certificate content found");
@@ -105,42 +115,52 @@ export default function TlsCertificateViewer() {
         );
       }
     } catch (e) {
+      if (!work.isCurrent(attempt)) return;
       setError(e instanceof Error ? e.message : "Failed to parse certificates");
     } finally {
-      setIsProcessing(false);
+      if (work.isCurrent(attempt)) setIsProcessing(false);
     }
-  }, [announce, focusResultOnNextRender, input, setError]);
+  }, [work, isProcessing, announce, focusResultOnNextRender, input, setError]);
 
   useRunShortcut(handleAnalyze, !isProcessing);
 
   const applyPaste = useCallback(
     (text: string) => {
+      cancelWork();
       setInput(text);
       setCertificates([]);
       setError(null);
     },
-    [setError, setInput],
+    [cancelWork, setError, setInput],
   );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, applyPaste, cancelWork);
 
   const handleUpload = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const inputElement = event.currentTarget;
-      const file = event.target.files?.[0];
-      if (!file) return;
+    async (file: File) => {
+      cancelPaste();
+      cancelWork();
+      const attempt = work.begin();
 
       try {
+        if (file.size > MAX_INPUT_SIZE) {
+          setError("Certificate files must be 2 MB or smaller.");
+          return;
+        }
         const text = await file.text();
+        if (!work.isCurrent(attempt)) return;
         setInput(text);
         setCertificates([]);
         setError(null);
       } catch {
-        setError("Failed to read certificate file");
-      } finally {
-        inputElement.value = "";
+        if (work.isCurrent(attempt))
+          setError("Failed to read certificate file");
       }
     },
-    [setError, setInput],
+    [cancelPaste, cancelWork, work, setError, setInput],
   );
 
   const outputJson = useMemo(
@@ -190,6 +210,8 @@ export default function TlsCertificateViewer() {
                 onClear={
                   input || certificates.length > 0
                     ? () => {
+                        cancelPaste();
+                        cancelWork();
                         handleClear();
                         setCertificates([]);
                       }
@@ -202,7 +224,10 @@ export default function TlsCertificateViewer() {
             <Textarea
               id="tls-cert-input"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                cancelWork();
+                setInput(e.target.value);
+              }}
               rows={10}
               className="font-mono min-h-40 md:min-h-72"
               spellCheck={false}
@@ -213,6 +238,7 @@ export default function TlsCertificateViewer() {
             <Button
               type="button"
               onClick={handleAnalyze}
+              aria-disabled={isProcessing}
               aria-keyshortcuts="Meta+Enter Control+Enter"
             >
               {isProcessing ? "Analyzing..." : "Analyze"}
@@ -330,8 +356,9 @@ export default function TlsCertificateViewer() {
       </ToolCard>
 
       <ToolFootnote>
-        Parses PEM certificate content client-side and extracts X.509 fields
-        with no network calls.
+        Upload a PEM file up to 2 MB or paste certificate text. Analysis runs in
+        your browser and shows X.509 fields without verifying the chain of
+        trust.
       </ToolFootnote>
     </ToolPage>
   );

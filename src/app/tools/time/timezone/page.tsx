@@ -152,7 +152,10 @@ export default function TimeZoneConverter() {
               <ToolbarSelect
                 id="tz-source"
                 value={source}
-                onChange={setSource}
+                onChange={(zone) => {
+                  setPinned(null);
+                  setSource(zone);
+                }}
                 options={zoneOptions}
               />
             </ToolbarGroup>
@@ -199,7 +202,16 @@ export default function TimeZoneConverter() {
               label="Date and Time to Convert"
               htmlFor="tz-datetime"
             >
-              <InputActions onClear={value ? () => setValue("") : undefined}>
+              <InputActions
+                onClear={
+                  value
+                    ? () => {
+                        setPinned(null);
+                        setValue("");
+                      }
+                    : undefined
+                }
+              >
                 <ToolAction icon={faClock} onClick={setNow}>
                   Now
                 </ToolAction>
@@ -209,7 +221,10 @@ export default function TimeZoneConverter() {
               id="tz-datetime"
               type="datetime-local"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => {
+                setPinned(null);
+                setValue(e.target.value);
+              }}
               className="h-10 font-mono"
             />
           </section>

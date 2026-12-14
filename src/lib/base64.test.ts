@@ -44,3 +44,9 @@ describe("base64", () => {
     await expect(fileToBase64(new Blob(["hi"]))).resolves.toBe("aGk=");
   });
 });
+
+it("uses the chosen alphabet and padding for uploads", async () => {
+  const blob = new Blob([Uint8Array.of(251, 255)]);
+  expect(await fileToBase64(blob)).toBe("+/8=");
+  expect(await fileToBase64(blob, "url")).toBe("-_8");
+});

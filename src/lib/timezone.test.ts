@@ -259,3 +259,13 @@ describe("formatting and lists", () => {
     expect(currentZoneName("Asia/Tokyo")).toBe("Asia/Tokyo");
   });
 });
+
+it("preserves non-zero seconds when resolving a historical wall time", () => {
+  const noon = Date.parse("1900-01-01T12:00:00Z");
+  const paris = wallTimeAt(noon, "Europe/Paris");
+  expect(paris.second).toBe(21);
+  expect(resolveWallTime(paris, "Europe/Paris")).toEqual({
+    instant: noon,
+    status: "exact",
+  });
+});

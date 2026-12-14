@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 /**
  * An attempt counter for asynchronous work whose answer must not outlive the
@@ -25,5 +25,8 @@ export function useAttempt() {
   }, []);
   const isCurrent = useCallback((token: number) => token === ref.current, []);
 
-  return { begin, invalidate, isCurrent };
+  return useMemo(
+    () => ({ begin, invalidate, isCurrent }),
+    [begin, invalidate, isCurrent],
+  );
 }

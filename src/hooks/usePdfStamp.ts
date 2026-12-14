@@ -5,12 +5,12 @@ import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
-  buildStampUpdate,
-  type DisplayedSize,
-  displayedSize,
-  readPageGeometry,
+  MAX_STAMP_PAGES,
   readStampPages,
   runStamp,
+  STAMP_LIMIT_MESSAGE,
+  type StampOptions,
+  type StampPreparation,
   stampedFileName,
   validateRequest,
   validateRequestMetadata,
@@ -27,14 +27,7 @@ export interface StampedResult {
 
 /** What a tool asks to be stamped, once the page sizes are known. */
 export interface StampPlan {
-  /**
-   * One content stream per page, in display coordinates; "" leaves that page
-   * untouched. A message instead refuses the run (text that cannot fit).
-   */
-  contents: (
-    sizes: DisplayedSize[],
-  ) => { ok: true; contents: string[] } | { ok: false; message: string };
-  opacity?: number;
+  options: StampOptions;
   /** Added to the file name: `report-<suffix>.pdf`. */
   suffix: string;
   summary: (pageCount: number) => string;
@@ -117,6 +110,7 @@ export function usePdfStamp(wording: TransformWording) {
         setError(message);
         setErrorDetail(detail);
       };
+      if (document.numPages > MAX_STAMP_PAGES) return fail(STAMP_LIMIT_MESSAGE);
       try {
         const bytes = new Uint8Array(await source.arrayBuffer());
         if (isCancelled()) return;
@@ -130,16 +124,32 @@ export function usePdfStamp(wording: TransformWording) {
         if (isCancelled()) return;
         if (!pages.ok) return fail(pages.message, pages.detail);
 
-        const sizes = readPageGeometry(pages.json).map(displayedSize);
-        const planned = plan.contents(sizes);
-        if (!planned.ok) return fail(planned.message);
-        const update = buildStampUpdate(
-          pages.json,
-          planned.contents,
-          plan.opacity,
+        const layout = new Worker(
+          new URL("../lib/pdf-stamp.worker.ts", import.meta.url),
         );
-
-        const job = runStamp(bytes, update, wording);
+        const prepared = await new Promise<StampPreparation>(
+          (resolve, reject) => {
+            // Cancelling ends the worker and settles this promise, so the
+            // run returns at the isCancelled check below instead of waiting
+            // for an answer that will never come.
+            cancelRef.current = () => {
+              layout.terminate();
+              resolve({ ok: false, message: "" });
+            };
+            layout.onmessage = (event: MessageEvent<StampPreparation>) =>
+              resolve(event.data);
+            layout.onerror = () =>
+              reject(new Error("Could not prepare the PDF for stamping."));
+            layout.postMessage({ bytes: pages.bytes, options: plan.options }, [
+              pages.bytes.buffer,
+            ]);
+          },
+        ).finally(() => layout.terminate());
+        if (isCancelled()) return;
+        if (!prepared.ok) return fail(prepared.message);
+        if (prepared.count !== document.numPages)
+          return fail("The page count does not match the preview.");
+        const job = runStamp(bytes, prepared.update, wording);
         cancelRef.current = job.cancel;
         const response = await job.promise;
         if (isCancelled()) return;
@@ -155,7 +165,7 @@ export function usePdfStamp(wording: TransformWording) {
           url,
           name: stampedFileName(source.name, plan.suffix),
           size: blob.size,
-          summary: plan.summary(sizes.length),
+          summary: plan.summary(prepared.count),
           warnings: response.warnings,
         });
         requestFocus();

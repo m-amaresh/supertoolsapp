@@ -302,9 +302,9 @@ export default function DateCalculator() {
             <ToolFieldHeader label="Resulting Date">
               <CopyButton text={toDateValue(shifted.date)} />
             </ToolFieldHeader>
-            <output className="block text-lg font-semibold text-foreground">
+            <div className="block text-lg font-semibold text-foreground">
               {formatLongDate(shifted.date)}
-            </output>
+            </div>
             <ToolMeta className="mt-1 block font-mono">
               {toDateValue(shifted.date)}
             </ToolMeta>

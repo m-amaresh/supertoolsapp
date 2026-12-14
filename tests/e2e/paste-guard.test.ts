@@ -2,6 +2,7 @@ import type { Browser, Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { decryptPayloadAesGcm, parseAesPayload } from "../../src/lib/aes";
 import { toolDefinitions } from "../../src/lib/tools";
 import { resolveChromiumPath } from "./chromium";
 import { type RunningServer, startProductionServer } from "./server";
@@ -212,20 +213,231 @@ describe("paste guard", () => {
   }
 
   it("drops a paste once a file of the same name replaces the last one", async () => {
-    for (const route of ["/tools/encode/hash", "/tools/encode/crc32"]) {
+    for (const [route, first, second] of [
+      [
+        "/tools/encode/hash",
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "cb8379ac2098aa165029e3938a51da0bcecfc008fd6795f401178647f96c5b34",
+      ],
+      ["/tools/encode/crc32", "352441C2", "0CC4E161"],
+    ]) {
       await open(route);
+      const body = () => page.locator("main").textContent();
       await upload("x.txt", "abc");
-      await page.waitForTimeout(400);
+      await expect.poll(body).toContain(first);
       await page.getByRole("button", { name: "Paste" }).click();
       await upload("x.txt", "def");
-      await page.waitForTimeout(400);
+      await expect.poll(body).toContain(second);
       await answer("MY");
-      await page.waitForTimeout(400);
-      const body = (await page.locator("main").textContent()) ?? "";
-      expect(body, `${route}: the pasted text replaced the new file`).toContain(
-        "x.txt",
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
       );
+      expect(await body()).toContain(second);
+      expect(await body()).not.toContain(first);
+      expect(await page.locator("main textarea").first().inputValue()).toBe("");
     }
+  });
+
+  it("keeps a newer Paste even when the Hash file finishes first", async () => {
+    await open("/tools/encode/hash");
+    await holdReads(true);
+    await upload("x.txt", "abc");
+    await page.getByRole("button", { name: "Paste" }).click();
+    await releaseReads();
+    await answer("MY");
+    await expect.poll(() => page.inputValue("#hash-input-text")).toBe("MY");
+    await expect
+      .poll(() => page.locator("main").textContent())
+      .toContain(
+        "2dea92d2b6fb1e7ccb7d23d5526737766e0523b832e5c9b9b24d9f4647d2e736",
+      );
+  });
+
+  it("keeps Decode selected when an earlier Base64 upload finishes", async () => {
+    await open("/tools/encode/base64");
+    await holdReads(true);
+    await upload("x.txt", "abc");
+    const decode = page.getByRole("radio", { name: "Decode", exact: true });
+    await decode.click();
+    await releaseReads();
+    expect(await decode.getAttribute("aria-checked")).toBe("true");
+    expect(await page.inputValue("#base64-output")).toBe("");
+  });
+
+  it("respects the URL-safe variant for binary uploads", async () => {
+    await open("/tools/encode/base64");
+    await page.click("#base64-alphabet-variant");
+    await page.getByRole("option", { name: "URL-safe" }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      ...file("test.bin", ""),
+      buffer: Buffer.from([251, 255]),
+    });
+    await expect.poll(() => page.inputValue("#base64-output")).toBe("-_8");
+  });
+
+  it("cancels a pending paste even if the new file is refused", async () => {
+    await open("/tools/encode/base64");
+    await page.getByRole("button", { name: "Paste" }).click();
+    await page.evaluate(() =>
+      Object.defineProperty(File.prototype, "size", {
+        get: () => 20 * 1024 * 1024,
+      }),
+    );
+    await upload("large", "x");
+    await answer("MY");
+    await page
+      .getByText(/File is too large/)
+      .first()
+      .waitFor();
+    expect(await page.inputValue("#base64-input")).toBe("");
+  });
+
+  for (const [route, selector] of [
+    ["tls-cert", "#tls-cert-input"],
+    ["aes", "#aes-input"],
+  ]) {
+    it(`${route} drops a file read after Paste`, async () => {
+      await open(`/tools/encode/${route}`);
+      await holdReads(true);
+      await upload("x.txt", "OLD");
+      await page.getByRole("button", { name: "Paste" }).click();
+      await answer("MY");
+      await expect.poll(() => page.inputValue(selector)).toBe("MY");
+      await releaseReads();
+      expect(await page.inputValue(selector)).toBe("MY");
+    });
+  }
+
+  type GateWindow = typeof window & {
+    __ready?: boolean;
+    __cryptoGate: { release: () => void; done: boolean };
+  };
+  const waitForCrypto = () =>
+    page.waitForFunction(() => (window as GateWindow).__ready);
+  async function holdCrypto(method: "sign" | "encrypt" | "digest") {
+    await page.evaluate((method) => {
+      const subtle = crypto.subtle;
+      const real = subtle[method].bind(subtle) as (
+        ...args: unknown[]
+      ) => Promise<ArrayBuffer>;
+      const gate = { waiting: false, release: () => {}, done: false };
+      Object.assign(window, { __cryptoGate: gate });
+      Object.assign(subtle, {
+        [method]: async (...args: unknown[]) => {
+          if (gate.waiting) return real(...args);
+          gate.waiting = true;
+          const result = await real(...args);
+          await new Promise<void>((resolve) => {
+            gate.release = resolve;
+            Object.assign(window, { __ready: true });
+          });
+          gate.done = true;
+          return result;
+        },
+      });
+    }, method);
+  }
+  async function releaseCrypto() {
+    await page.evaluate(() => (window as GateWindow).__cryptoGate.release());
+    await page.waitForFunction(() => (window as GateWindow).__cryptoGate.done);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  }
+
+  it("does not publish digests after Clear", async () => {
+    await open("/tools/encode/hash");
+    await holdCrypto("digest");
+    await page.fill("#hash-input-text", "abc");
+    await waitForCrypto();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await releaseCrypto();
+    expect(await page.getByText("Hash Results", { exact: true }).count()).toBe(
+      0,
+    );
+  });
+
+  it("keeps Hash results on screen while the next ones are computed", async () => {
+    await open("/tools/encode/hash");
+    await page.fill("#hash-input-text", "abc");
+    const results = page.getByText("Hash Results", { exact: true });
+    await expect.poll(() => results.count()).toBe(1);
+    await page.locator("#hash-input-text").press("End");
+    await page.keyboard.type("d");
+    // Inside the 300 ms debounce: the previous results must not blink out.
+    expect(await results.count()).toBe(1);
+    await expect
+      .poll(() => page.locator("main").textContent())
+      .toContain(
+        "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+      );
+  });
+
+  it("does not replace a pasted JWT with a delayed sample", async () => {
+    await open("/tools/encode/jwt-verify");
+    await holdCrypto("sign");
+    await page.getByRole("button", { name: "Load sample" }).click();
+    await waitForCrypto();
+    await page.getByRole("button", { name: "Paste" }).click();
+    await answer("MY");
+    await expect.poll(() => page.inputValue("#jwt-verify-token")).toBe("MY");
+    await releaseCrypto();
+    expect(await page.inputValue("#jwt-verify-token")).toBe("MY");
+  });
+
+  it("encrypts the replacement file even when a paste is pending", async () => {
+    await open("/tools/encode/aes");
+    const passphrase = "test-passphrase-1234";
+    await page.fill("#aes-passphrase", passphrase);
+    await upload("x.txt", "abc");
+    const action = page.locator("button[aria-keyshortcuts]").first();
+    await expect.poll(() => action.isEnabled()).toBe(true);
+    await page.getByRole("button", { name: "Paste" }).click();
+    await upload("x.txt", "def");
+    await expect.poll(() => action.isEnabled()).toBe(true);
+    await answer("MY");
+    await action.click();
+    const payload = parseAesPayload(await page.inputValue("#aes-output"));
+    expect(payload.name).toBe("x.txt");
+    const decrypted = await decryptPayloadAesGcm(payload, passphrase);
+    expect(new TextDecoder().decode(decrypted)).toBe("def");
+  });
+
+  it("keeps the AES file notice while the passphrase is typed", async () => {
+    await open("/tools/encode/aes");
+    const status = page.locator('[data-slot="tool-status-stack"]');
+    await upload("x.txt", "abc");
+    await expect
+      .poll(() => status.textContent())
+      .toContain("Loaded file: x.txt");
+    await page.fill("#aes-passphrase", "test-passphrase-1234");
+    expect(await status.textContent()).toContain("Loaded file: x.txt");
+  });
+
+  it("only publishes the latest AES encryption", async () => {
+    await open("/tools/encode/aes");
+    await holdCrypto("encrypt");
+    await page.fill("#aes-input", "first");
+    await page.fill("#aes-passphrase", "test-passphrase-1234");
+    const action = page.locator("button[aria-keyshortcuts]").first();
+    await action.click();
+    await waitForCrypto();
+    expect(await action.isDisabled()).toBe(true);
+    await page.getByRole("button", { name: "Paste" }).click();
+    await answer("MY");
+    await expect.poll(() => page.inputValue("#aes-input")).toBe("MY");
+    await action.click();
+    // The second encryption is not held; wait for it to land.
+    await expect.poll(() => page.inputValue("#aes-output")).not.toBe("");
+    const latest = await page.inputValue("#aes-output");
+    await releaseCrypto();
+    expect(await page.inputValue("#aes-output")).toBe(latest);
   });
 
   it("abandons a file still being read when text is pasted", async () => {

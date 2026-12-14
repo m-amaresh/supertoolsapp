@@ -102,11 +102,14 @@ export function isValidBase64(
   }
 }
 
-export async function fileToBase64(file: Blob): Promise<string> {
+export async function fileToBase64(
+  file: Blob,
+  variant: Base64Variant = "standard",
+): Promise<string> {
   // Encoding the bytes directly avoids splitting a data: URL, which broke on
   // empty files (an empty payload fell back to the whole URL).
   try {
-    return sharedBytesToBase64(new Uint8Array(await file.arrayBuffer()));
+    return bytesToBase64(new Uint8Array(await file.arrayBuffer()), variant);
   } catch {
     throw new Error("Failed to read file");
   }

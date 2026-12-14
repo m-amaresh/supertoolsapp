@@ -35,6 +35,22 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/time": "2026-12-13",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
+  "/tools/data/json-to-ts": "2026-12-14",
+  "/tools/encode/aes": "2026-12-14",
+  "/tools/encode/base32": "2026-12-14",
+  "/tools/encode/base64": "2026-12-14",
+  "/tools/encode/crc32": "2026-12-14",
+  "/tools/encode/hash": "2026-12-14",
+  "/tools/encode/hex": "2026-12-14",
+  "/tools/encode/jwt-verify": "2026-12-14",
+  "/tools/encode/rsa": "2026-12-14",
+  "/tools/encode/tls-cert": "2026-12-14",
+  "/tools/encode/totp": "2026-12-14",
+  "/tools/pdf/flatten": "2026-12-14",
+  "/tools/pdf/page-numbers": "2026-12-14",
+  "/tools/pdf/watermark": "2026-12-14",
+  "/tools/time/date-diff": "2026-12-14",
+  "/tools/time/timezone": "2026-12-14",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));

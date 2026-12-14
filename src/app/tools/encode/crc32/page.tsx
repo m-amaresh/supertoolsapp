@@ -86,7 +86,10 @@ export default function Crc32Tool() {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste);
+  } = useGuardedPaste(input, applyPaste, () => {
+    source.invalidate();
+    setIsReadingFile(false);
+  });
 
   const handleClear = useCallback(() => {
     source.invalidate();
@@ -100,21 +103,17 @@ export default function Crc32Tool() {
   }, [cancelPaste, setError, setInput, source]);
 
   const handleFile = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const inputElement = event.currentTarget;
-      const file = event.target.files?.[0];
-      if (!file) return;
-
+    async (file: File) => {
+      const attempt = source.begin();
+      cancelPaste();
+      setIsReadingFile(false);
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
-        inputElement.value = "";
         return;
       }
 
-      const attempt = source.begin();
-      cancelPaste();
       setError(null);
       setInput("");
       setFileName(file.name);
@@ -150,7 +149,6 @@ export default function Crc32Tool() {
         setFileCrc(null);
       } finally {
         if (source.isCurrent(attempt)) setIsReadingFile(false);
-        inputElement.value = "";
       }
     },
     [cancelPaste, setError, setInput, source],

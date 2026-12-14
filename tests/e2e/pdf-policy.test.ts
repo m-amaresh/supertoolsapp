@@ -159,7 +159,7 @@ describe("pdf policy", () => {
         expectRan(
           await askWorker("pages", [
             "--json-output",
-            "--json-key=pages",
+            "--json-key=qpdf",
             "--json-stream-data=none",
             ...tail,
           ]),
@@ -268,7 +268,7 @@ describe("pdf policy", () => {
       [
         "reading pages with their stream data",
         "pages",
-        ["--json-output", "--json-key=pages"],
+        ["--json-output", "--json-key=qpdf"],
       ],
     ];
     for (const [label, op, flags] of refused) {

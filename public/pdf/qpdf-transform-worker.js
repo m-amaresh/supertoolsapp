@@ -14,10 +14,9 @@
  * to `/pdf/`, and the Emscripten glue's unreachable Node branch stays out of
  * the bundler.
  *
- * It is intentionally a thin runner. It executes qpdf and reports raw exit
- * codes and output; every decision about what that means lives in
- * `src/lib/qpdf-transform.ts` and each tool's module, where it is unit tested.
- * The argument list is built there too and passed in whole.
+ * The classic worker owns qpdf I/O and the inspection that must run before
+ * a destructive rewrite. It returns structured refusal reasons to src/lib,
+ * which interprets the result and supplies all user-facing messages.
  *
  * This is a classic worker: the qpdf glue is a UMD bundle that has to be
  * pulled in with importScripts, and it assigns the factory to `Module`.
@@ -103,12 +102,12 @@ const FLAGS_ALLOWED = {
     }
     return true;
   },
-  // readStampPages in src/lib/pdf-stamp.ts: the page list and every object,
+  // readStampPages in src/lib/pdf-stamp.ts: the page tree and all other objects,
   // without stream data, written as JSON to the output path.
   pages: (flags) =>
     sameList(flags, [
       "--json-output",
-      "--json-key=pages",
+      "--json-key=qpdf",
       "--json-stream-data=none",
     ]),
   // buildStampArgs in src/lib/pdf-stamp.ts: apply the update the request
@@ -407,7 +406,90 @@ function countLeftovers(objects) {
   return { widgets, annotations };
 }
 
+const MULTILINE = 1 << 12;
+const PASSWORD = 1 << 13;
 const COMBO = 1 << 17;
+
+// /Opt can be inherited from a parent field. A pair is [export, display].
+// qpdf draws the export string, even when the viewer shows another label.
+function hasDistinctLabels(objects, field) {
+  let node = resolve(objects, field.object);
+  for (let depth = 0; node && depth < 64; depth++) {
+    const options = resolve(objects, node["/Opt"]);
+    if (Array.isArray(options)) {
+      return options.some((entry) => {
+        const pair = resolve(objects, entry);
+        return (
+          Array.isArray(pair) &&
+          (pair.length !== 2 ||
+            resolve(objects, pair[0]) !== resolve(objects, pair[1]))
+        );
+      });
+    }
+    node = resolve(objects, node["/Parent"]);
+  }
+  return false;
+}
+
+// qpdf lists one entry per widget. A field with several widgets (a radio
+// group, or a checkbox placed twice with different on-states) normally has
+// one active widget and several Off siblings, so check each field once, by
+// its full name, and require a drawable widget matching its value. (`object`
+// is the widget, and `parent` can be a shared non-terminal parent, so
+// neither identifies the field.)
+function checkButtons(objects, fields, unsupported) {
+  const groups = new Map();
+  for (const field of fields) {
+    if (field.fieldtype !== "/Btn") continue;
+    const id = field.fullname ?? field.object;
+    const group = groups.get(id) ?? [];
+    group.push(field);
+    groups.set(id, group);
+  }
+  for (const group of groups.values()) {
+    const field = group[0];
+    const value = field.value;
+    const selected = value && value !== "/Off";
+    let matched = false;
+    let invalid = false;
+    for (const item of group) {
+      const state = item.annotation?.appearancestate;
+      if (!state || state === "/Off") continue;
+      if (
+        (value && state !== value) ||
+        !hasUsableAppearance(objects, item.annotation.object)
+      )
+        invalid = true;
+      if (state === value) matched = true;
+    }
+    if (invalid || (selected && !matched)) {
+      unsupported.push({ name: field.fullname, reason: "button" });
+    }
+  }
+}
+
+// NoView is different from Hidden. qpdf's "all" can make print-only
+// annotations visible in every viewer, even on pages without a form.
+function hasNoViewAnnotation(objects) {
+  for (const entry of Object.values(objects)) {
+    const page = entry?.value;
+    if (page?.["/Type"] !== "/Page") continue;
+    const list = resolve(objects, page["/Annots"]);
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const annotation = resolve(objects, item);
+      const flags = resolve(objects, annotation?.["/F"]);
+      if (
+        typeof flags === "number" &&
+        flags & NO_VIEW &&
+        !(flags & HIDDEN) &&
+        (annotation["/Subtype"] === "/Widget" || annotation["/AP"])
+      )
+        return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Prepare a form for flattening, or say why it cannot be flattened faithfully.
@@ -421,8 +503,8 @@ const COMBO = 1 << 17;
  *
  * With /NeedAppearances set, qpdf redraws every text and choice field, not
  * only the missing ones. Before letting it, every filled one is checked for
- * what qpdf would get wrong: characters the field's font cannot show (qpdf
- * writes "?"), and multi-select lists (qpdf draws none of their selections).
+ * risks including unmasked passwords, lost line breaks or selections,
+ * export codes replacing display labels and unsupported characters.
  * qpdf never draws checkboxes or radio buttons, so a ticked one without an
  * appearance for its state is refused too: the tick would be lost.
  *
@@ -454,9 +536,13 @@ function prepareFlatten(qpdf) {
     annotations: 0,
     unsupported: [],
   };
-  if (!form?.hasacroform || fields.length === 0) return { info, update: null };
-
   const objects = readObjects(qpdf, INPUT_PATH);
+  if (hasNoViewAnnotation(objects)) {
+    info.unsupported.push({ name: "", reason: "no-view" });
+    return { info, update: null };
+  }
+  if (!form?.hasacroform || fields.length === 0) return { info, update: null };
+  checkButtons(objects, fields, info.unsupported);
   const rootRef = objects.trailer?.value?.["/Root"];
   const rootKey = `obj:${rootRef}`;
   const root = typeof rootRef === "string" ? objects[rootKey] : null;
@@ -490,13 +576,6 @@ function prepareFlatten(qpdf) {
   for (const field of fields) {
     const ref = field.annotation?.object;
     if (typeof ref !== "string" || !REFERENCE.test(ref)) continue;
-    if (field.fieldtype === "/Btn") {
-      const state = field.annotation.appearancestate;
-      if (state && state !== "/Off" && !hasUsableAppearance(objects, ref)) {
-        info.unsupported.push({ name: field.fullname, reason: "button" });
-      }
-      continue;
-    }
     if (!(field.istext || field.ischoice)) continue;
     drawn.push(field);
     if (!hasUsableAppearance(objects, ref)) missing.push(field);
@@ -507,6 +586,18 @@ function prepareFlatten(qpdf) {
     for (const field of drawn) {
       if (!hasValue(field.value)) continue;
       const flags = typeof field.fieldflags === "number" ? field.fieldflags : 0;
+      if (field.istext && flags & PASSWORD) {
+        info.unsupported.push({ name: field.fullname, reason: "password" });
+        continue;
+      }
+      if (field.istext && flags & MULTILINE) {
+        info.unsupported.push({ name: field.fullname, reason: "multiline" });
+        continue;
+      }
+      if (field.ischoice && hasDistinctLabels(objects, field)) {
+        info.unsupported.push({ name: field.fullname, reason: "labels" });
+        continue;
+      }
       // A list with several items chosen has an array for a value. qpdf
       // draws its options with none of them marked as chosen.
       if (field.ischoice && Array.isArray(field.value)) {
@@ -657,6 +748,10 @@ self.onmessage = async (event) => {
         return;
       }
       info = prepared.info;
+      if (info.unsupported.length) {
+        post("refused", -1, "", null, info);
+        return;
+      }
       if (prepared.update) {
         runArgs = [`--update-from-json=${prepared.update}`, ...data.args];
       }

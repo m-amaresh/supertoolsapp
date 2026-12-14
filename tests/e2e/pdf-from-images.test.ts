@@ -1,30 +1,16 @@
-import { readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
-import JSZip from "jszip";
-import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
-import { makeCjkPdf, makePdf, makeTaggedPdf } from "./make-pdf";
-import { blobsOfType, qdfPages, recordBlobs, runQpdf } from "./pdf-helpers";
-import { type RunningServer, startProductionServer } from "./server";
+import type { Page } from "playwright-core";
+import { beforeAll, describe, expect, it } from "vitest";
+import { blobsOfType, runQpdf } from "./pdf-helpers";
+import { pdfToolPage, RUN_TIMEOUT } from "./pdf-tool-page";
 
 /**
- * Drives the rotator, the PDF-to-image and image-to-PDF converters and the
- * metadata remover to real results in Chromium, under the production CSP.
- *
- * Each is listed as `cannotDrive` in `fixtures.ts`, which only types text.
- * Engine-level contracts are in `pdf-more-engine.test.ts`, and the worker and
- * encryption policies in `pdf-policy.test.ts`. What is proved here is the
- * output itself: the right page turned, every metadata field gone, images
- * with ink on them and their resolution recorded, and PDFs built from real
- * browser-encoded images that qpdf checks clean.
+ * Drives Images to PDF to real results in Chromium, under the production
+ * CSP: PDFs built from real browser-encoded images that qpdf checks clean,
+ * EXIF orientation, damaged JPEGs refused, and image decoding kept within
+ * its memory budget.
  */
 
-const RUN_TIMEOUT = 60_000;
-
-/** Insert an APP1 Exif segment carrying `orientation` right after SOF0. */
 function withExifAfterFrame(jpeg: Buffer, orientation: number): Buffer {
   const tiff = Buffer.from([
     0x4d,
@@ -70,7 +56,6 @@ function withExifAfterFrame(jpeg: Buffer, orientation: number): Buffer {
   return Buffer.concat([jpeg.subarray(0, at), segment, jpeg.subarray(at)]);
 }
 
-/** Cut a JPEG off just before its first scan: headers, no image data. */
 function truncatedBeforeScan(jpeg: Buffer): Buffer {
   let at = 2;
   while (at < jpeg.length && jpeg[at + 1] !== 0xda) {
@@ -79,79 +64,14 @@ function truncatedBeforeScan(jpeg: Buffer): Buffer {
   return jpeg.subarray(0, at);
 }
 
-async function pngInk(page: Page) {
-  return page.evaluate(async () => {
-    const blobs = (window as unknown as { __blobs: Blob[] }).__blobs;
-    const counts: number[] = [];
-    for (const blob of blobs.filter((b) => b.type === "image/png")) {
-      const bitmap = await createImageBitmap(blob);
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext(
-        "2d",
-      ) as OffscreenCanvasRenderingContext2D;
-      context.drawImage(bitmap, 0, 0);
-      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      let dark = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i] < 100) dark += 1;
-      }
-      counts.push(dark);
-    }
-    return counts;
-  });
-}
+const tool = pdfToolPage();
+const { open, liveText, waitForLive, setFiles } = tool;
 
-describe("more pdf tools", () => {
-  let server: RunningServer;
-  let browser: Browser;
+describe("pdf from images", () => {
   let page: Page;
-
-  beforeAll(async () => {
-    server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 1000 },
-      acceptDownloads: true,
-    });
-    await recordBlobs(context);
-    page = await context.newPage();
-  }, 120_000);
-
-  afterAll(async () => {
-    await browser?.close();
-    await server?.stop();
+  beforeAll(() => {
+    page = tool.page;
   });
-
-  const liveText = () =>
-    page.evaluate(
-      () => document.querySelector("[aria-live]")?.textContent ?? "",
-    );
-
-  /** Wait until the live region says something matching `pattern`. */
-  async function waitForLive(pattern: RegExp) {
-    await page.waitForFunction(
-      (source) =>
-        new RegExp(source, "i").test(
-          document.querySelector("[aria-live]")?.textContent ?? "",
-        ),
-      pattern.source,
-      { timeout: RUN_TIMEOUT },
-    );
-  }
-
-  async function open(route: string) {
-    await page.goto(`${server.baseUrl}${route}`, { waitUntil: "networkidle" });
-  }
-
-  async function setFiles(
-    files: { name: string; mimeType: string; buffer: Buffer | Uint8Array }[],
-  ) {
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles(
-        files.map((file) => ({ ...file, buffer: Buffer.from(file.buffer) })),
-      );
-  }
 
   /** Encode a solid 30 × 20 image in the browser, as JPEG or PNG. */
   async function browserImage(type: "image/jpeg" | "image/png") {
@@ -172,267 +92,6 @@ describe("more pdf tools", () => {
     }, type);
     return Buffer.from(encoded, "base64");
   }
-
-  it(
-    "rotates only the page named, adding to its rotation",
-    async () => {
-      await open("/tools/pdf/rotate");
-      await setFiles([
-        {
-          name: "scan.pdf",
-          mimeType: "application/pdf",
-          buffer: makePdf("P", 3),
-        },
-      ]);
-      await waitForLive(/3 pages/);
-
-      await page.getByRole("radio", { name: "Some pages" }).click();
-      await page.locator("#pdf-rotate-range").fill("2");
-      const lit = await page
-        .locator('[data-slot="pdf-page-preview"] li[data-selected="true"]')
-        .evaluateAll((items) =>
-          items.map((item) => item.getAttribute("data-page")),
-        );
-      expect(lit).toEqual(["2"]);
-
-      await page.getByRole("button", { name: "Rotate PDF" }).click();
-      await waitForLive(/ready to download/);
-      expect(await liveText()).toMatch(/1 page turned 90° clockwise/);
-      await expect(
-        page.getByRole("link", { name: "Download" }).getAttribute("download"),
-      ).resolves.toBe("scan-rotated.pdf");
-
-      const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
-      const pages = await qdfPages(pdf);
-      expect(pages.map((text) => /\/Rotate 90\b/.test(text))).toEqual([
-        false,
-        true,
-        false,
-      ]);
-    },
-    RUN_TIMEOUT,
-  );
-
-  it(
-    "shows every metadata field, then removes them all",
-    async () => {
-      await open("/tools/pdf/metadata");
-      await setFiles([
-        {
-          name: "plan.pdf",
-          mimeType: "application/pdf",
-          buffer: makeTaggedPdf(true),
-        },
-      ]);
-      await waitForLive(/metadata fields found/);
-
-      const table = await page
-        .locator('[data-slot="pdf-metadata-fields"]')
-        .textContent();
-      expect(table).toContain("Jane Doe");
-      expect(table).toContain("Secret plan");
-      expect(table).toContain("Modified");
-      // A custom Info key, which pdf.js returns in a Map.
-      expect(table).toContain("Department");
-      // The XMP packet is read as well as the Info dictionary.
-      expect(table).toContain("dc:creator");
-
-      await page.getByRole("button", { name: "Remove metadata" }).click();
-      await waitForLive(/ready to download/);
-
-      const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
-      const pages = await qdfPages(pdf);
-      expect(pages).toHaveLength(2);
-      expect(pages[0]).toContain("/Type /Page");
-      // Raw bytes and the uncompressed QDF form, so nothing hides in a stream.
-      const whole = Buffer.from(pdf).toString("latin1") + pages.join("");
-      for (const leftover of [
-        "Jane Doe",
-        "Secret plan",
-        "Legal",
-        "ModDate",
-        "xmpmeta",
-      ]) {
-        expect(whole).not.toContain(leftover);
-      }
-      const check = await runQpdf({ "in.pdf": pdf }, [
-        "--check",
-        "--",
-        "in.pdf",
-      ]);
-      expect(check.code).toBe(0);
-
-      // Only the top-level entry goes. The fixture's nested /Auxiliary /Info
-      // points at a page; it must survive, and that page with it.
-      const trailer = (
-        await runQpdf({ "in.pdf": pdf }, [
-          "--show-object=trailer",
-          "--",
-          "in.pdf",
-        ])
-      ).output;
-      expect(trailer).toMatch(/\/Auxiliary << \/Info \d+ 0 R >>/);
-      expect(trailer.replace(/\/Auxiliary << [^>]* >>/, "")).not.toContain(
-        "/Info",
-      );
-    },
-    RUN_TIMEOUT,
-  );
-
-  it(
-    "renders pages to PNGs with ink on them and their resolution recorded",
-    async () => {
-      await open("/tools/pdf/to-image");
-      await setFiles([
-        {
-          name: "deck.pdf",
-          mimeType: "application/pdf",
-          buffer: makePdf("S", 3),
-        },
-      ]);
-      await waitForLive(/3 pages/);
-      await page.getByRole("radio", { name: "72 DPI" }).click();
-      await page.locator("#pdf-image-range").fill("1,3");
-
-      await page.getByRole("button", { name: "Convert to images" }).click();
-      await waitForLive(/2 images ready/);
-
-      const names = await page
-        .locator('[data-slot="pdf-image-results"] a[download]')
-        .evaluateAll((links) =>
-          links.map((link) => link.getAttribute("download")),
-        );
-      expect(names).toEqual(["deck-page-1.png", "deck-page-3.png"]);
-
-      const pngs = await blobsOfType(page, "image/png");
-      expect(pngs).toHaveLength(2);
-      for (const png of pngs) {
-        // makePdf pages are 200 pt square: 200 px at 72 DPI.
-        expect(png.readUInt32BE(16)).toBe(200);
-        // pHYs right after IHDR: 72 DPI is 2835 pixels per metre.
-        expect(png.subarray(37, 41).toString("latin1")).toBe("pHYs");
-        expect(png.readUInt32BE(41)).toBe(2835);
-      }
-
-      // Each page carries a line of black text; a blank render would not.
-      const inked = await pngInk(page);
-      expect(inked).toHaveLength(2);
-      for (const dark of inked) expect(dark).toBeGreaterThan(50);
-
-      const [download] = await Promise.all([
-        page.waitForEvent("download"),
-        page.getByRole("button", { name: "Download all as ZIP" }).click(),
-      ]);
-      expect(download.suggestedFilename()).toBe("deck-images.zip");
-      const zip = await JSZip.loadAsync(await readFile(await download.path()));
-      expect(Object.keys(zip.files).sort()).toEqual([
-        "deck-page-1.png",
-        "deck-page-3.png",
-      ]);
-    },
-    RUN_TIMEOUT,
-  );
-
-  it(
-    "waits for an abandoned ZIP before rendering a replacement",
-    async () => {
-      await open("/tools/pdf/to-image");
-      await setFiles([
-        {
-          name: "deck.pdf",
-          mimeType: "application/pdf",
-          buffer: makePdf("S", 2),
-        },
-      ]);
-      const convert = page.getByRole("button", { name: "Convert to images" });
-      await convert.click();
-      await waitForLive(/2 images ready/);
-
-      await page.evaluate(() => {
-        const original = Blob.prototype.arrayBuffer;
-        const blobs = (window as unknown as { __blobs: Blob[] }).__blobs;
-        const originalImages = new Set(
-          blobs.filter((blob) => blob.type === "image/png"),
-        );
-        const pending: (() => void)[] = [];
-        Blob.prototype.arrayBuffer = async function () {
-          if (originalImages.has(this)) {
-            await new Promise<void>((resolve) => pending.push(resolve));
-          }
-          return original.call(this);
-        };
-        Object.assign(window, {
-          pendingZipReads: pending,
-          releaseZip: () => {
-            Blob.prototype.arrayBuffer = original;
-            for (const release of pending) release();
-          },
-        });
-      });
-      try {
-        await page.getByRole("button", { name: "Download all as ZIP" }).click();
-        await page.waitForFunction(
-          () =>
-            (window as unknown as { pendingZipReads: unknown[] })
-              .pendingZipReads.length > 0,
-        );
-        await page.getByRole("radio", { name: "72 DPI" }).click();
-        await convert.click();
-        await page.waitForTimeout(200);
-        const count = await page.evaluate(
-          () =>
-            (window as unknown as { __blobs: Blob[] }).__blobs.filter(
-              (blob) => blob.type === "image/png",
-            ).length,
-        );
-        expect(count).toBe(2);
-      } finally {
-        await page.evaluate(() =>
-          (window as unknown as { releaseZip: () => void }).releaseZip(),
-        );
-      }
-
-      await waitForLive(/2 images ready/);
-      expect(await blobsOfType(page, "image/png")).toHaveLength(4);
-      expect(await blobsOfType(page, "application/zip")).toHaveLength(0);
-    },
-    RUN_TIMEOUT,
-  );
-
-  it(
-    "fetches the CMap a CJK font needs before drawing it",
-    async () => {
-      const cmaps: { url: string; status: number }[] = [];
-      const listener = (response: {
-        url: () => string;
-        status: () => number;
-      }) => {
-        if (response.url().includes("/pdfjs/cmaps/")) {
-          cmaps.push({ url: response.url(), status: response.status() });
-        }
-      };
-      page.on("response", listener);
-      try {
-        await open("/tools/pdf/to-image");
-        await setFiles([
-          { name: "jp.pdf", mimeType: "application/pdf", buffer: makeCjkPdf() },
-        ]);
-        await waitForLive(/1 page/);
-        await page.getByRole("button", { name: "Convert to images" }).click();
-        await waitForLive(/1 image ready/);
-      } finally {
-        page.off("response", listener);
-      }
-      const inked = await pngInk(page);
-      expect(inked).toHaveLength(1);
-      expect(inked[0]).toBeGreaterThan(50);
-      expect(cmaps.some((r) => r.url.endsWith("/90ms-RKSJ-H.bcmap"))).toBe(
-        true,
-      );
-      for (const response of cmaps) expect(response.status).toBe(200);
-    },
-    RUN_TIMEOUT,
-  );
 
   it(
     "builds a PDF qpdf checks clean from a JPEG and a PNG",

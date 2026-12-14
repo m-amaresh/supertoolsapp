@@ -34,7 +34,6 @@ import {
   runTransform,
   TRANSFORM_INPUT_PATH,
   TRANSFORM_OUTPUT_PATH,
-  type TransformFailure,
   type TransformResult,
   type TransformWording,
 } from "./qpdf-transform";
@@ -358,7 +357,7 @@ interface QpdfObject {
   stream?: { dict: QpdfDict; data?: string };
 }
 
-/** What the worker's `pages` operation returns. */
+/** qpdf objects with the page tree flattened into document order. */
 export interface StampPagesJson {
   pages: { object: string }[];
   qpdf: [{ maxobjectid: number }, Record<string, QpdfObject>];
@@ -653,6 +652,7 @@ export function buildStampUpdate(
     return name;
   };
 
+  let references = 0;
   /** A page's content streams, as references, whichever form /Contents takes. */
   const contentRefs = (page: QpdfDict): string[] => {
     const value = page["/Contents"];
@@ -661,8 +661,14 @@ export function buildStampUpdate(
         ? [value]
         : doc.resolve(value)
       : value;
-    if (isReference(list)) return [list];
-    return Array.isArray(list) ? list.filter(isReference) : [];
+    if (isReference(list)) {
+      if (++references > MAX_CONTENT_REFS) throw new Error(STAMP_LIMIT_MESSAGE);
+      return [list];
+    }
+    if (!Array.isArray(list)) return [];
+    references += list.length;
+    if (references > MAX_CONTENT_REFS) throw new Error(STAMP_LIMIT_MESSAGE);
+    return list.filter(isReference);
   };
 
   json.pages.forEach(({ object }, index) => {
@@ -711,7 +717,7 @@ export function buildStampUpdate(
 export function buildPagesArgs(inputPath: string, outputPath: string) {
   return [
     "--json-output",
-    "--json-key=pages",
+    "--json-key=qpdf",
     "--json-stream-data=none",
     "--",
     inputPath,
@@ -728,44 +734,100 @@ export function buildStampArgs(inputPath: string, outputPath: string) {
   ];
 }
 
-/** Read the page tree as JSON, for the geometry and the update. */
-export function readStampPages(
+// Cap expanded work independently of the original PDF's compressed size.
+const MAX_PAGE_JSON = 32 * 1024 * 1024;
+const MAX_OBJECTS = 200_000;
+const MAX_CONTENT_REFS = 250_000;
+export const MAX_STAMP_PAGES = 10_000;
+/** A page tree with a loop, a page listed twice, or a branch without pages. */
+export const DAMAGED_TREE =
+  "This PDF's list of pages is damaged, so its pages cannot be stamped reliably. Open it in a PDF reader, save a copy, and try again with the copy.";
+export const STAMP_LIMIT_MESSAGE =
+  "This PDF is too complex to stamp. Split it into smaller documents and try again.";
+
+/** Read the tree directly. qpdf's optional pages summary expands shared
+ * /Contents arrays once for every page before we can enforce a limit. */
+export function parseStampPages(bytes: Uint8Array): StampPagesJson {
+  if (bytes.byteLength > MAX_PAGE_JSON) throw new Error(STAMP_LIMIT_MESSAGE);
+  const { qpdf } = JSON.parse(new TextDecoder().decode(bytes));
+  const json: StampPagesJson = { qpdf, pages: [] };
+  const doc = new StampJson(json);
+  if (Object.keys(doc.objects).length > MAX_OBJECTS)
+    throw new Error(STAMP_LIMIT_MESSAGE);
+  const trailer = doc.objects.trailer?.value;
+  const root = isDict(trailer) ? doc.resolve(trailer["/Root"]) : null;
+  const pending = [isDict(root) ? root["/Pages"] : null];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const ref = pending.pop();
+    if (!isReference(ref) || seen.has(ref)) throw new Error(DAMAGED_TREE);
+    seen.add(ref);
+    const node = doc.page(ref);
+    const kids = doc.resolve(node["/Kids"]);
+    // A node is a page if it says so, or if it is a leaf that does not claim
+    // to be an intermediate node: qpdf's own page list accepts a page that
+    // is missing its /Type, and so does every reader.
+    if (
+      node["/Type"] === "/Page" ||
+      (!Array.isArray(kids) && node["/Type"] !== "/Pages")
+    ) {
+      if (json.pages.length >= MAX_STAMP_PAGES)
+        throw new Error(STAMP_LIMIT_MESSAGE);
+      json.pages.push({ object: ref });
+      continue;
+    }
+    if (!Array.isArray(kids)) throw new Error(DAMAGED_TREE);
+    if (pending.length + seen.size + kids.length > MAX_OBJECTS)
+      throw new Error(STAMP_LIMIT_MESSAGE);
+    for (let i = kids.length - 1; i >= 0; i--) pending.push(kids[i]);
+  }
+  if (!json.pages.length) throw new Error("This document has no pages.");
+  return json;
+}
+
+export type StampOptions = PageNumberOptions | WatermarkOptions;
+export type StampPreparation =
+  | { ok: true; update: Uint8Array; count: number }
+  | { ok: false; message: string };
+
+export function prepareStamp(
   bytes: Uint8Array,
-  wording: TransformWording,
-): {
-  promise: Promise<{ ok: true; json: StampPagesJson } | TransformFailure>;
-  cancel: () => void;
-} {
-  const job = runTransform(
+  options: StampOptions,
+): StampPreparation {
+  const json = parseStampPages(bytes);
+  const sizes = readPageGeometry(json).map(displayedSize);
+  const planned =
+    "template" in options
+      ? pageNumberContents(sizes, options)
+      : {
+          ok: true as const,
+          contents: sizes.map((size) => watermarkContent(size, options)),
+        };
+  if (!planned.ok) return planned;
+  const update = buildStampUpdate(
+    json,
+    planned.contents,
+    "opacity" in options ? options.opacity : 1,
+  );
+  return {
+    ok: true,
+    update: new TextEncoder().encode(update),
+    count: sizes.length,
+  };
+}
+
+export function readStampPages(bytes: Uint8Array, wording: TransformWording) {
+  return runTransform(
     "pages",
     bytes,
     buildPagesArgs(TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH),
     wording,
   );
-  const promise = job.promise.then(
-    (result): { ok: true; json: StampPagesJson } | TransformFailure => {
-      if (!result.ok) return result;
-      try {
-        return {
-          ok: true,
-          json: JSON.parse(new TextDecoder().decode(result.bytes)),
-        };
-      } catch {
-        return {
-          ok: false,
-          code: "unknown",
-          message: "qpdf could not describe the document's pages.",
-          detail: "",
-        };
-      }
-    },
-  );
-  return { promise, cancel: job.cancel };
 }
 
 export function runStamp(
   bytes: Uint8Array,
-  update: string,
+  update: Uint8Array,
   wording: TransformWording,
 ): { promise: Promise<TransformResult>; cancel: () => void } {
   return runTransform(
@@ -773,7 +835,7 @@ export function runStamp(
     bytes,
     buildStampArgs(TRANSFORM_INPUT_PATH, TRANSFORM_OUTPUT_PATH),
     wording,
-    new TextEncoder().encode(update),
+    update,
   );
 }
 

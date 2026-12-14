@@ -10,6 +10,7 @@
  * argv and words its messages.
  */
 
+import { flattenRefusalMessage } from "./pdf-flatten-issues";
 import {
   extractWarnings,
   isNotEncrypted,
@@ -28,7 +29,7 @@ export const TRANSFORM_INPUT_PATH = "in.pdf";
 export const TRANSFORM_OUTPUT_PATH = "out.pdf";
 
 /**
- * Which flag allowlist the worker applies. Keep in sync with `ALLOWED` in the
+ * Which flag allowlist the worker applies. Keep in sync with `FLAGS_ALLOWED` in the
  * worker; an operation it does not know is refused.
  */
 export type TransformOperation =
@@ -66,7 +67,15 @@ export interface UnsupportedField {
    * none marked. `characters`: text the field's font cannot show, which qpdf
    * writes as "?". `binary`: a value that is not text at all.
    */
-  reason: "button" | "multi-select" | "characters" | "binary";
+  reason:
+    | "button"
+    | "multi-select"
+    | "characters"
+    | "binary"
+    | "password"
+    | "multiline"
+    | "labels"
+    | "no-view";
   /** The first character that cannot be drawn, for `characters`. */
   character?: string;
 }
@@ -111,8 +120,8 @@ interface TransformWorkerRequest {
 
 /** Raw worker report; `interpretTransformResponse` classifies it. */
 export interface TransformWorkerResponse {
-  /** "checked" answers a `check` request: the input is readable and unencrypted. */
-  stage: "startup" | "inspect" | "run" | "checked";
+  /** "checked" and preflight "refused" both finish without output bytes. */
+  stage: "startup" | "inspect" | "run" | "checked" | "refused";
   exitCode: number;
   /** Combined stdout/stderr captured from qpdf. */
   output: string;
@@ -198,6 +207,15 @@ export function interpretTransformResponse(
   const { stage, exitCode, bytes } = response;
   // Scrub once, here, so no raw qpdf text can reach the UI unredacted.
   const output = redactQpdfSecrets(response.output);
+
+  if (stage === "refused") {
+    return {
+      ok: false,
+      code: "unknown",
+      message: flattenRefusalMessage(response.info?.unsupported ?? []),
+      detail: "",
+    };
+  }
 
   if (stage === "startup") {
     return {

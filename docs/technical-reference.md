@@ -30,8 +30,9 @@ Provides:
 - clipboard read support
 - transient paste error state
 
-`useGuardedPaste(value, apply)`, in the same file, is the Paste for one
-field. It returns `{ paste, pasteError, cancel }`. `paste` reads the
+`useGuardedPaste(value, apply, onStart?)` handles Paste for one field.
+Use the optional synchronous `onStart` to cancel a pending file read or
+sample generation before asking the browser for clipboard access. It returns `{ paste, pasteError, cancel }`. `paste` reads the
 clipboard and passes the text to `apply` (the field's normal update) only if
 `value` has not changed at all since Paste was pressed (a revision counts
 every change, so typing and then clearing back to the same text still
@@ -40,7 +41,7 @@ mounted. A refusal that arrives late is dropped the same way. Reading the
 clipboard can wait on a permission prompt; without the guard, a paste that
 resolves after Clear writes the cleared text back. Call `cancel` when the
 field's source changes without its text changing, such as a file being
-chosen. The latest `apply` is called, so a mode switched while the clipboard
+chosen, even if the file will fail validation. The latest `apply` is called, so a mode switched while the clipboard
 was answering is respected. A tool with two pasteable fields calls the hook
 once per field.
 

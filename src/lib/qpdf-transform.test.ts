@@ -99,3 +99,35 @@ describe("qpdf-transform: info passthrough", () => {
     expect(result.ok && "info" in result).toBe(false);
   });
 });
+
+it("reports preflight refusals without creating a PDF", () => {
+  const refusal = interpretTransformResponse(
+    response({
+      stage: "refused",
+      exitCode: -1,
+      info: {
+        fields: 3,
+        generated: 0,
+        remaining: 0,
+        unsupported: [
+          { name: "pin", reason: "password" },
+          { name: "address", reason: "multiline" },
+          { name: "product", reason: "labels" },
+          { name: "", reason: "no-view" },
+        ],
+      },
+    }),
+    { verb: "flatten", noun: "Flattening" },
+  );
+  expect(refusal.ok).toBe(false);
+  if (!refusal.ok) {
+    expect(refusal.message).toContain("“pin” would show a password");
+    expect(refusal.message).toContain(
+      "“address” would squeeze multi-line text",
+    );
+    expect(refusal.message).toContain(
+      "“product” would show a choice's internal code",
+    );
+    expect(refusal.message).toContain("print but not show on screen");
+  }
+});

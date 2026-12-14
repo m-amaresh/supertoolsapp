@@ -123,7 +123,7 @@ export default function HexTool() {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste);
+  } = useGuardedPaste(input, applyPaste, source.invalidate);
 
   const clearAll = useCallback(() => {
     source.invalidate();
@@ -139,21 +139,17 @@ export default function HexTool() {
   }, [encoding, mode, output, process]);
 
   const handleUpload = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const inputElement = event.currentTarget;
-      const file = event.target.files?.[0];
-      if (!file) return;
+    async (file: File) => {
+      const attempt = source.begin();
+      cancelPaste();
 
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
         );
-        inputElement.value = "";
         return;
       }
 
-      const attempt = source.begin();
-      cancelPaste();
       try {
         const hex = await fileToHex(file, { uppercase });
         if (!source.isCurrent(attempt)) return;
@@ -164,8 +160,6 @@ export default function HexTool() {
       } catch (e) {
         if (!source.isCurrent(attempt)) return;
         setError(e instanceof Error ? e.message : "Failed to read file");
-      } finally {
-        inputElement.value = "";
       }
     },
     [cancelPaste, source, uppercase, setError, setInput, setOutput],

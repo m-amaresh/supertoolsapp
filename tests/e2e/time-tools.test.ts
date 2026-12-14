@@ -63,6 +63,12 @@ describe("time tools", () => {
     await page.locator("#tz-datetime").fill("2026-11-01T01:31");
     await expect.poll(() => row(page, "UTC").textContent()).toMatch(/05:31/);
     expect(await page.getByText(/first occurrence is shown/).count()).toBe(1);
+    await page.locator("#tz-datetime").fill("2026-11-01T01:30");
+    await expect.poll(() => row(page, "UTC").textContent()).toMatch(/05:30/);
+    await page.getByRole("button", { name: "Now" }).click();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await page.locator("#tz-datetime").fill("2026-11-01T01:30");
+    await expect.poll(() => row(page, "UTC").textContent()).toMatch(/05:30/);
     await page.context().close();
   });
 

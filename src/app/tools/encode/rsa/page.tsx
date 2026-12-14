@@ -131,6 +131,7 @@ export default function RsaSignVerifyPage() {
     signatureEncoding,
   ]);
   const [ranWith, setRanWith] = useState("");
+  const [signedWith, setSignedWith] = useState("");
   const resultIsCurrent = ranWith === inputKey;
 
   // Signing and verifying are asynchronous. Any change to what they read
@@ -195,6 +196,7 @@ export default function RsaSignVerifyPage() {
           signatureEncoding,
         });
         if (!current()) return;
+        setSignedWith(inputKey);
         setSignature(nextSignature);
         setSuccess("Signature generated");
         focusResultOnNextRender();
@@ -402,7 +404,7 @@ export default function RsaSignVerifyPage() {
             <ToolFieldHeader label={signatureLabel} htmlFor="rsa-signature">
               {mode === "sign" && signature && <CopyButton text={signature} />}
             </ToolFieldHeader>
-            {mode === "sign" && signature && !resultIsCurrent && (
+            {mode === "sign" && signature && signedWith !== inputKey && (
               <ToolOutdatedNote>
                 The message, key or encoding changed after this was signed. Sign
                 again to update it.
@@ -416,7 +418,10 @@ export default function RsaSignVerifyPage() {
                   : undefined
               }
               value={signature}
-              onChange={(e) => setSignature(e.target.value)}
+              onChange={(e) => {
+                setSignedWith("");
+                setSignature(e.target.value);
+              }}
               readOnly={mode === "sign"}
               placeholder={
                 mode === "sign"

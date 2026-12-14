@@ -43,10 +43,10 @@ import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   formatBytes,
   MAX_PDF_BYTES,
+  MAX_STAMP_PAGES,
   MAX_STAMP_TEXT,
   type NumberPosition,
   type PageNumberOptions,
-  pageNumberContents,
   pageNumberTexts,
   stampTextProblem,
 } from "@/lib/pdf-stamp";
@@ -128,7 +128,7 @@ export default function PdfPageNumbersTool() {
         };
 
   const example =
-    options && stamp.pageCount > 0
+    options && stamp.pageCount > 0 && stamp.pageCount <= MAX_STAMP_PAGES
       ? pageNumberTexts(stamp.pageCount, options).find((text) => text !== null)
       : null;
 
@@ -136,7 +136,7 @@ export default function PdfPageNumbersTool() {
     if (!options) return;
     void stamp.run({
       suffix: "numbered",
-      contents: (sizes) => pageNumberContents(sizes, options),
+      options,
       summary: (count) => {
         const numbered = options.skipFirst ? count - 1 : count;
         return `Numbered ${numbered} ${numbered === 1 ? "page" : "pages"}${options.skipFirst ? ", leaving the first page unnumbered" : ""}.`;
@@ -356,8 +356,10 @@ export default function PdfPageNumbersTool() {
         characters, and a page too narrow for it is reported rather than cut
         off. The stamp is drawn over the page, so check it does not cover
         existing text near the edge; the page&apos;s own content is kept as it
-        was. Password-protected PDFs must be unlocked first. It runs locally
-        through a WebAssembly build of qpdf, and no bytes are sent anywhere.
+        was. The limit is 10,000 pages. Complex PDFs may need splitting even
+        below the file size limit. Password-protected PDFs must be unlocked
+        first. It runs locally through a WebAssembly build of qpdf, and no bytes
+        are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

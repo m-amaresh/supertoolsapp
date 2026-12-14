@@ -65,7 +65,6 @@ const DEPRECATED_ALGORITHMS = new Set<HashAlgorithm>(["MD5", "SHA-1"]);
 export default function HashGenerator() {
   const [{ input, error }, { setInput, setError }] = useToolState();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceMode, setSourceMode] = useState<"text" | "file">("text");
   const [fileName, setFileName] = useState("");
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
@@ -92,33 +91,36 @@ export default function HashGenerator() {
   const source = useAttempt();
 
   useEffect(() => {
-    if (sourceMode === "text" && input.length > MAX_INPUT_SIZE) {
+    // Bumped on every run and in cleanup, so a digest started for earlier
+    // input (even input since cleared) can never publish. Results are
+    // cleared only when there is nothing to hash: clearing them on every
+    // keystroke would blank the list for the length of the debounce.
+    const seq = ++hashSeqRef.current;
+    const nothingToHash = () => {
       setHashes(null);
       setHmacs(null);
-      setError("Input exceeds 1MB — hashing disabled to prevent UI freezing.");
       setIsProcessing(false);
+    };
+    if (sourceMode === "text" && input.length > MAX_INPUT_SIZE) {
+      nothingToHash();
+      setError("Input exceeds 1MB — hashing disabled to prevent UI freezing.");
       return;
     }
 
     if (sourceMode === "text" && !input) {
-      setHashes(null);
-      setHmacs(null);
+      nothingToHash();
       setError(null);
-      setIsProcessing(false);
       return;
     }
 
     if (sourceMode === "file" && !fileBytes) {
-      setHashes(null);
-      setHmacs(null);
+      nothingToHash();
       setError(null);
-      setIsProcessing(false);
       return;
     }
 
     // Sequence counter + debounce timer ensure only the latest keystroke's
     // result is applied. Earlier in-flight async computations are ignored.
-    const seq = ++hashSeqRef.current;
     const timer = setTimeout(() => {
       setIsProcessing(true);
       setError(null);
@@ -162,7 +164,10 @@ export default function HashGenerator() {
         });
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      hashSeqRef.current += 1;
+    };
   }, [
     fileBytes,
     hmacEnabled,
@@ -190,7 +195,10 @@ export default function HashGenerator() {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste);
+  } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste, () => {
+    source.invalidate();
+    setIsReadingFile(false);
+  });
 
   const handleClear = useCallback(() => {
     source.invalidate();
@@ -206,23 +214,21 @@ export default function HashGenerator() {
   }, [cancelPaste, setInput, source]);
 
   const handleFileSelect = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
+    async (file: File) => {
+      const attempt = source.begin();
+      cancelPaste();
+      setIsReadingFile(false);
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(
           `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB to keep the browser responsive.`,
         );
-        setFileName("");
-        setFileBytes(null);
-        setSourceMode("text");
         return;
       }
 
-      const attempt = source.begin();
-      cancelPaste();
       try {
+        setSourceMode("file");
+        setFileBytes(null);
+        setInput("");
         setFileName(file.name);
         setIsReadingFile(true);
         setFileReadProgress(0);
@@ -252,18 +258,13 @@ export default function HashGenerator() {
           offset += chunk.byteLength;
         }
 
-        setSourceMode("file");
         setFileBytes(merged);
-        setInput("");
         setError(null);
       } catch {
         if (!source.isCurrent(attempt)) return;
         setError("Failed to read file");
       } finally {
         if (source.isCurrent(attempt)) setIsReadingFile(false);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
       }
     },
     [cancelPaste, setError, setInput, source],
@@ -395,7 +396,9 @@ export default function HashGenerator() {
             <ToolFieldHeader label="Text to Hash" htmlFor="hash-input-text">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || fileBytes ? handleClear : undefined}
+                onClear={
+                  input || fileBytes || isReadingFile ? handleClear : undefined
+                }
               >
                 {isReadingFile && (
                   <ToolMeta>
@@ -405,7 +408,6 @@ export default function HashGenerator() {
                 {isProcessing && <ToolMeta>Computing…</ToolMeta>}
                 <UploadAction
                   onChange={handleFileSelect}
-                  inputRef={fileInputRef}
                   disabled={isReadingFile}
                 />
               </InputActions>

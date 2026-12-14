@@ -101,7 +101,7 @@ export function decodeSecret(secret: string): SecretResult {
 function tooLong(): { ok: false; message: string } {
   return {
     ok: false,
-    message: `That is longer than any secret key or otpauth:// link (over ${MAX_TOTP_INPUT.toLocaleString("en-US")} characters).`,
+    message: `Enter a secret key or otpauth:// link of ${MAX_TOTP_INPUT.toLocaleString("en-US")} characters or fewer.`,
   };
 }
 

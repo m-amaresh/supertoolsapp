@@ -48,7 +48,6 @@ import {
   type WatermarkColor,
   type WatermarkOptions,
   type WatermarkSize,
-  watermarkContent,
 } from "@/lib/pdf-stamp";
 import { toolName } from "@/lib/tools";
 
@@ -117,11 +116,7 @@ export default function PdfWatermarkTool() {
     if (!options) return;
     void stamp.run({
       suffix: "watermarked",
-      opacity: options.opacity,
-      contents: (sizes) => ({
-        ok: true,
-        contents: sizes.map((page) => watermarkContent(page, options)),
-      }),
+      options,
       summary: (count) =>
         `Watermarked ${count === 1 ? "the page" : `all ${count} pages`} with “${options.text}”.`,
     });
@@ -325,9 +320,10 @@ export default function PdfWatermarkTool() {
         the page. At high opacity or a large size it can hide what is under it,
         so check the result. It is a visible mark, not protection: it can be
         removed with PDF editing software, and the original text underneath
-        stays selectable. Password-protected PDFs must be unlocked first. It
-        runs locally through a WebAssembly build of qpdf, and no bytes are sent
-        anywhere.
+        stays selectable. The limit is 10,000 pages. Complex PDFs may need
+        splitting even below the file size limit. Password-protected PDFs must
+        be unlocked first. It runs locally through a WebAssembly build of qpdf,
+        and no bytes are sent anywhere.
       </ToolFootnote>
     </ToolPage>
   );

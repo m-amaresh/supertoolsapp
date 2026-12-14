@@ -95,7 +95,7 @@ describe("pdf-rotate engine", () => {
 
 describe("pdf-metadata engine", () => {
   // The worker empties the Info dictionary before running these flags; the
-  // full path is driven in pdf-more-tools.test.ts. This pins down why.
+  // full path is driven in pdf-metadata.test.ts. This pins down why.
   it("--remove-info alone keeps /ModDate, which the worker has to handle", async () => {
     const run = await qpdf(
       makeTaggedPdf(),

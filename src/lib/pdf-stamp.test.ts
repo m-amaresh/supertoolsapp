@@ -3,6 +3,7 @@ import {
   buildPagesArgs,
   buildStampArgs,
   buildStampUpdate,
+  DAMAGED_TREE,
   displayedSize,
   displayMatrix,
   encodeWinAnsi,
@@ -13,8 +14,11 @@ import {
   pageNumberContents,
   pageNumberFitProblem,
   pageNumberTexts,
+  parseStampPages,
   pdfString,
+  prepareStamp,
   readPageGeometry,
+  STAMP_LIMIT_MESSAGE,
   STAMP_MARGIN,
   type StampPagesJson,
   stampedFileName,
@@ -304,6 +308,53 @@ function pagesJson(
   } as StampPagesJson;
 }
 
+describe("stamp preparation", () => {
+  const tree = (kids: string[], count = 1) => {
+    const objects = {
+      trailer: { value: { "/Root": "1 0 R" } },
+      "obj:1 0 R": { value: { "/Pages": "2 0 R" } },
+      "obj:2 0 R": { value: { "/Type": "/Pages", "/Kids": "3 0 R" } },
+      "obj:3 0 R": { value: kids },
+      "obj:4 0 R": { value: { "/Type": "/Page", "/Contents": "6 0 R" } },
+      "obj:5 0 R": { value: { "/Type": "/Page", "/Contents": "6 0 R" } },
+      "obj:6 0 R": { value: Array(count).fill("7 0 R") },
+      "obj:7 0 R": { stream: { dict: {} } },
+      "obj:8 0 R": { value: { "/Type": "/Pages", "/Kids": ["4 0 R"] } },
+    };
+    return new TextEncoder().encode(
+      JSON.stringify({ qpdf: [{ maxobjectid: 8 }, objects] }),
+    );
+  };
+  it("walks nested page trees in order with indirect Kids", () => {
+    const bytes = tree(["5 0 R", "8 0 R"]);
+    expect(parseStampPages(bytes).pages).toEqual([
+      { object: "5 0 R" },
+      { object: "4 0 R" },
+    ]);
+    expect(prepareStamp(bytes, numbering)).toMatchObject({
+      ok: true,
+      count: 2,
+    });
+  });
+  it("takes a leaf without /Type as a page, as qpdf does", () => {
+    const bytes = tree(["9 0 R"]);
+    const json = JSON.parse(new TextDecoder().decode(bytes));
+    json.qpdf[1]["obj:9 0 R"] = { value: { "/Contents": "6 0 R" } };
+    expect(
+      parseStampPages(new TextEncoder().encode(JSON.stringify(json))).pages,
+    ).toEqual([{ object: "9 0 R" }]);
+  });
+  it("rejects cycles and duplicate page references", () => {
+    for (const kids of [["2 0 R"], ["4 0 R", "4 0 R"]]) {
+      expect(() => parseStampPages(tree(kids))).toThrow(DAMAGED_TREE);
+    }
+  });
+  it("limits the total work when a content array is shared", () => {
+    const bytes = tree(["4 0 R", "5 0 R"], 125001);
+    expect(() => prepareStamp(bytes, numbering)).toThrow(STAMP_LIMIT_MESSAGE);
+  });
+});
+
 describe("page geometry", () => {
   it("clips the CropBox to the MediaBox and inherits from the tree", () => {
     const json = pagesJson(
@@ -574,7 +625,7 @@ describe("helpers", () => {
   it("builds the argv the worker allows", () => {
     expect(buildPagesArgs("in.pdf", "out.pdf")).toEqual([
       "--json-output",
-      "--json-key=pages",
+      "--json-key=qpdf",
       "--json-stream-data=none",
       "--",
       "in.pdf",

@@ -211,37 +211,37 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   {
     route: "/tools/pdf/rotate",
     cannotDrive:
-      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+      "needs real files set on a file input; driven to a real result in pdf-rotate.test.ts instead",
   },
   {
     route: "/tools/pdf/to-image",
     cannotDrive:
-      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+      "needs real files set on a file input; driven to a real result in pdf-to-image.test.ts instead",
   },
   {
     route: "/tools/pdf/from-images",
     cannotDrive:
-      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+      "needs real files set on a file input; driven to a real result in pdf-from-images.test.ts instead",
   },
   {
     route: "/tools/pdf/metadata",
     cannotDrive:
-      "needs real files set on a file input; driven to a real result in pdf-more-tools.test.ts instead",
+      "needs real files set on a file input; driven to a real result in pdf-metadata.test.ts instead",
   },
   {
     route: "/tools/pdf/organize",
     cannotDrive:
-      "needs a real PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+      "needs a real PDF set on a file input; driven to a real result in pdf-organize.test.ts instead",
   },
   {
     route: "/tools/pdf/to-text",
     cannotDrive:
-      "needs a real PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+      "needs a real PDF set on a file input; driven to a real result in pdf-to-text.test.ts instead",
   },
   {
     route: "/tools/pdf/flatten",
     cannotDrive:
-      "needs a real form PDF set on a file input; driven to a real result in pdf-new-tools.test.ts instead",
+      "needs a real form PDF set on a file input; driven to a real result in pdf-flatten.test.ts instead",
   },
   {
     route: "/tools/pdf/page-numbers",
@@ -256,6 +256,6 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   {
     route: "/tools/pdf/compare",
     cannotDrive:
-      "needs two real PDFs set on file inputs; driven to a real result in pdf-new-tools.test.ts instead",
+      "needs two real PDFs set on file inputs; driven to a real result in pdf-compare.test.ts instead",
   },
 ];

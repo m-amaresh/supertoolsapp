@@ -96,12 +96,10 @@ export function ToolAction({ icon, children, ...props }: ToolActionProps) {
 }
 
 interface UploadActionProps {
-  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onChange: (file: File) => void;
   accept?: string;
   disabled?: boolean;
   children?: React.ReactNode;
-  /** Pass to reset or read the input from the page. */
-  inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 /**
@@ -113,10 +111,8 @@ export function UploadAction({
   accept,
   disabled,
   children = "Upload",
-  inputRef,
 }: UploadActionProps) {
-  const ownRef = useRef<HTMLInputElement>(null);
-  const ref = inputRef ?? ownRef;
+  const ref = useRef<HTMLInputElement>(null);
   return (
     <>
       <input
@@ -125,7 +121,13 @@ export function UploadAction({
         tabIndex={-1}
         accept={accept}
         className="hidden"
-        onChange={onChange}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          // Reset before starting asynchronous work so the same file can be
+          // selected again, even when a previous read was cancelled.
+          event.currentTarget.value = "";
+          if (file) onChange(file);
+        }}
       />
       <ToolAction
         icon={faUpload}

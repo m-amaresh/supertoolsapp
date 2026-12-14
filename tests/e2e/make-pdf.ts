@@ -326,3 +326,23 @@ export function makeFieldsPdf(
     ...annotations.map((body) => `<</Type/Annot/P 3 0 R${body}>>`),
   ]);
 }
+
+/**
+ * One checkbox field, "opt", placed twice with different on-states (/Opt1
+ * and /Opt2), as Acrobat saves a pair of boxes that share a name. /Opt1 is
+ * ticked, so the second widget is legitimately Off.
+ */
+export function makeCheckboxPairPdf(): Buffer {
+  const states = (on: string) => `/AP<</N<</${on} 5 0 R/Off 5 0 R>>>>`;
+  return assemble([
+    "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 6 0 R>>>>>>>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Annots[8 0 R 9 0 R]>>",
+    "<</Length 0>>\nstream\n\nendstream",
+    "<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 10>>\nstream\n0 0 1 rg f\nendstream",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    "<</T(opt)/FT/Btn/V/Opt1/Kids[8 0 R 9 0 R]>>",
+    `<</Type/Annot/Subtype/Widget/Parent 7 0 R/AS/Opt1/Rect[20 50 40 70]/P 3 0 R/F 4${states("Opt1")}>>`,
+    `<</Type/Annot/Subtype/Widget/Parent 7 0 R/AS/Off/Rect[60 50 80 70]/P 3 0 R/F 4${states("Opt2")}>>`,
+  ]);
+}

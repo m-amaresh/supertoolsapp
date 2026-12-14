@@ -76,6 +76,15 @@ describe("rsa focus", () => {
       await signOnce(),
       "repeat Sign should focus the signature again",
     ).toBe("rsa-signature");
+    const saved = await page.inputValue("#rsa-signature");
+    await page.fill("#rsa-message", "changed");
+    await page.fill("#rsa-key", "bad");
+    await page.getByRole("button", { name: "Sign", exact: true }).click();
+    await page.getByText("Invalid PEM format", { exact: true }).waitFor();
+    expect(await page.inputValue("#rsa-signature")).toBe(saved);
+    expect(await page.getByText(/changed after this was signed/).count()).toBe(
+      1,
+    );
   }, 90_000);
 
   it("focuses the verdict after a *successful* Verify", async () => {

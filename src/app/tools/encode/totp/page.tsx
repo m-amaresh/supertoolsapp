@@ -104,6 +104,7 @@ export default function TotpGenerator() {
 
   const update = useCallback((value: string) => {
     setInput(value);
+    if (value.length > MAX_TOTP_INPUT) return;
     const link = value.trim();
     if (link.toLowerCase().startsWith("otpauth:")) {
       const result = parseOtpauthUri(link);
@@ -303,12 +304,12 @@ export default function TotpGenerator() {
             {label && (
               <ToolMeta className="mb-1 block wrap-anywhere">{label}</ToolMeta>
             )}
-            <output
+            <div
               className="block font-mono text-lg font-semibold tracking-wider text-foreground tabular-nums"
               data-slot="totp-code"
             >
               {groupCode(shown.current)}
-            </output>
+            </div>
             <div
               className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
               aria-hidden="true"
@@ -336,9 +337,10 @@ export default function TotpGenerator() {
       <ToolFootnote>
         Codes follow RFC 6238 and are computed with Web Crypto from your
         device&apos;s clock, so they match your authenticator only if the clock
-        is right. The secret stays in this tab: it is not saved, logged or sent
-        anywhere. Anyone with the secret can make your codes, so treat it like a
-        password and avoid pasting it on a shared computer.
+        is right. The input limit is 2,048 characters. The secret stays in this
+        tab: it is not saved, logged or sent anywhere. Anyone with the secret
+        can make your codes, so treat it like a password and avoid pasting it on
+        a shared computer.
       </ToolFootnote>
     </ToolPage>
   );

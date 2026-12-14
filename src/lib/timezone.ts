@@ -161,7 +161,14 @@ export function wallTimeAt(instant: number, zone: string): WallTime {
 }
 
 function wallAsUtc(wall: WallTime): number {
-  return utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute);
+  return utcMs(
+    wall.year,
+    wall.month,
+    wall.day,
+    wall.hour,
+    wall.minute,
+    wall.second ?? 0,
+  );
 }
 
 /**
@@ -171,7 +178,7 @@ function wallAsUtc(wall: WallTime): number {
  */
 export function offsetSeconds(instant: number, zone: string): number {
   const wall = wallClockAt(instant, zone);
-  const local = wallAsUtc(wall) + wall.second * 1000;
+  const local = wallAsUtc(wall);
   // The instant's own milliseconds are not part of any wall time.
   return Math.round(
     (local - (instant - (((instant % 1000) + 1000) % 1000))) / 1000,
@@ -223,7 +230,7 @@ export function resolveWallTime(wall: WallTime, zone: string): ResolvedInstant {
     .map((offset) => local - offset)
     .filter((instant) => {
       const shown = wallClockAt(instant, zone);
-      return wallAsUtc(shown) === local && shown.second === 0;
+      return wallAsUtc(shown) === local;
     })
     .sort((a, b) => a - b);
   if (candidates.length > 0) {

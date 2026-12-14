@@ -4,7 +4,7 @@ import { faFlask } from "@fortawesome/free-solid-svg-icons/faFlask";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -101,6 +101,12 @@ export default function JwtVerifyPage() {
   // Any edit, mode change or Clear supersedes a run still in flight, and a
   // result for inputs that have since changed is no longer a result.
   const attempt = useRef(0);
+  useEffect(
+    () => () => {
+      attempt.current += 1;
+    },
+    [],
+  );
   const invalidate = useCallback(() => {
     attempt.current += 1;
     setIsProcessing(false);
@@ -142,13 +148,16 @@ export default function JwtVerifyPage() {
     },
     [invalidate],
   );
-  const { paste: handlePasteToken, pasteError } = useGuardedPaste(
-    token,
-    applyPasteToken,
-  );
+  const {
+    paste: handlePasteToken,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(token, applyPasteToken, invalidate);
 
   const handleSample = useCallback(async () => {
+    cancelPaste();
     invalidate();
+    const current = attempt.current;
     setKey(SAMPLE_SECRET);
     setSecretEncoding("utf8");
     if (mode === "sign") {
@@ -157,14 +166,19 @@ export default function JwtVerifyPage() {
       setPayload(SAMPLE_PAYLOAD);
       return;
     }
-    const { token: sample } = await signJwt({
-      alg: "HS256",
-      header: DEFAULT_HEADER,
-      payload: SAMPLE_PAYLOAD,
-      key: SAMPLE_SECRET,
-    });
-    setToken(sample);
-  }, [invalidate, mode]);
+    try {
+      const { token: sample } = await signJwt({
+        alg: "HS256",
+        header: DEFAULT_HEADER,
+        payload: SAMPLE_PAYLOAD,
+        key: SAMPLE_SECRET,
+      });
+      if (current === attempt.current) applyPasteToken(sample);
+    } catch {
+      if (current === attempt.current)
+        setError("Could not create the sample token.");
+    }
+  }, [applyPasteToken, cancelPaste, invalidate, mode]);
 
   const handleRun = useCallback(async () => {
     invalidate();

@@ -52,7 +52,11 @@ export function useClipboard(timeout = 2000) {
  * when the field's source changes without its text changing, such as a file
  * being chosen.
  */
-export function useGuardedPaste(value: string, apply: (text: string) => void) {
+export function useGuardedPaste(
+  value: string,
+  apply: (text: string) => void,
+  onStart?: () => void,
+) {
   const [pasteError, setPasteError] = useState(false);
   const valueRef = useRef(value);
   const applyRef = useRef(apply);
@@ -81,6 +85,9 @@ export function useGuardedPaste(value: string, apply: (text: string) => void) {
   }, []);
 
   const paste = useCallback(async () => {
+    // The user's choice supersedes a pending file read immediately, even
+    // if clipboard permission takes longer than the read.
+    onStart?.();
     const revision = ++revisionRef.current;
     const before = valueRef.current;
     const current = () =>
@@ -98,7 +105,7 @@ export function useGuardedPaste(value: string, apply: (text: string) => void) {
     if (!current()) return;
     setPasteError(false);
     applyRef.current(text);
-  }, []);
+  }, [onStart]);
 
   return { paste, pasteError, cancel };
 }

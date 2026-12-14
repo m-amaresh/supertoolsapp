@@ -694,10 +694,10 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/encode/hash": {
     about:
-      "Generate cryptographic hash digests and HMAC values for text input using industry-standard algorithms. Hashing is a one-way function that produces a fixed-size fingerprint of any input data, used for integrity verification, password storage, digital signatures, and data deduplication. This tool supports MD5, SHA-1, SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-512, and HMAC variants with a secret key. All hashing runs locally in your browser using the audited @noble/hashes library — your data and keys are never sent to a server.",
+      "Calculate MD5, SHA-1, SHA-256, SHA-512 and SHA3-256 digests for text or a file. Enable HMAC to compute keyed digests with a secret key. Compare a downloaded file with a published checksum or check a webhook signature. All processing runs in your browser.",
     howToUse: [
       "Enter or paste text into the input field.",
-      "Select a hash algorithm from the dropdown (SHA-256, MD5, SHA-512, etc.).",
+      "Use Upload to hash a file instead. The five digests appear together in Hash Results.",
       "For HMAC, enable the HMAC option and enter your secret key.",
       "View the hash digest in the output area and copy it with the copy button.",
     ],
@@ -715,7 +715,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I hash files?",
         answer:
-          "The tool accepts text input for hashing. For file hashing, paste the file contents as text or use the CRC32 tool which supports file uploads.",
+          "Yes. Click Upload to choose a file up to 16 MB. The tool hashes the original bytes directly in your browser.",
       },
       {
         question: "Is MD5 still safe to use?",
@@ -725,17 +725,17 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is my data sent to a server during hashing?",
         answer:
-          "No. All hash computations run locally in your browser using the @noble/hashes library. Your input text and HMAC keys remain on your device.",
+          "No. The browser computes the digests locally. Your text, files and HMAC keys stay on your device.",
       },
       {
         question: "How do I generate a SHA-256 hash online?",
         answer:
-          "Select SHA-256 from the algorithm list and type or paste your text. The hash is computed instantly in your browser as you type — no upload required. SHA-1, SHA-384, SHA-512, SHA3, and MD5 are also supported.",
+          "Type or paste text, or choose Upload. Find SHA-256 under Hash Results and use its Copy button.",
       },
       {
         question: "How do I create an HMAC?",
         answer:
-          "Choose an HMAC algorithm (for example HMAC-SHA256), enter your secret key, and provide the message. The tool produces the keyed hash locally, which is useful for verifying webhook signatures and API request authenticity.",
+          "Turn on Enable HMAC, enter the HMAC Key and provide your message or file. Copy the keyed digest for the algorithm you need.",
       },
     ],
   },
@@ -1507,18 +1507,18 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/encode/tls-cert": {
     about:
-      "Inspect PEM-encoded TLS/SSL certificates to view subject, issuer, validity period, Subject Alternative Names (SANs), key usage, and SHA-256 fingerprints. TLS certificates are fundamental to HTTPS security, and developers frequently need to inspect them when debugging SSL errors, validating certificate chains, checking expiration dates, or verifying SANs match expected domains. This viewer parses X.509 certificates locally in your browser — your certificate data is never sent to a server.",
+      "Inspect a PEM certificate or chain in your browser. Read the subject, issuer, validity dates, Subject Alternative Names, public key and SHA-256 fingerprint. The viewer parses certificate metadata locally. It does not verify the chain of trust.",
     howToUse: [
-      "Paste a PEM-encoded certificate (starting with -----BEGIN CERTIFICATE-----) into the input field.",
-      "View the parsed certificate details: subject, issuer, validity dates, SANs, and fingerprint.",
+      "Paste a PEM certificate or use Upload to choose a PEM file up to 2 MB.",
+      "Click Analyze to view the subject, issuer, validity dates, names and fingerprint.",
       "If multiple certificates are pasted, each one is parsed and displayed separately.",
-      "Copy individual fields using the copy buttons.",
+      "Use Copy to copy one certificate or all results as JSON.",
     ],
     items: [
       {
         question: "What certificate details are shown?",
         answer:
-          "The viewer displays subject (CN, O, OU), issuer, validity window (not before / not after), Subject Alternative Names, key usage, basic constraints, and SHA-256 fingerprint.",
+          "The viewer shows the subject, issuer, version, serial number, validity dates, algorithms, SHA-256 fingerprint, DER size and Subject Alternative Names.",
       },
       {
         question: "Can I inspect multiple PEM certificates at once?",
@@ -2126,7 +2126,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pdf/flatten": {
     about:
-      "Flatten a PDF so its filled form fields, comments, highlights and stamps become part of the page itself. After flattening, the form can no longer be edited or re-filled and annotations can no longer be moved or deleted, and the document prints and displays the same in every viewer. Fields are drawn as they currently appear, except that when a text or list field was saved without a usable appearance, every text and list field is redrawn from its value in a plain font. Where that redrawing would lose something, such as a ticked box with no appearance, a list with several items chosen, or characters the form's font cannot show, the tool says which fields and produces no file, rather than one that is wrong or still partly editable. The work is done by a WebAssembly build of qpdf running in your browser, so the file never leaves your device.",
+      "Flatten a PDF to turn form fields and drawable annotations into page content. Flattened fields can no longer be filled in. Some comments remain editable and some links can stop working. Missing appearances may cause the whole form to be redrawn in a plain font. Check the result before sharing it and keep your original. Processing takes place in your browser with a WebAssembly build of qpdf.",
     howToUse: [
       "Drop a PDF onto the page or choose a file.",
       "Click Flatten PDF.",
@@ -2137,22 +2137,22 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What does flattening a PDF do?",
         answer:
-          "It draws every form field and annotation into the page content and removes the interactive layer. The values and marks stay visible, but nobody can change them in a PDF viewer any more.",
+          "It draws the saved appearances of form fields and annotations into the page. The tool checks for remaining form widgets and reports visible comments or markup left editable. Flattening does not prevent someone with a PDF editor from changing the page.",
       },
       {
         question: "Will my filled-in values be kept?",
         answer:
-          "Yes. Normally each field is drawn exactly as it currently looks. Some programs save a field without an appearance, or with an empty or broken one; if any text or list field was saved that way, or the form asks viewers to draw its fields, every text and list field is redrawn from its value in a plain font. Redrawing can show plain English letters, and Western European ones such as é or ß when the form's font supports them; a list with several items chosen cannot be redrawn with its choices marked. If redrawing would lose any of that, the tool names the fields and produces no file. Checkboxes and radio buttons always keep their own appearance.",
+          "Check the result before sharing. If a field needs an appearance or the form requests redrawing, qpdf can redraw all text and choice fields. That can change fonts and spacing. The tool stops if redrawing could expose a password, clip multiline text, substitute an internal choice value, lose multiple selections or replace unsupported characters. It cannot detect every damaged or incorrectly saved appearance.",
       },
       {
         question: "Why did flattening refuse my form?",
         answer:
-          "Because a field could not be drawn as it is. Either it had no appearance the engine could draw, usually a ticked checkbox or button saved by a program that skipped it, or it would have had to be redrawn and the redrawing would lose something: a list with several items chosen, or characters such as Chinese or Cyrillic that the form's font cannot show. The message names the fields. Open the form in a PDF editor and save it so every field gets an appearance of its own, then flatten it again.",
+          "Because flattening would have changed what the PDF shows. A ticked box or a chosen list item might have been lost, a field might have had to be redrawn in a way that shows a password, cuts off multi-line text or replaces a label with an internal code, an annotation set to print only might have appeared on screen, or a field would have stayed editable. The message names what it found. Open the PDF in a PDF editor and save it, so every field gets an appearance of its own, then flatten it here again.",
       },
       {
         question: "Are comments and highlights flattened too?",
         answer:
-          "Yes, every comment, highlight and stamp that has an appearance to draw. Hidden annotations stay hidden, and links keep working. A comment saved without any appearance has nothing to draw, so it is left as a comment and the summary says how many were.",
+          "Comments, highlights and stamps with drawable appearances usually become page content. A comment without one can remain editable, and the summary reports visible annotations left behind. Links without appearances usually keep working. Flattening a link with an appearance can remove its action.",
       },
       {
         question: "Can flattening be undone?",
@@ -2336,6 +2336,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
     ],
     items: [
       {
+        question: "How large a PDF can I stamp?",
+        answer:
+          "The limits are 100 MB and 10,000 pages. Stamping also stops above 32 MiB of page and object descriptions, 200,000 objects or 250,000 content references. Split complex files into smaller documents first.",
+      },
+      {
         question: "Can I add a header or footer instead of numbers?",
         answer:
           "Yes. Choose Custom… and type the text. Include {n} for the page number and {total} for the last number, or leave them out for the same text on every page, such as a company name or Confidential.",
@@ -2381,6 +2386,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       "Click Add watermark, then Download the watermarked PDF.",
     ],
     items: [
+      {
+        question: "How large a PDF can I stamp?",
+        answer:
+          "The limits are 100 MB and 10,000 pages. Stamping also stops above 32 MiB of page and object descriptions, 200,000 objects or 250,000 content references. Split complex files into smaller documents first.",
+      },
       {
         question: "Does a watermark protect my PDF?",
         answer:
@@ -2579,7 +2589,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What happens to a key named like a built-in type?",
         answer:
-          "Generated types never take the name of a JavaScript built-in or TypeScript utility type such as Record, Array or Date: a key named record becomes Record2, and a root name like that is refused. The output is meant for a module, a file with an import or export. In a plain script, browser globals such as Event or Document share the same scope, so a key named event would clash; keep Export on, or add export {} to the file.",
+          "The generator reserves common names such as Record, Array and Date. A key named record becomes Record2, and a reserved root name is refused. The list is limited, so check for names that shadow globals you use, such as Uint8Array. The output is intended for a module. In a plain script, names such as Event can clash with browser globals. Keep Export on or add export {} to the file.",
       },
       {
         question: "Is my JSON sent anywhere?",

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { encodeBase32 } from "./base32";
 import {
@@ -21,6 +22,22 @@ const SEED_SHA512 = ascii(
 );
 
 describe("hotp", () => {
+  it("carries the counter into the upper 32 bits", async () => {
+    for (const n of [
+      2 ** 32 - 1,
+      2 ** 32,
+      2 ** 32 + 1,
+      Number.MAX_SAFE_INTEGER,
+    ]) {
+      const counter = Buffer.alloc(8);
+      counter.writeBigUInt64BE(BigInt(n));
+      const mac = createHmac("sha1", SEED_SHA1).update(counter).digest();
+      const expected = (mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000;
+      expect(await hotp(SEED_SHA1, n, 6, "SHA-1")).toBe(
+        String(expected).padStart(6, "0"),
+      );
+    }
+  });
   it("matches RFC 4226 Appendix D", async () => {
     const expected = [
       "755224",
@@ -145,7 +162,7 @@ describe("decodeSecret", () => {
   it("bounds its work on hostile input", () => {
     expect(decodeSecret(`${"=".repeat(50_000)}A`)).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/longer than any secret key/),
+      message: expect.stringMatching(/2,048 characters/),
     });
     const start = performance.now();
     decodeSecret(`${"=".repeat(MAX_TOTP_INPUT - 1)}A`);
@@ -215,10 +232,13 @@ describe("parseOtpauthUri", () => {
     }
   });
 
-  it("refuses input longer than any real link", () => {
+  it("refuses links above the input limit", () => {
     expect(
       parseOtpauthUri(`otpauth://totp/x?secret=${"A".repeat(MAX_TOTP_INPUT)}`),
-    ).toMatchObject({ ok: false, message: expect.stringMatching(/longer/) });
+    ).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/2,048 characters/),
+    });
   });
 });
 

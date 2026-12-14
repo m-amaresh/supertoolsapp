@@ -332,9 +332,10 @@ Reference implementations to copy from:
 - `useGuardedPaste(value, apply)` for Paste, so a late clipboard read never
   overwrites an edit or a Clear; surface `pasteError` with the standard
   "Clipboard access denied — use Ctrl+V / Cmd+V to paste directly." alert.
-  A field that also takes a file calls its `cancel()` when a file is chosen,
-  and reads the file under `useAttempt`, invalidated by every edit, Paste,
-  mode change and Clear.
+  A field that also takes a file calls `cancel()` before file validation.
+  Track the read with `useAttempt` and invalidate it on edits, mode changes,
+  Clear and the optional third `onStart` callback of `useGuardedPaste`.
+  That callback runs when Paste is pressed, before awaiting the clipboard.
 - **Live tools:** compute with `useMemo` (or a debounced effect for heavy work)
   and announce with `useAnnouncement(message, delayMs, token)`, where `token`
   identifies the result itself so a same-sentence new result still announces.
@@ -361,15 +362,19 @@ Reference implementations to copy from:
 
 - Read files with `File.arrayBuffer()` / `file.stream()`; enforce a size cap
   before reading and say what the cap is.
-- Use `FileDropZone` / `UploadAction`, not a bespoke input.
+- Use `FileDropZone` / `UploadAction` for file selection. `UploadAction` resets
+  its picker and passes the selected `File` to `onChange` before work starts.
 - PDF output comes from qpdf (WASM) only; pdf.js only reads and previews.
   Shared engine behaviour (header check, size ceiling, exit codes 0 **and 3**
   are success, warnings, not-a-PDF/not-encrypted) lives in
   [`qpdf.ts`](../src/lib/qpdf.ts). Interpretation lives in the tool's
-  `src/lib` module; the worker in `public/pdf/` stays thin plain JS.
+  `src/lib` module. The plain JS worker in `public/pdf/` owns qpdf I/O.
+  Flattening also inspects qpdf objects there to refuse unsafe rewrites
+  before producing bytes. Test that inspection against the bundled engine
+  and keep refusal wording and interpretation in `src/lib`.
 - A one-document qpdf rewrite joins `qpdf-transform-worker.js` and
   `qpdf-transform.ts`, and its exact flag list must be added to the worker's
-  allowlist. A new worker needs its own file in `public/pdf/` so the scoped
+  allowlist. A new WASM worker needs its own file in `public/pdf/` so the scoped
   `'wasm-unsafe-eval'` CSP in `next.config.ts` covers it — never widen CSP for
   pages.
 - Anything that previews, renders or reads a PDF passes it through
