@@ -109,3 +109,81 @@ describe("csv", () => {
     expect(JSON.parse(output)).toHaveLength(150_000);
   });
 });
+
+it("leaves missing object properties empty, even for inherited names", () => {
+  const json = '[{"constructor":"x","__proto__":"y","toString":"z"},{}]';
+  expect(
+    convertJsonToDelimited(json, { format: "csv", includeHeader: true }),
+  ).toBe("constructor,__proto__,toString\nx,y,z\n,,");
+});
+
+it("recognizes a BOM before a quoted first field", () => {
+  expect(
+    convertDelimitedToJson('\uFEFF"name"\nAda', {
+      format: "csv",
+      hasHeader: true,
+      indent: 0,
+    }),
+  ).toBe('[{"name":"Ada"}]');
+});
+
+it("round-trips a final empty single-field record and tab-only rows", () => {
+  const csv = convertJsonToDelimited('[["name"],[""]]', {
+    format: "csv",
+    includeHeader: false,
+  });
+  expect(
+    convertDelimitedToJson(csv, { format: "csv", hasHeader: false, indent: 0 }),
+  ).toBe('[["name"],[""]]');
+  expect(
+    convertDelimitedToJson("\t", {
+      format: "tsv",
+      hasHeader: false,
+      indent: 0,
+    }),
+  ).toBe('[["",""]]');
+});
+
+it("refuses sparse tables before expanding every row to full width", () => {
+  expect(() =>
+    convertDelimitedToJson(`${",".repeat(1000)}\n${"x\n".repeat(1000)}`, {
+      format: "csv",
+      hasHeader: true,
+      indent: 0,
+    }),
+  ).toThrow(/cells/);
+  const rows = Array.from({ length: 1001 }, (_, i) => ({ [i]: i }));
+  expect(() =>
+    convertJsonToDelimited(JSON.stringify(rows), {
+      format: "tsv",
+      includeHeader: true,
+    }),
+  ).toThrow(/cells/);
+});
+
+it("bounds repeated header text and preserves duplicate names", () => {
+  expect(() =>
+    convertDelimitedToJson(`${"x".repeat(10000)}\n${"1\n".repeat(1000)}`, {
+      format: "csv",
+      hasHeader: true,
+      indent: 0,
+    }),
+  ).toThrow(/header/i);
+  expect(
+    convertDelimitedToJson("x,x,x,x_2,x\n1,2,3,4,5", {
+      format: "csv",
+      hasHeader: true,
+      indent: 0,
+    }),
+  ).toBe('[{"x":"1","x_3":"2","x_4":"3","x_2":"4","x_5":"5"}]');
+});
+
+it("preserves exact JSON number tokens in cells and rejects numeric rows", () => {
+  const options = { format: "csv", includeHeader: true } as const;
+  expect(
+    convertJsonToDelimited('[{"id":9007199254740993,"rate":0.00200}]', options),
+  ).toBe("id,rate\n9007199254740993,0.00200");
+  expect(() => convertJsonToDelimited("[1,2]", options)).toThrow(
+    /objects or only arrays/,
+  );
+});

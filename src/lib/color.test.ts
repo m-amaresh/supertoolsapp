@@ -134,3 +134,16 @@ describe("contrast", () => {
     expect(formatContrastRatio(1)).toBe("1.00:1");
   });
 });
+
+it("rejects partially parsed channels and malformed alpha values", () => {
+  expect(hexToRgb("0g0011")).toBeNull();
+  for (const input of [
+    "oklch(65.9.2% 0.2 30)",
+    "rgba(1,2,3,.)",
+    "hsla(20, 33%, 50%, 0..4)",
+  ]) {
+    expect(parseColor(input).error).toBeTruthy();
+  }
+  expect(parseColor("rgba(1,2,3,.75)").hex).toBe("#010203");
+  expect(parseColor("hsl(24 100% 50% / 33%)").hex).toBe("#ff6600");
+});

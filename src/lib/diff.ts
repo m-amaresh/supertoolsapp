@@ -1,3 +1,5 @@
+import { MAX_INPUT_SIZE } from "./constants";
+
 export interface DiffLine {
   type: "equal" | "added" | "removed";
   text: string;
@@ -23,6 +25,23 @@ function normalize(line: string, options: DiffOptions): string {
     result = result.toLowerCase();
   }
   return result;
+}
+
+function splitLines(text: string, limit?: number): string[] {
+  return text ? text.split(/\r\n|\r|\n/, limit) : [];
+}
+
+// Keep interactive text comparisons smaller than the shared PDF engine allows.
+export function textDiffProblem(left: string, right: string): string | null {
+  if (Math.max(left.length, right.length) > MAX_INPUT_SIZE)
+    return "Limit each side to 1,000,000 characters.";
+  const maxLines = 3000;
+  const m = splitLines(left, maxLines + 1).length;
+  const n = splitLines(right, maxLines + 1).length;
+  if (m > maxLines || n > maxLines) return "Limit each side to 3,000 lines.";
+  if (m * n > 250_000)
+    return `Comparing ${m} × ${n} lines exceeds the limit of 250,000 line pairs. Shorten one or both inputs.`;
+  return null;
 }
 
 const MAX_DIFF_LINES = 5000;
@@ -60,8 +79,8 @@ export function computeDiff(
   options: DiffOptions,
 ): DiffLine[] {
   // Any line ending counts, so a CRLF file and its LF copy compare equal.
-  const leftLines = left.split(/\r\n|\r|\n/);
-  const rightLines = right.split(/\r\n|\r|\n/);
+  const leftLines = splitLines(left);
+  const rightLines = splitLines(right);
 
   if (
     leftLines.length > MAX_DIFF_LINES ||
@@ -80,7 +99,6 @@ export function computeDiff(
   const dp = lcs(normLeft, normRight);
   const width = rightLines.length + 1;
 
-  const result: DiffLine[] = [];
   let i = leftLines.length;
   let j = rightLines.length;
 
@@ -108,12 +126,7 @@ export function computeDiff(
     }
   }
 
-  // Reverse since we built it backwards
-  for (let k = stack.length - 1; k >= 0; k--) {
-    result.push(stack[k]);
-  }
-
-  return result;
+  return stack.reverse();
 }
 
 export interface DiffStats {

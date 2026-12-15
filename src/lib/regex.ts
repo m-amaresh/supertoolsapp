@@ -7,8 +7,46 @@ export interface RegexMatch {
 }
 
 export interface RegexResult {
+  truncated: boolean;
   matches: RegexMatch[];
   error: string | null;
+}
+
+const MATCH_LIMIT = 10_000;
+
+/** Execute only in the disposable regex worker, which enforces the timeout. */
+export function matchRegex(
+  pattern: string,
+  flags: string,
+  text: string,
+): RegexResult {
+  const matches: RegexMatch[] = [];
+  if (!pattern) return { matches, error: null, truncated: false };
+  try {
+    const regex = new RegExp(pattern, flags);
+    // matchAll handles zero-width matches, including surrogate pairs in u mode.
+    const results = regex.global ? text.matchAll(regex) : [regex.exec(text)];
+    for (const match of results) {
+      if (!match) break;
+      if (matches.length === MATCH_LIMIT)
+        return { matches, error: null, truncated: true };
+      matches.push({
+        fullMatch: match[0],
+        index: match.index,
+        length: match[0].length,
+        groups: match.slice(1).map((group) => group ?? ""),
+        namedGroups: match.groups ?? {},
+      });
+    }
+    return { matches, error: null, truncated: false };
+  } catch (error) {
+    return {
+      matches: [],
+      error:
+        error instanceof Error ? error.message : "Invalid regular expression",
+      truncated: false,
+    };
+  }
 }
 
 export interface RegexPreset {

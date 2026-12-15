@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 export default function AppError({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
+  error: unknown;
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error("[AppError]", error);
-  }, [error]);
   return (
     <div>
       <div className="bg-surface max-w-3xl rounded-xl border p-5 sm:p-6">

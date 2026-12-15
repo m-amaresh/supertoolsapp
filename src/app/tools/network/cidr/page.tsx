@@ -9,7 +9,11 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
-import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolEmptyState,
+  ToolFieldHeader,
+  ToolValueRow,
+} from "@/components/tool/ToolFields";
 import { ToolPresets } from "@/components/tool/ToolPresets";
 import {
   ToolBody,
@@ -374,22 +378,28 @@ function InfoResult({
       </ToolFieldHeader>
 
       <div className="divide-y divide-border border-t border-border">
-        <InfoRow label="Network" value={info.network} />
-        {info.broadcast && <InfoRow label="Broadcast" value={info.broadcast} />}
-        {info.firstHost && (
-          <InfoRow label="First Host" value={info.firstHost} />
+        <ToolValueRow label="Network" value={info.network} />
+        {info.broadcast && (
+          <ToolValueRow label="Broadcast" value={info.broadcast} />
         )}
-        {info.lastHost && <InfoRow label="Last Host" value={info.lastHost} />}
-        <InfoRow
+        {info.firstHost && (
+          <ToolValueRow label="First Host" value={info.firstHost} />
+        )}
+        {info.lastHost && (
+          <ToolValueRow label="Last Host" value={info.lastHost} />
+        )}
+        <ToolValueRow
           label="Range"
           value={`${info.rangeStart} – ${info.rangeEnd}`}
         />
-        <InfoRow label="Netmask" value={info.netmask} />
-        {info.wildcard && <InfoRow label="Wildcard" value={info.wildcard} />}
-        <InfoRow label="Total addresses" value={info.totalHostCount} />
-        <InfoRow label="Usable hosts" value={info.usableHostCount} />
-        <InfoRow label="Hex network" value={info.hexNetwork} />
-        <InfoRow label="Binary network" value={info.binaryNetwork} />
+        <ToolValueRow label="Netmask" value={info.netmask} />
+        {info.wildcard && (
+          <ToolValueRow label="Wildcard" value={info.wildcard} />
+        )}
+        <ToolValueRow label="Total addresses" value={info.totalHostCount} />
+        <ToolValueRow label="Usable hosts" value={info.usableHostCount} />
+        <ToolValueRow label="Hex network" value={info.hexNetwork} />
+        <ToolValueRow label="Binary network" value={info.binaryNetwork} />
       </div>
     </div>
   );
@@ -476,11 +486,13 @@ function SubnetRow({
         muted ? "bg-muted/20" : ""
       }`}
     >
-      <code className="min-w-[180px] font-mono text-sm text-foreground">
+      <code className="min-w-0 wrap-anywhere font-mono text-sm text-foreground">
         {subnet.cidr}
       </code>
       {subnet.name && (
-        <span className="text-xs text-muted-foreground">{subnet.name}</span>
+        <span className="wrap-anywhere text-xs text-muted-foreground">
+          {subnet.name}
+        </span>
       )}
       <span className="flex-1 font-mono text-xs text-muted-foreground">
         {subnet.rangeStart} – {subnet.rangeEnd}
@@ -489,18 +501,6 @@ function SubnetRow({
         {subnet.hostCount} addrs
       </span>
       <CopyButton text={subnet.cidr} />
-    </div>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-4 px-4 py-3">
-      <ToolMeta className="w-36 shrink-0">{label}</ToolMeta>
-      <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
-        {value}
-      </code>
-      <CopyButton text={value} />
     </div>
   );
 }

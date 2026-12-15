@@ -2,7 +2,7 @@
 
 import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -31,13 +31,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
-import {
-  shouldShowValidJsonStatus,
-  sortJsonKeys,
-  validateJson,
-} from "@/lib/json";
+import { formatJson, shouldShowValidJsonStatus } from "@/lib/json";
 import { toolName } from "@/lib/tools";
 
 type OutputMode = "format" | "minify";
@@ -49,73 +45,22 @@ const indentOptions = [
 ];
 
 export default function JsonFormatter() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
 
   const [outputMode, setOutputMode] = useState<OutputMode>("format");
   const [indent, setIndent] = useState("2");
   const [sortKeys, setSortKeys] = useState(false);
-  const [error, setError] = useState<{
-    message: string;
-    line?: number;
-    column?: number;
-  } | null>(null);
-
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const oversized = input.length > MAX_INPUT_SIZE;
-
-  const processJson = useCallback(
-    (
-      text: string,
-      indentVal: string,
-      shouldSort: boolean,
-      mode: OutputMode,
-    ) => {
-      setError(null);
-      setOutput("");
-
-      if (!text.trim()) return;
-
-      const validation = validateJson(text);
-      if (!validation.valid && validation.error) {
-        setError(validation.error);
-        return;
-      }
-
-      const parsed = shouldSort
-        ? sortJsonKeys(validation.parsed)
-        : validation.parsed;
-
-      if (mode === "minify") {
-        setOutput(JSON.stringify(parsed));
-        return;
-      }
-
-      const indentNum =
-        indentVal === "tab" ? "\t" : Number.parseInt(indentVal, 10);
-      setOutput(JSON.stringify(parsed, null, indentNum));
-    },
-    [setOutput],
-  );
-
-  useEffect(() => {
-    if (oversized) {
-      setOutput("");
-      setError(null);
-      return;
-    }
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      processJson(input, indent, sortKeys, outputMode);
-    }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [indent, input, outputMode, oversized, processJson, sortKeys, setOutput]);
+  const compute = useCallback(() => {
+    if (oversized) return {};
+    const spacing = indent === "tab" ? "\t" : Number(indent);
+    return formatJson(input, outputMode === "minify" ? 0 : spacing, sortKeys);
+  }, [input, indent, outputMode, sortKeys, oversized]);
+  const { output = "", error } = useLiveResult(compute) ?? {};
 
   const handleUseOutput = useCallback(() => {
     if (output) setInput(output);
-  }, [output, setInput]);
+  }, [output]);
 
   const announcement = useAnnouncement(
     output
@@ -177,7 +122,8 @@ export default function JsonFormatter() {
           {oversized && (
             <AlertBox variant="warn">
               <span>
-                Large input detected. Auto-processing is disabled over 1MB.
+                Large input detected. Auto-processing is disabled over 1,000,000
+                characters.
               </span>
             </AlertBox>
           )}
@@ -185,7 +131,7 @@ export default function JsonFormatter() {
           {error && (
             <AlertBox variant="error">
               <span className="font-medium">
-                Invalid JSON
+                Could not format JSON
                 {error.line && error.column
                   ? ` at line ${error.line}, column ${error.column}`
                   : ""}
@@ -196,15 +142,16 @@ export default function JsonFormatter() {
             </AlertBox>
           )}
 
-          {shouldShowValidJsonStatus({
-            input,
-            hasError: Boolean(error),
-            oversized,
-          }) && (
-            <AlertBox variant="success" role="presentation">
-              <span>Valid JSON</span>
-            </AlertBox>
-          )}
+          {output &&
+            shouldShowValidJsonStatus({
+              input,
+              hasError: Boolean(error),
+              oversized,
+            }) && (
+              <AlertBox variant="success" role="presentation">
+                <span>Valid JSON</span>
+              </AlertBox>
+            )}
         </ToolStatusStack>
 
         <ToolSplitBody>
@@ -212,7 +159,7 @@ export default function JsonFormatter() {
             <ToolFieldHeader label="Input JSON" htmlFor="json-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -262,8 +209,9 @@ export default function JsonFormatter() {
       </ToolCard>
 
       <ToolFootnote>
-        All processing happens locally in your browser. No data is sent to any
-        server.
+        Numbers keep their original spelling. Duplicate keys keep the last
+        value. The formatter accepts up to 256 levels of nesting and limits
+        expanded output.
       </ToolFootnote>
     </ToolPage>
   );

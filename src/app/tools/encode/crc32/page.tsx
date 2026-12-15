@@ -26,6 +26,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
+import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
   crc32Finalize,
@@ -33,7 +34,6 @@ import {
   crc32HexFromText,
   crc32Update,
 } from "@/lib/crc32";
-import type { TextEncodingMode } from "@/lib/hex";
 import { toolName } from "@/lib/tools";
 
 const outputFormatOptions = [
@@ -46,7 +46,7 @@ const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 export default function Crc32Tool() {
   const [{ input, error }, { setInput, setError }] = useToolState();
 
-  const [encoding, setEncoding] = useState<TextEncodingMode>("utf8");
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
   const [outputFormat, setOutputFormat] = useState<"hex" | "uint32">("hex");
   const [fileName, setFileName] = useState("");
   // The file's checksum as a number, formatted when shown, so a format
@@ -57,21 +57,24 @@ export default function Crc32Tool() {
   // Text edits, Paste and Clear abandon a file still being read.
   const source = useAttempt();
 
-  const textResult = useMemo(() => {
-    if (!input) return "";
-    if (input.length > MAX_INPUT_SIZE) return "";
-
+  const text = useMemo(() => {
+    if (!input || input.length > MAX_INPUT_SIZE) return {};
     try {
-      if (outputFormat === "hex") {
-        return crc32HexFromText(input, encoding, true);
-      }
-      return String(crc32FromText(input, encoding));
-    } catch {
-      return "";
+      return {
+        output:
+          outputFormat === "hex"
+            ? crc32HexFromText(input, encoding)
+            : String(crc32FromText(input, encoding)),
+      };
+    } catch (error) {
+      return {
+        error:
+          error instanceof Error ? error.message : "Invalid input encoding",
+      };
     }
   }, [encoding, input, outputFormat]);
 
-  const applyPaste = useCallback(
+  const updateInput = useCallback(
     (text: string) => {
       source.invalidate();
       setInput(text);
@@ -86,7 +89,7 @@ export default function Crc32Tool() {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste, () => {
+  } = useGuardedPaste(input, updateInput, () => {
     source.invalidate();
     setIsReadingFile(false);
   });
@@ -160,7 +163,7 @@ export default function Crc32Tool() {
       : outputFormat === "hex"
         ? fileCrc.toString(16).padStart(8, "0").toUpperCase()
         : String(fileCrc);
-  const result = fileResult ?? textResult;
+  const result = fileResult ?? text.output ?? "";
 
   const announcement = useAnnouncement(
     result ? `CRC32 computed. ${result}.` : "",
@@ -181,7 +184,7 @@ export default function Crc32Tool() {
             <ToolbarSelect
               id="crc32-input-encoding"
               value={encoding}
-              onChange={(value) => setEncoding(value as TextEncodingMode)}
+              onChange={(value) => setEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
             />
           </ToolbarGroup>
@@ -209,7 +212,8 @@ export default function Crc32Tool() {
           {input.length > MAX_INPUT_SIZE && (
             <AlertBox variant="warn">
               <span>
-                Input exceeds 1MB — text checksum paused for responsiveness.
+                Input exceeds 1,000,000 characters — text checksum paused for
+                responsiveness.
               </span>
             </AlertBox>
           )}
@@ -228,9 +232,9 @@ export default function Crc32Tool() {
             </AlertBox>
           )}
 
-          {error && (
+          {(error || text.error) && (
             <AlertBox variant="error">
-              <span>{error}</span>
+              <span>{error ?? text.error}</span>
             </AlertBox>
           )}
         </ToolStatusStack>
@@ -248,14 +252,7 @@ export default function Crc32Tool() {
             <Textarea
               id="crc32-input"
               value={input}
-              onChange={(e) => {
-                source.invalidate();
-                setInput(e.target.value);
-                setFileName("");
-                setFileCrc(null);
-                setIsReadingFile(false);
-                setError(null);
-              }}
+              onChange={(e) => updateInput(e.target.value)}
               placeholder="Enter text to checksum..."
               rows={8}
               className="font-mono min-h-40 md:min-h-56"

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { icon } from "@fortawesome/fontawesome-svg-core";
 import { faWrench } from "@fortawesome/free-solid-svg-icons/faWrench";
 import { ImageResponse } from "next/og";
 
@@ -53,7 +54,11 @@ function BrandMark({
   size: number;
   rounded?: boolean;
 }) {
-  const [width, height, , , path] = faWrench.icon;
+  // ImageResponse consumes the Font Awesome asset directly at build time.
+  const wrench = icon(faWrench, {
+    attributes: { xmlns: "http://www.w3.org/2000/svg" },
+    styles: { color: PRIMARY_FOREGROUND },
+  }).html[0];
   const glyph = Math.round(size * 0.56);
   return (
     <div
@@ -67,16 +72,13 @@ function BrandMark({
         backgroundColor: PRIMARY,
       }}
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox={`0 0 ${width} ${height}`}
+      {/* biome-ignore lint/performance/noImgElement: ImageResponse rasterizes this asset at build time. */}
+      <img
+        alt=""
+        src={`data:image/svg+xml;base64,${Buffer.from(wrench).toString("base64")}`}
         width={glyph}
         height={glyph}
-        fill={PRIMARY_FOREGROUND}
-        aria-hidden="true"
-      >
-        <path d={Array.isArray(path) ? path.join(" ") : path} />
-      </svg>
+      />
     </div>
   );
 }

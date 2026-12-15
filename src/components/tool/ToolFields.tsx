@@ -7,6 +7,7 @@ import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
 import { createContext, useContext, useRef } from "react";
+import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ToolLabel, ToolMeta } from "./ToolScaffold";
@@ -37,6 +38,25 @@ export function useFocusField() {
     // After React commits: the field may be re-enabled by the same update.
     requestAnimationFrame(() => document.getElementById(id)?.focus());
   };
+}
+
+/** A short label and a copyable value. On phones the value gets a full line. */
+export function ToolValueRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+      <ToolMeta>{label}</ToolMeta>
+      <code className="col-span-2 row-start-2 wrap-anywhere font-mono text-sm leading-relaxed text-foreground sm:col-span-1 sm:row-auto">
+        {value}
+      </code>
+      <CopyButton text={value} />
+    </div>
+  );
 }
 
 interface ToolFieldHeaderProps {

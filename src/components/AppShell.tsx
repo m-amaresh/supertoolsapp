@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import { inlineLink } from "@/components/ui/inline-link";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 
@@ -82,7 +83,7 @@ export function AppShell({ children, footer }: AppShellProps) {
           <noscript>
             <p className="mb-4 rounded-lg border bg-surface p-3">
               You can browse the{" "}
-              <a href="/#all-tools" className="text-link">
+              <a href="/#all-tools" className={inlineLink}>
                 tool library
               </a>{" "}
               without JavaScript. Enable JavaScript to use interactive tools and

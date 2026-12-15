@@ -13,15 +13,11 @@ export interface ToolStateActions {
   setOutput: (value: string) => void;
   setError: (value: string | null) => void;
   handleClear: () => void;
-  handlePasteFromClipboard: (
-    clipboardReadFn: () => Promise<string | null>,
-    onPaste?: (text: string) => void,
-  ) => Promise<void>;
 }
 
 /**
  * Custom hook for managing common tool state (input, output, error)
- * and providing standard handlers for clear and clipboard paste operations.
+ * and clearing them together. Clipboard reads go through useGuardedPaste.
  */
 export function useToolState(
   initialInput = "",
@@ -38,27 +34,12 @@ export function useToolState(
     setError(null);
   }, []);
 
-  const handlePasteFromClipboard = useCallback(
-    async (
-      clipboardReadFn: () => Promise<string | null>,
-      onPaste?: (text: string) => void,
-    ) => {
-      const text = await clipboardReadFn();
-      if (text !== null) {
-        setInput(text);
-        onPaste?.(text);
-      }
-    },
-    [],
-  );
-
   const state: ToolState = { input, output, error };
   const actions: ToolStateActions = {
     setInput,
     setOutput,
     setError,
     handleClear,
-    handlePasteFromClipboard,
   };
 
   return [state, actions];

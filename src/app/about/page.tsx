@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { inlineLink } from "@/components/ui/inline-link";
 import { createPageMetadata } from "@/lib/metadata";
 import {
   AUTHOR_NAME,
@@ -57,7 +58,7 @@ export default function AboutPage() {
           </p>
           <a
             href="#categories"
-            className="text-link mt-3 inline-block text-sm print:hidden"
+            className={`${inlineLink} mt-3 inline-block text-sm print:hidden`}
           >
             Browse tool categories
           </a>
@@ -89,7 +90,7 @@ export default function AboutPage() {
               protected document. Every tool here does its work with JavaScript
               and WebAssembly running on your own machine, so the payload has no
               reason to leave it. The{" "}
-              <Link href="/privacy" className="text-link">
+              <Link href="/privacy" className={inlineLink}>
                 privacy page
               </Link>{" "}
               sets out exactly what that promise covers and what it does not.
@@ -106,7 +107,7 @@ export default function AboutPage() {
                 href={AUTHOR_URL}
                 target="_blank"
                 rel="noopener"
-                className="text-link"
+                className={inlineLink}
               >
                 {AUTHOR_NAME}
               </a>
@@ -120,7 +121,7 @@ export default function AboutPage() {
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-link"
+                className={inlineLink}
               >
                 Read the source on GitHub
               </a>

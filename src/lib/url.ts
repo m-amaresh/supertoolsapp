@@ -1,4 +1,12 @@
+import { MAX_INPUT_SIZE } from "./constants";
+
+function checkLength(input: string) {
+  if (input.length > MAX_INPUT_SIZE)
+    throw new Error("Input exceeds 1,000,000 characters.");
+}
+
 export function encodeUrl(input: string, mode: UrlEncodeMode): string {
+  checkLength(input);
   if (mode === "component") {
     return encodeURIComponent(input);
   }
@@ -6,6 +14,7 @@ export function encodeUrl(input: string, mode: UrlEncodeMode): string {
 }
 
 export function decodeUrl(input: string, mode: UrlEncodeMode): string {
+  checkLength(input);
   try {
     if (mode === "component") {
       return decodeURIComponent(input);
@@ -25,7 +34,7 @@ export const urlEncodeModes = [
   {
     value: "component" as const,
     label: "Component",
-    description: "encodeURIComponent — encodes all special characters",
+    description: "encodeURIComponent — encodes reserved delimiters",
   },
   {
     value: "full" as const,

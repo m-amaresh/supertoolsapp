@@ -36,7 +36,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
-import { generateLorem, type LoremUnit } from "@/lib/lorem";
+import {
+  generateLorem,
+  type LoremUnit,
+  MAX_LOREM_COUNT,
+  MIN_LOREM_COUNT,
+} from "@/lib/lorem";
 import { toolName } from "@/lib/tools";
 import { parseNonNegativeInt } from "@/lib/utils";
 
@@ -56,9 +61,6 @@ const countOptions = [
   { value: "50", label: "50" },
   { value: "custom", label: "Custom…" },
 ];
-
-const MIN_LOREM_COUNT = 1;
-const MAX_LOREM_COUNT = 100;
 
 export default function LoremIpsumGenerator() {
   const [announcement, announce] = useAnnouncer();

@@ -1,3 +1,5 @@
+import { isRawNumber, parseJsonPreservingNumbers } from "./json";
+
 export type DelimitedFormat = "csv" | "tsv";
 
 export interface DelimitedToJsonOptions {
@@ -15,6 +17,15 @@ const delimiterByFormat: Record<DelimitedFormat, string> = {
   csv: ",",
   tsv: "\t",
 };
+
+// A single wide row or a union of disjoint keys can turn a small input
+// into a huge rectangular table once missing cells are filled in.
+function checkTableSize(rows: number, columns: number) {
+  if (rows * columns > 1_000_000)
+    throw new Error(
+      "The expanded table exceeds 1,000,000 cells. Convert fewer rows or columns.",
+    );
+}
 
 function delimiterFor(format: DelimitedFormat): string {
   return delimiterByFormat[format];
@@ -151,7 +162,7 @@ function rowsToObjectRecords(rows: string[][], hasHeader: boolean): unknown[] {
   if (rows.length === 0) return [];
 
   if (!hasHeader) {
-    return rows.map((row) => [...row]);
+    return rows;
   }
 
   // Rows wider than the header get column_N keys rather than losing cells.
@@ -160,17 +171,20 @@ function rowsToObjectRecords(rows: string[][], hasHeader: boolean): unknown[] {
   let width = 0;
   for (const row of rows) width = Math.max(width, row.length);
 
+  checkTableSize(rows.length - 1, width);
+
   // Explicit header names are reserved up front, so neither a generated
   // column_N nor a _N duplicate suffix can take a name a real column uses.
   const reserved = new Set(
     rows[0].map((cell) => cell.trim()).filter((cell) => cell.length > 0),
   );
   const used = new Set<string>();
+  const nextSuffix = new Map<string, number>();
   const stableHeaders = Array.from({ length: width }, (_, index) => {
     const header = normalizeHeaderCell(rows[0][index] ?? "", index);
     const generated = !(rows[0][index] ?? "").trim();
     let name = header;
-    let suffix = 2;
+    let suffix = nextSuffix.get(header) ?? 2;
     // A real header keeps its own name; anything else must avoid reserved ones.
     while (
       used.has(name) ||
@@ -178,9 +192,17 @@ function rowsToObjectRecords(rows: string[][], hasHeader: boolean): unknown[] {
     ) {
       name = `${header}_${suffix++}`;
     }
+    nextSuffix.set(header, suffix);
     used.add(name);
     return name;
   });
+
+  // Each JSON record repeats every header, including JSON escaping.
+  if (JSON.stringify(stableHeaders).length * (rows.length - 1) > 8_000_000) {
+    throw new Error(
+      "Repeated JSON headers exceed 8,000,000 characters. Shorten the headers or convert fewer rows.",
+    );
+  }
 
   // Object.fromEntries keeps a "__proto__" header as an ordinary key.
   return rows
@@ -210,7 +232,11 @@ function objectRecordsToRows(
 
   if (
     !value.every(
-      (row) => row !== null && typeof row === "object" && !Array.isArray(row),
+      (row) =>
+        row !== null &&
+        typeof row === "object" &&
+        !Array.isArray(row) &&
+        !isRawNumber(row),
     )
   ) {
     throw new Error("JSON array must contain only objects or only arrays");
@@ -223,13 +249,18 @@ function objectRecordsToRows(
     }
   }
   const keys = [...keySet];
+  checkTableSize(value.length, keys.length);
 
   const rows: string[][] = [];
   if (includeHeader) {
     rows.push(keys);
   }
   for (const row of value as Array<Record<string, unknown>>) {
-    rows.push(keys.map((key) => stringifyCell(row[key])));
+    rows.push(
+      keys.map((key) =>
+        Object.hasOwn(row, key) ? stringifyCell(row[key]) : "",
+      ),
+    );
   }
 
   return rows;
@@ -238,7 +269,9 @@ function objectRecordsToRows(
 function stringifyRows(rows: string[][], delimiter: string): string {
   return rows
     .map((row) =>
-      row.map((field) => encodeField(field, delimiter)).join(delimiter),
+      row.length === 1 && row[0] === ""
+        ? '""'
+        : row.map((field) => encodeField(field, delimiter)).join(delimiter),
     )
     .join("\n");
 }
@@ -247,10 +280,10 @@ export function convertDelimitedToJson(
   input: string,
   options: DelimitedToJsonOptions,
 ): string {
-  if (!input.trim()) return "";
+  if (!input) return "";
 
   const delimiter = delimiterFor(options.format);
-  const rows = parseDelimitedRows(input, delimiter);
+  const rows = parseDelimitedRows(input.replace(/^\uFEFF/, ""), delimiter);
   const value = rowsToObjectRecords(rows, options.hasHeader);
   return JSON.stringify(value, null, options.indent);
 }
@@ -261,7 +294,7 @@ export function convertJsonToDelimited(
 ): string {
   if (!input.trim()) return "";
 
-  const parsed = JSON.parse(input) as unknown;
+  const parsed = parseJsonPreservingNumbers(input);
   const rows = objectRecordsToRows(parsed, options.includeHeader);
   const delimiter = delimiterFor(options.format);
   return stringifyRows(rows, delimiter);

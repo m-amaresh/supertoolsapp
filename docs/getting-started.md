@@ -60,7 +60,7 @@ layout, focus or announcements.
 | ------------- | ------------------------------------------------------------------------------------------------------------ |
 | Framework     | Next.js 16 (App Router), React 19                                                                            |
 | Language      | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                              |
-| Styling       | Tailwind CSS 4 + checked-in shadcn/ui components (no shadcn CLI needed)                                      |
+| Styling       | Tailwind CSS 4, tw-animate-css and checked-in shadcn/ui components                                           |
 | Fonts         | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)            |
 | Icons         | Font Awesome 7 (tree-shaken path imports)                                                                    |
 | Theming       | next-themes (light, dark, system)                                                                            |
@@ -85,6 +85,17 @@ Local development works without a `.env` file.
 A build without `NEXT_PUBLIC_SITE_URL` on Vercel or in CI fails on purpose: a
 localhost canonical in production would send every SEO signal to the wrong
 host.
+
+## Deployment
+
+Work on `preview`, the default GitHub branch. Sync it and wait for CI on the
+exact commit being promoted. Fast-forward `main` to that commit. Vercel
+deploys `main` to production.
+
+Use `https://www.supertoolsapp.com` for `NEXT_PUBLIC_SITE_URL` in CI and
+production. Vercel manages the permanent 308 redirect from
+`https://supertoolsapp.com` to the www origin. Keep that redirect in the
+domain configuration so it does not affect preview or local hosts.
 
 ## CI
 

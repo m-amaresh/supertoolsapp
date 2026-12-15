@@ -1,0 +1,203 @@
+import { readFile } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+import { useFilledState } from "./filled-state-setup";
+
+describe("live conversions", () => {
+  const s = useFilledState("desktop");
+  it.each([
+    ["data/json", "json", '{"id":9007199254740993}'],
+    ["data/yaml", "yaml", '{"a":1}'],
+    ["data/xml", "xml", "<a/>"],
+    ["data/csv", "csv-json", "a,b\n1,2"],
+    ["data/sql", "sql", "select id from users"],
+    ["text/lines", "lines", "one\ntwo"],
+  ])(
+    "%s drops the previous output before the next conversion",
+    async (route, id, input) => {
+      const page = s.page();
+      await page.goto(`${s.baseUrl()}/tools/${route}`, {
+        waitUntil: "networkidle",
+      });
+      const field = page.locator(`#${id}-input`);
+      const output = page.locator(`#${id}-output`);
+      await field.fill(input);
+      await expect.poll(() => output.inputValue()).not.toBe("");
+      if (id === "json")
+        expect(await output.inputValue()).toContain("9007199254740993");
+      await field.fill("");
+      expect(await output.inputValue()).toBe("");
+      expect(await output.getAttribute("tabindex")).toBe("-1");
+      expect(await page.getByText("Valid JSON", { exact: true }).count()).toBe(
+        0,
+      );
+      expect(
+        await page
+          .locator('[data-slot="card"]')
+          .getByRole("button", { name: /^(Copy|Swap|Use as input)$/ })
+          .count(),
+      ).toBe(0);
+    },
+  );
+
+  it("changes YAML direction without overwriting the current input", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/data/yaml`, {
+      waitUntil: "networkidle",
+    });
+    await page.fill("#yaml-input", '{"name":"Ada"}');
+    await expect
+      .poll(() => page.inputValue("#yaml-output"))
+      .toContain("name: Ada");
+    await page.getByRole("radio", { name: "YAML → JSON" }).click();
+    expect(await page.inputValue("#yaml-input")).toBe('{"name":"Ada"}');
+    await page.getByText("Valid YAML", { exact: true }).waitFor();
+    await page.fill("#yaml-input", "[");
+    expect(await page.getByText("Valid YAML", { exact: true }).count()).toBe(0);
+    await page.getByText("Conversion failed", { exact: true }).waitFor();
+  });
+
+  it("preserves whitespace in Base58 and letter case in decoded hex", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/encode/base58`, {
+      waitUntil: "networkidle",
+    });
+    await page.fill("#base58-input", " ");
+    await expect.poll(() => page.inputValue("#base58-output")).toBe("Z");
+    await page.goto(`${s.baseUrl()}/tools/encode/hex`, {
+      waitUntil: "networkidle",
+    });
+    await page.getByRole("radio", { name: "Decode", exact: true }).click();
+    await page.fill("#hex-input", "6142");
+    expect(await page.inputValue("#hex-output")).toBe("aB");
+    expect(
+      await page.getByRole("checkbox", { name: "Uppercase" }).count(),
+    ).toBe(0);
+  });
+
+  it("shows malformed hex in the checksum tool", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/encode/crc32`, {
+      waitUntil: "networkidle",
+    });
+    await page.locator("#crc32-input-encoding").click();
+    await page.getByRole("option", { name: "Hex", exact: true }).click();
+    await page.fill("#crc32-input", "abc");
+    await page.getByText(/Hex input length must be even/).waitFor();
+    await page.fill("#crc32-input", "00");
+    expect(await page.inputValue("#crc32-output")).toBe("D202EF8D");
+  });
+
+  it("discards a replaced regex search and counts Unicode zero-width matches", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/text/regex`, {
+      waitUntil: "networkidle",
+    });
+    await page.getByRole("checkbox", { name: "Unicode (u)" }).click();
+    await page.fill("#regex-test-string", "😀a");
+    await page.fill("#regex-pattern", "a");
+    await page.fill("#regex-pattern", "(?=.)");
+    await page.getByText("2 matches found", { exact: true }).first().waitFor();
+    expect(await page.getByText("idx 2", { exact: true }).count()).toBe(1);
+    await page.fill("#regex-pattern", "");
+    expect(await page.getByText("idx 2", { exact: true }).count()).toBe(0);
+  });
+
+  it("keeps a manual hostname edit when an earlier parse is pending", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/encode/url-parser`, {
+      waitUntil: "networkidle",
+    });
+    await page.fill("#url-parser-input", "https://example.com/old");
+    await page.fill("#url-hostname", "edited.example");
+    // Wait beyond the input parser's 300 ms debounce.
+    await page.waitForTimeout(450);
+    expect(await page.inputValue("#url-hostname")).toBe("edited.example");
+    expect(await page.inputValue("#url-parser-output")).toContain(
+      "edited.example",
+    );
+  });
+
+  it("requires a usable character in each selected password group", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/ids/password`, {
+      waitUntil: "networkidle",
+    });
+    const generate = page.getByRole("button", { name: /^Generate\b/ }).first();
+    await page.fill("#password-exclude-chars", "0123456789");
+    await page.getByText(/You excluded every character/).waitFor();
+    expect(await generate.isDisabled()).toBe(true);
+    await page.fill("#password-exclude-chars", "012345678");
+    expect(await generate.isEnabled()).toBe(true);
+  });
+
+  it("fits a local QR preview on a narrow phone and exports both formats", async () => {
+    const page = s.page();
+    const requests: string[] = [];
+    page.on("request", (req) =>
+      requests.push(`${req.url()} ${req.postData() ?? ""}`),
+    );
+    await page.setViewportSize({ width: 320, height: 720 });
+    try {
+      await page.goto(`${s.baseUrl()}/tools/ids/qrcode`, {
+        waitUntil: "networkidle",
+      });
+      await page.fill("#qr-input", "private-test-value");
+      const image = page.getByRole("img", { name: "Generated QR code" });
+      await image.waitFor();
+      const src = await image.getAttribute("src");
+      expect(src).toMatch(/^blob:/);
+      const bounds = await image.evaluate(async (el: HTMLImageElement) => {
+        await el.decode();
+        const rect = el.getBoundingClientRect();
+        // Sample the top-left finder pattern at ten pixels per module.
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 330;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Missing 2D canvas");
+        context.drawImage(el, 0, 0, 330, 330);
+        const finder = [0, 6, 7].map(
+          (x) => context.getImageData((4 + x) * 10 + 5, 45, 1, 1).data[0],
+        );
+        return {
+          finder,
+          width: rect.width,
+          height: rect.height,
+          right: rect.right,
+        };
+      });
+      expect(bounds.finder).toEqual([0, 0, 255]);
+      expect(bounds.width).toBeGreaterThan(150);
+      expect(bounds.width).toBe(bounds.height);
+      expect(bounds.right).toBeLessThan(320);
+      for (const format of ["SVG", "PNG"]) {
+        const [file] = await Promise.all([
+          page.waitForEvent("download"),
+          page.getByRole("button", { name: format, exact: true }).click(),
+        ]);
+        expect(file.suggestedFilename()).toBe(`qrcode.${format.toLowerCase()}`);
+        const bytes = await readFile(await file.path());
+        if (format === "SVG")
+          expect(bytes.toString()).toContain('viewBox="0 0 33 33"');
+        else
+          expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      }
+      await page.getByRole("button", { name: "Clear", exact: true }).click();
+      await image.waitFor({ state: "detached" });
+      expect(
+        requests.some((request) => request.includes("private-test-value")),
+      ).toBe(false);
+      expect(
+        await page.evaluate(
+          async (url) =>
+            fetch(String(url)).then(
+              () => true,
+              () => false,
+            ),
+          src,
+        ),
+      ).toBe(false);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 1000 });
+    }
+  });
+});

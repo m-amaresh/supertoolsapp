@@ -1,7 +1,7 @@
 "use client";
 
 import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox, ToolbarGroup } from "@/components/Toolbar";
@@ -34,6 +34,11 @@ import {
 } from "@/lib/regex";
 import { toolName } from "@/lib/tools";
 
+const EMPTY_RESULT: RegexResult = {
+  matches: [],
+  error: null,
+  truncated: false,
+};
 const REGEX_TIMEOUT_MS = 500;
 
 export default function RegexTester() {
@@ -44,35 +49,6 @@ export default function RegexTester() {
   const [flagM, setFlagM] = useState(false);
   const [flagS, setFlagS] = useState(false);
   const [flagU, setFlagU] = useState(false);
-  const [result, setResult] = useState<RegexResult>({
-    matches: [],
-    error: null,
-  });
-
-  const announcement = useAnnouncement(
-    result.error
-      ? ""
-      : !pattern || !testString
-        ? ""
-        : result.matches.length > 0
-          ? `${result.matches.length} match${result.matches.length === 1 ? "" : "es"} found.`
-          : "No matches found.",
-    500,
-    result,
-  );
-
-  const workerRef = useRef<Worker | null>(null);
-
-  useEffect(() => {
-    workerRef.current = new Worker(
-      new URL("./regex.worker.ts", import.meta.url),
-    );
-    return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-    };
-  }, []);
-
   const flags = useMemo(() => {
     return regexFlagsToString({
       g: flagG,
@@ -83,59 +59,60 @@ export default function RegexTester() {
     });
   }, [flagG, flagI, flagM, flagS, flagU]);
 
-  const oversized = testString.length > MAX_INPUT_SIZE;
+  const oversized =
+    testString.length > MAX_INPUT_SIZE || pattern.length > MAX_INPUT_SIZE;
+  const request = useMemo(
+    () => ({ pattern, flags, testString }),
+    [pattern, flags, testString],
+  );
+  const [completed, setCompleted] = useState<{
+    request: typeof request;
+    result: RegexResult;
+  } | null>(null);
+  const current = completed?.request === request ? completed.result : null;
+  const result = current ?? EMPTY_RESULT;
+  const announcement = useAnnouncement(
+    !current || result.error || !testString
+      ? ""
+      : result.truncated
+        ? "Showing the first 10,000 matches."
+        : result.matches.length
+          ? `${result.matches.length} match${result.matches.length === 1 ? "" : "es"} found.`
+          : "No matches found.",
+    500,
+    current,
+  );
 
   useEffect(() => {
-    if (oversized || !pattern) {
-      setResult({ matches: [], error: null });
-      return;
-    }
-
-    const worker = workerRef.current;
-    if (!worker) return;
-
-    let cancelled = false;
-
-    const timeoutId = window.setTimeout(() => {
-      if (cancelled) return;
+    setCompleted(null);
+    if (oversized || !request.pattern) return;
+    // A new handler on a reused worker could receive the previous answer.
+    const worker = new Worker(new URL("./regex.worker.ts", import.meta.url));
+    let active = true;
+    function stop() {
+      active = false;
+      window.clearTimeout(timeoutId);
       worker.terminate();
-      workerRef.current = new Worker(
-        new URL("./regex.worker.ts", import.meta.url),
-      );
-      setResult({
-        matches: [],
-        error: `Regex execution timed out after ${REGEX_TIMEOUT_MS}ms`,
-      });
-    }, REGEX_TIMEOUT_MS);
-
-    worker.onmessage = (event: MessageEvent<RegexResult>) => {
-      window.clearTimeout(timeoutId);
-      if (!cancelled) {
-        setResult(event.data);
-      }
-    };
-
-    worker.onerror = () => {
-      window.clearTimeout(timeoutId);
-      if (!cancelled) {
-        worker.terminate();
-        workerRef.current = new Worker(
-          new URL("./regex.worker.ts", import.meta.url),
-        );
-        setResult({
-          matches: [],
-          error: "Regex worker failed to execute",
-        });
-      }
-    };
-
-    worker.postMessage({ pattern, flags, testString });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, [flags, oversized, pattern, testString]);
+    }
+    function finish(result: RegexResult) {
+      if (!active) return;
+      stop();
+      setCompleted({ request, result });
+    }
+    const timeoutId = window.setTimeout(
+      () =>
+        finish({
+          ...EMPTY_RESULT,
+          error: `Regex execution timed out after ${REGEX_TIMEOUT_MS}ms`,
+        }),
+      REGEX_TIMEOUT_MS,
+    );
+    worker.onmessage = (event: MessageEvent<RegexResult>) => finish(event.data);
+    worker.onerror = () =>
+      finish({ ...EMPTY_RESULT, error: "Regex worker failed to execute" });
+    worker.postMessage(request);
+    return stop;
+  }, [oversized, request]);
 
   const handlePreset = useCallback((preset: (typeof regexPresets)[number]) => {
     const flagState = regexFlagStateFromFlags(preset.flags);
@@ -165,10 +142,7 @@ export default function RegexTester() {
     const parts: { text: string; highlight: boolean; id: string }[] = [];
     let lastIndex = 0;
 
-    const sortedMatches = [...result.matches].sort((a, b) => a.index - b.index);
-
-    for (let i = 0; i < sortedMatches.length; i++) {
-      const match = sortedMatches[i];
+    for (const match of result.matches) {
       if (match.index > lastIndex) {
         parts.push({
           text: testString.slice(lastIndex, match.index),
@@ -260,8 +234,14 @@ export default function RegexTester() {
           {oversized && (
             <AlertBox variant="warn">
               <span>
-                Input exceeds 1MB — matching disabled to prevent UI freezing.
+                The pattern and test string are each limited to 1,000,000
+                characters.
               </span>
+            </AlertBox>
+          )}
+          {result.truncated && (
+            <AlertBox variant="warn">
+              Only the first 10,000 matches are shown and copied.
             </AlertBox>
           )}
           {result.error && (
@@ -393,7 +373,7 @@ export default function RegexTester() {
                 return (
                   <div key={matchKey} className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
-                      <span className="w-6 flex-shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                      <span className="min-w-6 flex-shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
                         {i + 1}
                       </span>
                       <code className="flex-1 break-all font-mono text-sm text-foreground">
@@ -410,7 +390,7 @@ export default function RegexTester() {
                         {captureGroups.map((group) => (
                           <span
                             key={group.key}
-                            className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs"
+                            className="inline-flex max-w-full items-center gap-1 break-all rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs"
                           >
                             <span className="text-muted-foreground">
                               {group.label}
@@ -429,7 +409,7 @@ export default function RegexTester() {
                           ([name, value]) => (
                             <span
                               key={`ng-${match.index}-${name}`}
-                              className="inline-flex items-center gap-1 rounded border border-border bg-accent px-2 py-0.5 font-mono text-xs"
+                              className="inline-flex max-w-full items-center gap-1 break-all rounded border border-border bg-accent px-2 py-0.5 font-mono text-xs"
                             >
                               <span className="text-muted-foreground">
                                 {name}
@@ -448,6 +428,7 @@ export default function RegexTester() {
             </div>
           </div>
         ) : (
+          current &&
           pattern &&
           testString &&
           !result.error && (
@@ -466,8 +447,8 @@ export default function RegexTester() {
       </ToolCard>
 
       <ToolFootnote>
-        Uses the JavaScript <code>RegExp</code> engine. All processing happens
-        locally in your browser.
+        Runs locally with JavaScript <code>RegExp</code>. Matching stops after
+        500 ms and displays up to 10,000 matches.
       </ToolFootnote>
     </ToolPage>
   );

@@ -57,3 +57,13 @@ describe("base58", () => {
     );
   });
 });
+
+it("bounds work and can decode the largest accepted Base58Check input", async () => {
+  await expect(encodeBase58("é".repeat(2049))).rejects.toThrow(/4,096 bytes/);
+  await expect(decodeBase58("z".repeat(5601))).rejects.toThrow(/5,600/);
+  const input = "x".repeat(4096);
+  const encoded = await encodeBase58(input, { variant: "base58check" });
+  await expect(decodeBase58(encoded, { variant: "base58check" })).resolves.toBe(
+    input,
+  );
+});

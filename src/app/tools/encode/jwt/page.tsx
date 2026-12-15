@@ -25,6 +25,7 @@ import {
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
+import { inlineLink } from "@/components/ui/inline-link";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
@@ -230,7 +231,7 @@ export default function JwtDecoder() {
         <Link
           prefetch={false}
           href="/tools/encode/jwt-verify"
-          className="inline-flex min-h-6 items-center text-link"
+          className={`inline-flex min-h-6 items-center ${inlineLink}`}
         >
           JWT Verifier &amp; Signer
         </Link>

@@ -37,7 +37,9 @@ Every tool reads top to bottom in one order:
 
 [`ToolFields`](../src/components/tool/ToolFields.tsx) makes that the easy path: `ToolFieldHeader` for each field's label row, `ToolAction` and `UploadAction` for the buttons in it, `InputActions` for the standard input set in a fixed order, `ToolActions` for the run row and `ToolEmptyState` for an output with nothing in it yet. There is no toolbar: a bar of buttons above the options did not say which field a button acted on.
 
-They were chosen after a UI/UX audit of the tool pages, which found the same visual slot meaning different things on different pages. This section is the decision rather than the argument: when adding or changing a tool, follow it here.
+Use `ToolValueRow` for a label, a copyable result and its Copy button. On phones the value gets the full width of the row. Color, CIDR and Number Base use this component.
+
+These rules were chosen after a UI/UX audit of the tool pages, which found the same visual slot meaning different things on different pages. This section is the decision rather than the argument: when adding or changing a tool, follow it here.
 
 Each rule notes where the codebase does not yet conform. Those lists are the remaining remediation work, not permission to add more.
 
@@ -94,7 +96,7 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 "as you type" is the only place a live tool tells the user it is live. Never instruct a click that is not required.
 
-_Not yet conforming._ Every live tool but one ends with "as you type", mode-aware where a mode exists. `csv` still reads `Converted output will appear here...`. Manual tools name their button.
+_Conforming._ CSV and TSV use the same empty overlay as the other split tools. Empty outputs leave the tab order until a result is available.
 
 ### 6. Where settings live
 
@@ -113,12 +115,43 @@ These are settled and enforced; do not regress them.
 - `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
 - Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
 - Interactive targets are at least 24×24 CSS pixels, counting hit-area overlays. Measure the target, not the border box.
-- `tests/e2e/toolbar-overflow.test.ts` asserts no control is clipped by its card at 375 px, with the folded options opened, across every available tool.
+- `tests/e2e/toolbar-overflow.test.ts` checks controls against the card edge at 320, 375, 768, 1024 and 1280 px, with the folded options opened, across every available tool.
 - Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
-- `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
+- `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 320, 360 and 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
 - Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight. Reading the clipboard is asynchronous too: `useGuardedPaste` (in `useClipboard.ts`) drops pasted text that arrives after any change to the field (even one that ends where it started, as typing then Clear does), after a newer paste or `cancel()`, or after unmount, so a slow Paste cannot restore a secret the user just cleared. Every Paste button uses it; `tests/e2e/paste-guard.test.ts` finds each one on the page, edits its field while the clipboard is still answering, and checks the late text is dropped. Reading a chosen file is asynchronous in the same way: the tools that take a file as well as text (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex` and `tls-cert`) cancel pending clipboard work before validating a file and use `useAttempt` to track its read. Pressing Paste invalidates the previous read immediately, even if the browser is still waiting for clipboard permission. Edits, mode changes and Clear also abandon old reads.
 - A manual tool's result takes focus only once its run has succeeded, and the result is whatever the run produced. The PDF tools that make a file focus its Download link (`pdf-page-numbers` and `pdf-watermark` through `ToolDownload`); `pdf-split` and `pdf-to-image` focus "Download all" when a run makes several files; `pdf-compress` focuses the notice that the copy was no smaller when there is nothing to download; `pdf-to-text` focuses the extracted text; `pdf-compare` focuses the comparison. `tests/e2e/pdf-result-focus.test.ts` drives each file-making tool to a result and checks where focus lands.
 - Clear in a PDF tool removes the file and the control that had focus with it, so focus moves to the "choose a file" button `FileDropZone` shows in its place (`chooserRef`).
+
+## Live conversions and limits
+
+Debounced formatters and converters use [`useLiveResult`](technical-reference.md#useliveresult).
+Changing a setting invalidates the previous result just like editing text.
+YAML validates during conversion. Selecting a direction keeps the input,
+while **Use as input** replaces it with the result and reverses direction.
+
+- The byte converters share `ByteTextEncoding` and the UTF-8, Latin-1 and
+  hex paths in `bytes.ts`. UTF-8 preserves a leading byte order mark and
+  reports malformed bytes. Standard Base64 and unpadded Base64url each
+  validate against their own canonical encoding.
+- Base58 work grows quadratically. The text tool accepts 4,096 bytes for
+  encoding and 5,600 symbols for decoding, enough for the largest accepted
+  input with a Base58Check checksum.
+- CSV and TSV can expand sparse rows to the union of all columns. Before
+  expansion, check the data cell count and repeated JSON header length.
+  JSON and YAML also check nesting and expansion before sorting and printing.
+  JSON formatting and CSV export use original numeric tokens to keep large
+  IDs exact. YAML conversion uses BigInt for large integer IDs. Decimal
+  values in YAML still use floating-point arithmetic.
+- Text Diff checks both line counts and their product before allocating
+  the comparison table. An empty input contributes zero lines. The PDF
+  comparison uses the same algorithm with separate limits.
+- Each regex search gets its own worker. It stops on replacement, completion
+  or timeout. The worker reports an omitted match so the page can disclose
+  partial results. Global matches use `matchAll` to advance zero-length
+  Unicode matches correctly.
+- QR previews and downloads use the local `qrcode` renderer. The preview
+  and SVG download share one blob URL, revoked on replacement or unmount.
+  The PNG is generated on request with the same error correction and margin.
 
 ## WebAssembly and the PDF Tools
 
@@ -156,7 +189,7 @@ picked, with its worker copied to `public/pdfjs/` by
 same-origin. The same script copies the data pdf.js fetches on demand — CJK
 CMaps, standard font data, ICC profiles and the JPEG 2000 / JBIG2 decoders —
 because without them it fails quietly, drawing text in those fonts as nothing.
-pdf.js only reads; every byte of PDF output comes from qpdf.
+pdf.js reads and renders pages. qpdf writes the rewritten PDFs, and Image to PDF builds new documents locally.
 
 pdf.js must not be the one to decide whether a file may be used: it opens a
 PDF protected only by an owner password, and can report unreadable

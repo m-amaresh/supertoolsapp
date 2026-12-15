@@ -1,15 +1,9 @@
-import { sortJsonKeys } from "./json";
+import { checkJsonTree, jsonInteger, sortJsonKeys } from "./json";
 
 export interface YamlError {
   message: string;
   line?: number;
   column?: number;
-}
-
-export interface YamlValidationResult {
-  valid: boolean;
-  error?: YamlError;
-  parsed?: unknown;
 }
 
 function toYamlError(error: unknown): YamlError {
@@ -42,22 +36,6 @@ async function getYamlModule() {
   return yamlModulePromise;
 }
 
-export async function validateYaml(
-  input: string,
-): Promise<YamlValidationResult> {
-  if (!input.trim()) {
-    return { valid: true };
-  }
-
-  try {
-    const { parse } = await getYamlModule();
-    const parsed = parse(input);
-    return { valid: true, parsed };
-  } catch (error) {
-    return { valid: false, error: toYamlError(error) };
-  }
-}
-
 export async function convertJsonToYaml(
   input: string,
   sortKeys: boolean,
@@ -68,7 +46,21 @@ export async function convertJsonToYaml(
 
   try {
     const { stringify } = await getYamlModule();
-    const parsed = JSON.parse(input);
+    // YAML's serializer handles bigint natively. Decimal and exponent
+    // notation use the YAML library's ordinary floating-point semantics.
+    const parsed = JSON.parse(
+      input,
+      (_key: string, value: unknown, context?: { source?: string }) => {
+        if (typeof value !== "number" || Number.isSafeInteger(value))
+          return value;
+        if (context?.source && /^-?\d+$/.test(context.source))
+          return BigInt(context.source);
+        if (!context?.source && Number.isInteger(value))
+          throw new Error("This browser cannot preserve large JSON integers.");
+        return value;
+      },
+    );
+    checkJsonTree(parsed, 2);
     const value = sortKeys ? sortJsonKeys(parsed) : parsed;
     return { output: stringify(value) };
   } catch (error) {
@@ -90,9 +82,20 @@ export async function convertYamlToJson(
 
   try {
     const { parse } = await getYamlModule();
-    const parsed = parse(input);
+    const parsed = parse(input, {
+      logLevel: "error",
+      maxAliasCount: 100,
+      intAsBigInt: true,
+    });
+    checkJsonTree(parsed, indent);
     const value = sortKeys ? sortJsonKeys(parsed) : parsed;
-    return { output: JSON.stringify(value, null, indent) };
+    return {
+      output: JSON.stringify(
+        value,
+        (_key, item) => (typeof item === "bigint" ? jsonInteger(item) : item),
+        indent,
+      ),
+    };
   } catch (error) {
     return { error: toYamlError(error) };
   }

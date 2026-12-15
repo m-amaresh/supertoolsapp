@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
+import { inlineLink } from "@/components/ui/inline-link";
 import { isAnalyticsConfigured } from "@/lib/analytics";
 import { RENEWAL_DAYS } from "@/lib/consent-record";
 import { createPageMetadata } from "@/lib/metadata";
@@ -65,7 +66,7 @@ export default function CookiesPage() {
             </p>
           )}
           <p>
-            <Link href="/privacy" className="text-link">
+            <Link href="/privacy" className={inlineLink}>
               Read the privacy policy
             </Link>
           </p>

@@ -32,7 +32,7 @@ export const caseOptions: CaseOption[] = [
 function splitIntoWords(input: string): string[] {
   return input
     .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
     .replace(/[_\-./\\]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -79,7 +79,7 @@ export function convertCaseMultiline(
   targetCase: CaseType,
 ): string {
   return input
-    .split("\n")
+    .split(/(\r\n|\r|\n)/)
     .map((line) => (line.trim() ? convertCase(line, targetCase) : line))
-    .join("\n");
+    .join("");
 }

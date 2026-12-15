@@ -1,3 +1,5 @@
+import { daysInMonth } from "./date-diff";
+
 export interface TimestampFormats {
   unix: number;
   unixMs: number;
@@ -11,29 +13,22 @@ export interface TimestampFormats {
 // Uses a threshold of 32503680000 (year 3000 in seconds) to distinguish
 // seconds from milliseconds in bare numeric input.
 export function parseTimestamp(input: string): Date | null {
-  if (!input.trim()) return null;
-
   const trimmed = input.trim();
+  if (!trimmed) return null;
 
-  if (/^\d+$/.test(trimmed)) {
-    const num = parseInt(trimmed, 10);
-    const date = new Date(num > 32503680000 ? num : num * 1000);
-    // Past ±8.64e15 ms a Date is invalid, and formatting it throws.
+  if (/^[+-]?\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    const date = new Date(Math.abs(num) > 32503680000 ? num : num * 1000);
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-    const date = new Date(trimmed);
-    if (!Number.isNaN(date.getTime())) {
-      return date;
-    }
-  }
-
-  if (/^[A-Za-z]/.test(trimmed) && /\d{4}/.test(trimmed)) {
-    const date = new Date(trimmed);
-    if (!Number.isNaN(date.getTime())) {
-      return date;
-    }
+  // Date normalizes some invalid ISO dates (e.g. 29 February in a
+  // non-leap year). Validate the written date before any offset is applied.
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?=$|[TtZz\s])/.exec(trimmed);
+  if (iso) {
+    const [year, month, day] = iso.slice(1).map(Number);
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month))
+      return null;
   }
 
   // Reject ambiguous numeric date strings like "01/02/2024" — browsers
@@ -53,6 +48,7 @@ export function parseTimestamp(input: string): Date | null {
 export function formatTimestamp(
   date: Date,
   timezone?: string,
+  now = new Date(),
 ): TimestampFormats {
   const unix = Math.floor(date.getTime() / 1000);
   const unixMs = date.getTime();
@@ -70,7 +66,7 @@ export function formatTimestamp(
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
-        hour12: false,
+        hourCycle: "h23",
       });
     } catch {
       local = date.toLocaleString();
@@ -79,15 +75,14 @@ export function formatTimestamp(
     local = date.toLocaleString();
   }
 
-  const relative = getRelativeTime(date);
+  const relative = getRelativeTime(date, now);
 
   return { unix, unixMs, iso8601, utc, local, relative };
 }
 
-function getRelativeTime(date: Date): string {
-  const now = new Date();
+function getRelativeTime(date: Date, now: Date): string {
   const diffMs = now.getTime() - date.getTime();
-  const diffSec = Math.abs(Math.floor(diffMs / 1000));
+  const diffSec = Math.floor(Math.abs(diffMs) / 1000);
   const isFuture = diffMs < 0;
 
   if (diffSec < 60) {

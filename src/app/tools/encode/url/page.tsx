@@ -129,14 +129,10 @@ export default function UrlEncoderDecoder() {
     processInput(output, newMode, encodeMode);
   }, [encodeMode, mode, output, processInput, setInput]);
 
-  const applyPaste = useCallback(
-    (text: string) => {
-      setInput(text);
-      processInput(text, mode, encodeMode);
-    },
-    [encodeMode, mode, processInput, setInput],
+  const { paste: handlePaste, pasteError } = useGuardedPaste(
+    input,
+    handleInputChange,
   );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
 
   const currentModeInfo = urlEncodeModes.find((m) => m.value === encodeMode);
 
@@ -262,8 +258,7 @@ export default function UrlEncoderDecoder() {
       </ToolCard>
 
       <ToolFootnote>
-        All processing happens locally in your browser. No data is sent to any
-        server.
+        Encode or decode up to 1,000,000 characters locally in your browser.
       </ToolFootnote>
     </ToolPage>
   );

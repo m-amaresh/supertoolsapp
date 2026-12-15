@@ -77,10 +77,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn(
-        "truncate font-mono text-[13px] text-foreground",
-        className,
-      )}
+      className={cn("truncate font-mono text-sm text-foreground", className)}
       {...props}
     />
   );

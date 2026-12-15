@@ -1,7 +1,7 @@
 "use client";
 
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -11,7 +11,11 @@ import {
   ToolbarSelect,
 } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
-import { ToolAction, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolAction,
+  ToolEmptyState,
+  ToolFieldHeader,
+} from "@/components/tool/ToolFields";
 import {
   ToolCard,
   ToolFootnote,
@@ -27,7 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   convertDelimitedToJson,
@@ -50,91 +54,42 @@ const jsonIndentOptions = [
 ];
 
 export default function CsvJsonConverter() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
+  const [input, setInput] = useState("");
 
   const [mode, setMode] = useState<Mode>("delimited-to-json");
   const [format, setFormat] = useState<DelimitedFormat>("csv");
   const [hasHeader, setHasHeader] = useState(true);
   const [jsonIndent, setJsonIndent] = useState("2");
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const processInput = useCallback(
-    (
-      text: string,
-      currentMode: Mode,
-      currentFormat: DelimitedFormat,
-      currentHasHeader: boolean,
-      currentIndent: string,
-    ) => {
-      setError(null);
-      setOutput("");
-      if (!text.trim()) return;
-
-      if (text.length > MAX_INPUT_SIZE) {
-        setError(
-          "Input exceeds 1MB — auto-processing disabled to prevent UI freezing.",
-        );
-        return;
-      }
-
-      try {
-        if (currentMode === "delimited-to-json") {
-          const indent = currentIndent === "tab" ? "\t" : Number(currentIndent);
-          setOutput(
-            convertDelimitedToJson(text, {
-              format: currentFormat,
-              hasHeader: currentHasHeader,
-              indent,
-            }),
-          );
-        } else {
-          setOutput(
-            convertJsonToDelimited(text, {
-              format: currentFormat,
-              includeHeader: currentHasHeader,
-            }),
-          );
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to convert");
-      }
-    },
-    [setError, setOutput],
-  );
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      processInput(input, mode, format, hasHeader, jsonIndent);
-    }, 300);
-
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [format, hasHeader, input, jsonIndent, mode, processInput]);
-
-  // Swap feeds the current output back as input in the opposite direction,
-  // enabling round-trip conversion (CSV→JSON→CSV).
+  const compute = useCallback(() => {
+    if (input.length > MAX_INPUT_SIZE) return {};
+    try {
+      const output =
+        mode === "delimited-to-json"
+          ? convertDelimitedToJson(input, {
+              format,
+              hasHeader,
+              indent: jsonIndent === "tab" ? "\t" : Number(jsonIndent),
+            })
+          : convertJsonToDelimited(input, { format, includeHeader: hasHeader });
+      return { output };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Failed to convert",
+      };
+    }
+  }, [input, mode, format, hasHeader, jsonIndent]);
+  const { output = "", error } = useLiveResult(compute) ?? {};
   const handleSwap = useCallback(() => {
     if (!output) return;
-    const nextMode: Mode =
-      mode === "delimited-to-json" ? "json-to-delimited" : "delimited-to-json";
-    setMode(nextMode);
+    setMode((current) =>
+      current === "delimited-to-json"
+        ? "json-to-delimited"
+        : "delimited-to-json",
+    );
     setInput(output);
-    processInput(output, nextMode, format, hasHeader, jsonIndent);
-  }, [format, hasHeader, jsonIndent, mode, output, processInput, setInput]);
-
-  const applyPaste = useCallback(
-    (text: string) => {
-      setInput(text);
-    },
-    [setInput],
-  );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
+  }, [output]);
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const announcement = useAnnouncement(
     output
@@ -205,7 +160,8 @@ export default function CsvJsonConverter() {
           {input.length > MAX_INPUT_SIZE && (
             <AlertBox variant="warn">
               <span>
-                Large input detected. Auto-processing is disabled over 1MB.
+                Large input detected. Auto-processing is disabled over 1,000,000
+                characters.
               </span>
             </AlertBox>
           )}
@@ -230,7 +186,7 @@ export default function CsvJsonConverter() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -271,14 +227,21 @@ export default function CsvJsonConverter() {
                 </>
               )}
             </ToolFieldHeader>
-            <Textarea
-              id="csv-json-output"
-              readOnly
-              value={output}
-              rows={12}
-              className="font-mono min-h-40 md:min-h-72 max-h-[32rem]"
-              placeholder="Converted output will appear here..."
-            />
+            <div className="relative">
+              <Textarea
+                tabIndex={output ? undefined : -1}
+                id="csv-json-output"
+                readOnly
+                value={output}
+                rows={12}
+                className="field-sizing-content font-mono min-h-40 md:min-h-72 max-h-[32rem]"
+              />
+              {!output && (
+                <ToolEmptyState icon={faRightLeft} overlay>
+                  Converted output appears here as you type
+                </ToolEmptyState>
+              )}
+            </div>
           </ToolPane>
         </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
@@ -286,7 +249,8 @@ export default function CsvJsonConverter() {
 
       <ToolFootnote>
         Supports quoted CSV fields, escaped quotes, and TSV using tab
-        delimiters. All conversion runs locally in your browser.
+        delimiters. Tables expanded by headers are limited to 1,000,000 data
+        cells and 8,000,000 characters of repeated JSON headers.
       </ToolFootnote>
     </ToolPage>
   );

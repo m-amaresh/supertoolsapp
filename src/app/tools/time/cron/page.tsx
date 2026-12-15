@@ -331,9 +331,9 @@ export default function CronParser() {
                 </ToolHint>
 
                 {hasFields && (
-                  <div className="mt-3 grid grid-cols-5 gap-2">
+                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                     {FIELD_LABELS.map((label, i) => (
-                      <div key={label} className="text-center">
+                      <div key={label} className="wrap-anywhere text-center">
                         <code className="block font-mono text-sm font-medium text-foreground">
                           {fields[i]}
                         </code>

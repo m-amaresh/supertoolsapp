@@ -1,3 +1,7 @@
+import { MAX_INPUT_SIZE } from "./constants";
+
+export const MAX_URL_PARAMS = 500;
+
 export interface UrlParam {
   key: string;
   value: string;
@@ -40,6 +44,8 @@ function normalizeProtocol(protocol: string): string {
 }
 
 export function parseUrlParts(input: string): ParsedUrlParts {
+  if (input.length > MAX_INPUT_SIZE)
+    throw new Error("Input exceeds 1,000,000 characters.");
   const trimmed = input.trim();
   if (!trimmed) {
     throw new Error("URL input is required");
@@ -52,6 +58,8 @@ export function parseUrlParts(input: string): ParsedUrlParts {
     throw new Error("Invalid URL. Include protocol (for example https://)");
   }
 
+  if (url.searchParams.size > MAX_URL_PARAMS)
+    throw new Error("The editor supports up to 500 query parameters.");
   const params: UrlParam[] = [];
   for (const [key, value] of url.searchParams.entries()) {
     params.push({ key, value });
@@ -90,6 +98,15 @@ export function buildUrlFromParts(parts: {
     throw new Error("Hostname is required");
   }
 
+  // The URL constructor accepts credentials, a port and a path here,
+  // which would silently override values in the other fields.
+  if (
+    /[\s\\/?#@]/.test(hostname) ||
+    (hostname.includes(":") && !/^\[[a-f0-9:.]+\]$/i.test(hostname))
+  ) {
+    throw new Error("Enter only a hostname or bracketed IPv6 address.");
+  }
+
   const port = parts.port?.trim() ?? "";
   if (port && !/^\d+$/.test(port)) {
     throw new Error("Port must be numeric");
@@ -98,7 +115,7 @@ export function buildUrlFromParts(parts: {
   const base = `${protocol}//${hostname}${port ? `:${port}` : ""}`;
   const url = new URL(base);
 
-  const pathname = (parts.pathname ?? "/").trim();
+  const pathname = parts.pathname ?? "/";
   url.pathname = pathname.startsWith("/") ? pathname : `/${pathname}`;
 
   if (parts.username) {
@@ -115,7 +132,7 @@ export function buildUrlFromParts(parts: {
   }
   url.search = searchParams.toString();
 
-  const hash = (parts.hash ?? "").trim();
+  const hash = parts.hash ?? "";
   url.hash = hash ? `#${hash}` : "";
 
   return url.toString();

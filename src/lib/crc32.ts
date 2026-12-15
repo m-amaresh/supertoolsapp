@@ -1,5 +1,4 @@
-import { textToBytes as sharedTextToBytes } from "./bytes";
-import type { TextEncodingMode } from "./hex";
+import { type ByteTextEncoding, textToBytes } from "./bytes";
 
 // Pre-computed CRC32 lookup table using the standard IEEE polynomial (0xEDB88320,
 // bit-reversed form of 0x04C11DB7). Each entry represents 8 iterations of the
@@ -39,15 +38,15 @@ function crc32HexFromBytes(bytes: Uint8Array, uppercase = true): string {
 
 export function crc32FromText(
   input: string,
-  encoding: TextEncodingMode = "utf8",
+  encoding: ByteTextEncoding = "utf8",
 ): number {
-  return crc32FromBytes(sharedTextToBytes(input, encoding));
+  return crc32FromBytes(textToBytes(input, encoding));
 }
 
 export function crc32HexFromText(
   input: string,
-  encoding: TextEncodingMode = "utf8",
+  encoding: ByteTextEncoding = "utf8",
   uppercase = true,
 ): string {
-  return crc32HexFromBytes(sharedTextToBytes(input, encoding), uppercase);
+  return crc32HexFromBytes(textToBytes(input, encoding), uppercase);
 }

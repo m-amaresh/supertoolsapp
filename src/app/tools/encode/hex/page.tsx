@@ -34,14 +34,9 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
+import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
-import {
-  decodeHex,
-  encodeHex,
-  fileToHex,
-  isValidHex,
-  type TextEncodingMode,
-} from "@/lib/hex";
+import { decodeHex, encodeHex, fileToHex } from "@/lib/hex";
 import { toolName } from "@/lib/tools";
 
 type Mode = "encode" | "decode";
@@ -65,14 +60,14 @@ export default function HexTool() {
     500,
     output,
   );
-  const [encoding, setEncoding] = useState<TextEncodingMode>("utf8");
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
   const [uppercase, setUppercase] = useState(true);
 
   const process = useCallback(
     (
       text: string,
       nextMode: Mode,
-      nextEncoding: TextEncodingMode,
+      nextEncoding: ByteTextEncoding,
       nextUppercase?: boolean,
     ) => {
       source.invalidate();
@@ -86,7 +81,7 @@ export default function HexTool() {
 
       if (text.length > MAX_INPUT_SIZE) {
         setError(
-          "Input exceeds 1MB — processing disabled to prevent UI freezing.",
+          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
         );
         return;
       }
@@ -100,10 +95,6 @@ export default function HexTool() {
             }),
           );
         } else {
-          if (!isValidHex(text)) {
-            setError("Invalid hex string");
-            return;
-          }
           setOutput(decodeHex(text, { outputEncoding: nextEncoding }));
         }
       } catch (e) {
@@ -199,7 +190,7 @@ export default function HexTool() {
               id="hex-text-encoding"
               value={encoding}
               onChange={(value) => {
-                const nextEncoding = value as TextEncodingMode;
+                const nextEncoding = value as ByteTextEncoding;
                 setEncoding(nextEncoding);
                 process(input, mode, nextEncoding);
               }}
@@ -207,20 +198,16 @@ export default function HexTool() {
             />
           </ToolbarGroup>
 
-          <ToolbarCheckbox
-            checked={uppercase}
-            onChange={(checked) => {
-              setUppercase(checked);
-              if (mode === "encode") {
+          {mode === "encode" && (
+            <ToolbarCheckbox
+              checked={uppercase}
+              onChange={(checked) => {
+                setUppercase(checked);
                 process(input, mode, encoding, checked);
-              } else if (output) {
-                setOutput(
-                  checked ? output.toUpperCase() : output.toLowerCase(),
-                );
-              }
-            }}
-            label="Uppercase"
-          />
+              }}
+              label="Uppercase"
+            />
+          )}
         </ToolOptionsBar>
 
         <ToolStatusStack>

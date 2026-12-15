@@ -1,10 +1,8 @@
 "use client";
 
-import {
-  faCheck,
-  faChevronDown,
-  faChevronUp,
-} from "@fortawesome/free-solid-svg-icons";
+import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
+import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
+import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Select as SelectPrimitive } from "radix-ui";
 import type * as React from "react";
@@ -43,7 +41,11 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <FontAwesomeIcon icon={faChevronDown} className="size-4 opacity-50" />
+        <FontAwesomeIcon
+          aria-hidden="true"
+          icon={faChevronDown}
+          className="size-4 opacity-50"
+        />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -105,7 +107,11 @@ function SelectItem({
         className="absolute right-2 flex size-3.5 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
-          <FontAwesomeIcon icon={faCheck} className="size-4" />
+          <FontAwesomeIcon
+            aria-hidden="true"
+            icon={faCheck}
+            className="size-4"
+          />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -126,7 +132,11 @@ function SelectScrollUpButton({
       )}
       {...props}
     >
-      <FontAwesomeIcon icon={faChevronUp} className="size-4" />
+      <FontAwesomeIcon
+        aria-hidden="true"
+        icon={faChevronUp}
+        className="size-4"
+      />
     </SelectPrimitive.ScrollUpButton>
   );
 }
@@ -144,7 +154,11 @@ function SelectScrollDownButton({
       )}
       {...props}
     >
-      <FontAwesomeIcon icon={faChevronDown} className="size-4" />
+      <FontAwesomeIcon
+        aria-hidden="true"
+        icon={faChevronDown}
+        className="size-4"
+      />
     </SelectPrimitive.ScrollDownButton>
   );
 }

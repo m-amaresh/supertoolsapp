@@ -4,6 +4,25 @@ import { ToolIcon } from "@/components/tool/ToolIcon";
 import { trackTool } from "@/lib/tool-events";
 import type { ToolDefinition } from "@/lib/tools";
 
+export function ToolDirectoryList({
+  tools,
+}: {
+  tools: readonly ToolDefinition[];
+}) {
+  return (
+    <ul className="grid grid-cols-1 overflow-hidden rounded-lg border bg-surface md:grid-cols-2">
+      {tools.map((tool) => (
+        <li
+          key={tool.href}
+          className="min-w-0 border-t first:border-t-0 md:even:border-l md:nth-2:border-t-0"
+        >
+          <ToolDirectoryItem tool={tool} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ToolDirectoryItem({
   tool,
   featured = false,
@@ -19,7 +38,7 @@ export function ToolDirectoryItem({
       className={
         featured
           ? "group flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-primary sm:flex-col sm:items-stretch sm:gap-4 sm:rounded-xl sm:p-5"
-          : "group flex min-w-0 items-center gap-3 rounded-md px-3 py-3 transition-colors hover:bg-muted sm:px-4"
+          : "group flex min-w-0 items-center gap-3 rounded-md px-3 py-3 transition-colors hover:bg-muted focus-visible:-outline-offset-3 sm:px-4"
       }
     >
       <span

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDiff, getDiffStats } from "./diff";
+import { computeDiff, getDiffStats, textDiffProblem } from "./diff";
 
 describe("diff", () => {
   it("returns equal lines for identical inputs", () => {
@@ -61,5 +61,32 @@ describe("diff", () => {
       computeDiff(left.join("\n"), right.join("\n"), options),
     );
     expect(stats).toEqual({ added: 0, removed: 1000, unchanged: 2000 });
+  });
+});
+
+describe("text comparisons", () => {
+  const options = {
+    ignoreWhitespace: false,
+    ignoreCase: false,
+    trimLines: false,
+  };
+  it("applies the text tool limits before building the comparison table", () => {
+    expect(textDiffProblem("a\r\n".repeat(499), "b\r".repeat(499))).toBeNull();
+    expect(textDiffProblem("a\n".repeat(500), "b\r".repeat(499))).toMatch(
+      /250,000/,
+    );
+    expect(textDiffProblem("a\r".repeat(3000), "")).toMatch(/3,000/);
+    expect(textDiffProblem("", "a".repeat(1_000_001))).toMatch(/characters/);
+  });
+  it("does not invent an empty line when comparing against an empty file", () => {
+    expect(computeDiff("", "", options)).toEqual([]);
+    expect(computeDiff("", " ", options)).toEqual([
+      { type: "added", rightNum: 1, text: " " },
+    ]);
+    expect(getDiffStats(computeDiff("a\nb", "", options))).toEqual({
+      added: 0,
+      removed: 2,
+      unchanged: 0,
+    });
   });
 });

@@ -2,7 +2,7 @@
 
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -30,14 +30,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 import {
   formatXml,
   minifyXml,
   parseXml,
-  type XmlError,
   type XmlIndent,
   type XmlStats,
 } from "@/lib/xml";
@@ -55,55 +54,41 @@ function plural(n: number, word: string): string {
 }
 
 export default function XmlFormatter() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
 
   const [outputMode, setOutputMode] = useState<OutputMode>("format");
   const [indent, setIndent] = useState<XmlIndent>("2");
-  const [error, setError] = useState<XmlError | null>(null);
-  const [stats, setStats] = useState<XmlStats | null>(null);
-  // The document parsed, but no output could be produced from it.
-  const [outputError, setOutputError] = useState<string | null>(null);
-
   const oversized = input.length > MAX_INPUT_SIZE;
-
-  useEffect(() => {
-    if (oversized || !input.trim()) {
-      setOutput("");
-      setError(null);
-      setStats(null);
-      setOutputError(null);
-      return;
-    }
-    const timer = setTimeout(() => {
-      // Start from nothing, so a failure below can never leave the previous
-      // input's result on screen.
-      setOutput("");
-      setStats(null);
-      setError(null);
-      setOutputError(null);
-      try {
-        const result = parseXml(input);
-        if (!result.ok) {
-          setError(result.error);
-          return;
-        }
-        setStats(result.stats);
-        setOutput(
+  const compute = useCallback(() => {
+    if (oversized || !input.trim()) return {};
+    let stats: XmlStats | undefined;
+    try {
+      const result = parseXml(input);
+      if (!result.ok) return { error: result.error };
+      stats = result.stats;
+      return {
+        stats,
+        output:
           outputMode === "minify"
             ? minifyXml(result)
             : formatXml(result, indent),
-        );
-      } catch (e) {
-        // Never report success without a result to show for it.
-        setOutput("");
-        setOutputError(
-          e instanceof Error ? e.message : "The output could not be produced",
-        );
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [indent, input, outputMode, oversized, setOutput]);
+      };
+    } catch (error) {
+      return {
+        stats,
+        outputError:
+          error instanceof Error
+            ? error.message
+            : "The output could not be produced",
+      };
+    }
+  }, [input, oversized, outputMode, indent]);
+  const {
+    output = "",
+    stats,
+    error,
+    outputError,
+  } = useLiveResult(compute) ?? {};
 
   const announcement = useAnnouncement(
     output && stats
@@ -117,7 +102,7 @@ export default function XmlFormatter() {
 
   const handleUseOutput = useCallback(() => {
     if (output) setInput(output);
-  }, [output, setInput]);
+  }, [output]);
 
   return (
     <ToolPage>
@@ -165,7 +150,8 @@ export default function XmlFormatter() {
           {oversized && (
             <AlertBox variant="warn">
               <span>
-                Large input detected. Auto-processing is disabled over 1MB.
+                Large input detected. Auto-processing is disabled over 1,000,000
+                characters.
               </span>
             </AlertBox>
           )}
@@ -211,7 +197,7 @@ export default function XmlFormatter() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea

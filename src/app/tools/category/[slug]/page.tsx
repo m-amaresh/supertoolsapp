@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
+import { ToolDirectoryList } from "@/components/tool/ToolDirectoryItem";
 import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { categoryBySlug, toolCategories, toolsInCategory } from "@/lib/tools";
@@ -108,13 +108,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           </p>
         </header>
         <section aria-label={`${category.heading} list`}>
-          <ul className="directory-list">
-            {tools.map((tool) => (
-              <li key={tool.href}>
-                <ToolDirectoryItem tool={tool} />
-              </li>
-            ))}
-          </ul>
+          <ToolDirectoryList tools={tools} />
         </section>
         <nav aria-label="Other categories" className="mt-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">

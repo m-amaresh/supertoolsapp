@@ -6,8 +6,8 @@ export interface QrRenderOptions {
   scale?: number;
 }
 
-export interface QrMatrix {
-  modules: boolean[][];
+export interface QrPreview {
+  svg: string;
   size: number;
   errorCorrection: QrErrorCorrection;
   byteLength: number;
@@ -28,101 +28,50 @@ async function getQrcodeModule() {
   return qrcodeModulePromise;
 }
 
-function inputByteLength(input: string): number {
-  return new TextEncoder().encode(input).byteLength;
+function validateInput(input: string): number {
+  if (!input) throw new Error("Input is required");
+  // Reject huge pastes before allocating a second copy in UTF-8.
+  if (input.length > MAX_INPUT_BYTES)
+    throw new Error(
+      "Input is too large for a single QR code (max 2,953 bytes).",
+    );
+  const byteLength = new TextEncoder().encode(input).byteLength;
+  if (byteLength > MAX_INPUT_BYTES)
+    throw new Error(
+      `Input is too large for a single QR code (${byteLength} bytes, max 2,953).`,
+    );
+  return byteLength;
 }
 
-// Generate a QR code as a 2D boolean matrix. The page renders this as native
-// React <rect> elements, avoiding any HTML injection of library-generated SVG.
-export async function generateQrMatrix(
+// Use the library's image renderer for both the preview and the SVG download.
+// The SVG stays an image resource and is never inserted into the page as markup.
+export async function generateQrPreview(
   input: string,
   options: QrRenderOptions = {},
-): Promise<QrMatrix> {
-  if (!input) {
-    throw new Error("Input is required");
-  }
-
-  const byteLength = inputByteLength(input);
-  if (byteLength > MAX_INPUT_BYTES) {
-    throw new Error(
-      `Input is too large for a single QR code (${byteLength} bytes, max ${MAX_INPUT_BYTES})`,
-    );
-  }
-
-  const errorCorrection = options.errorCorrection ?? "M";
+): Promise<QrPreview> {
+  const byteLength = validateInput(input);
   const qrcode = await getQrcodeModule();
-
-  const data = qrcode.create(input, {
+  const errorCorrection = options.errorCorrection ?? "M";
+  const settings = {
     errorCorrectionLevel: errorCorrection,
-  });
-
-  const size = data.modules.size;
-  const flat = data.modules.data;
-  const modules: boolean[][] = [];
-  for (let row = 0; row < size; row++) {
-    const rowModules: boolean[] = new Array(size);
-    for (let col = 0; col < size; col++) {
-      rowModules[col] = flat[row * size + col] === 1;
-    }
-    modules.push(rowModules);
-  }
-
-  return { modules, size, errorCorrection, byteLength };
+    margin: options.margin ?? 4,
+  };
+  const { modules } = qrcode.create(input, settings);
+  const svg = await qrcode.toString(input, { ...settings, type: "svg" });
+  return { size: modules.size, svg, errorCorrection, byteLength };
 }
 
-// Render a QR matrix to a PNG data URL via the qrcode library's canvas path.
-// Used only for the PNG download — on-screen preview uses native React rects.
 export async function generateQrPngDataUrl(
   input: string,
   options: QrRenderOptions = {},
 ): Promise<string> {
-  if (!input) {
-    throw new Error("Input is required");
-  }
-
-  const byteLength = inputByteLength(input);
-  if (byteLength > MAX_INPUT_BYTES) {
-    throw new Error(
-      `Input is too large for a single QR code (${byteLength} bytes, max ${MAX_INPUT_BYTES})`,
-    );
-  }
-
+  validateInput(input);
   const qrcode = await getQrcodeModule();
   return qrcode.toDataURL(input, {
     errorCorrectionLevel: options.errorCorrection ?? "M",
-    margin: options.margin ?? 2,
-    scale: options.scale ?? 8,
+    margin: options.margin ?? 4,
+    scale: options.scale ?? 12,
   });
-}
-
-// Build an SVG string from a matrix for the SVG download path. We construct
-// it ourselves rather than trusting any external SVG generator.
-export function matrixToSvg(
-  matrix: QrMatrix,
-  options: { margin?: number; moduleSize?: number } = {},
-): string {
-  const margin = options.margin ?? 2;
-  const moduleSize = options.moduleSize ?? 8;
-  const dimension = (matrix.size + margin * 2) * moduleSize;
-
-  const rects: string[] = [];
-  for (let row = 0; row < matrix.size; row++) {
-    for (let col = 0; col < matrix.size; col++) {
-      if (matrix.modules[row][col]) {
-        const x = (col + margin) * moduleSize;
-        const y = (row + margin) * moduleSize;
-        rects.push(
-          `<rect x="${x}" y="${y}" width="${moduleSize}" height="${moduleSize}" fill="#000"/>`,
-        );
-      }
-    }
-  }
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dimension} ${dimension}" shape-rendering="crispEdges">
-<rect width="${dimension}" height="${dimension}" fill="#fff"/>
-${rects.join("\n")}
-</svg>`;
 }
 
 export const qrErrorCorrectionOptions: {

@@ -2,7 +2,7 @@
 
 import { faDatabase } from "@fortawesome/free-solid-svg-icons/faDatabase";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
@@ -26,13 +26,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
-import { MAX_INPUT_SIZE } from "@/lib/constants";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import {
   formatSql,
   SQL_DIALECT_OPTIONS,
   type SqlDialect,
-  type SqlFormatOptions,
   type SqlKeywordCase,
 } from "@/lib/sql";
 import { toolName } from "@/lib/tools";
@@ -53,37 +51,25 @@ const indentOptions = [
 const MAX_SQL_SIZE = 256 * 1024;
 
 export default function SqlFormatter() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
   const [dialect, setDialect] = useState<SqlDialect>("sql");
   const [keywordCase, setKeywordCase] = useState<SqlKeywordCase>("upper");
   const [indent, setIndent] = useState("2");
-  const [error, setError] = useState<string | null>(null);
-  const oversized = input.length > Math.min(MAX_SQL_SIZE, MAX_INPUT_SIZE);
-
-  useEffect(() => {
-    if (oversized || !input.trim()) {
-      setOutput("");
-      setError(null);
-      return;
-    }
-    const timer = setTimeout(() => {
-      const options: SqlFormatOptions = {
-        dialect,
-        keywordCase,
-        indent: indent === "tab" ? "tab" : indent === "4" ? 4 : 2,
-      };
-      const result = formatSql(input, options);
-      if (result.ok) {
-        setOutput(result.output);
-        setError(null);
-      } else {
-        setOutput("");
-        setError(result.error);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [dialect, indent, input, keywordCase, oversized, setOutput]);
+  const oversized = input.length > MAX_SQL_SIZE;
+  const compute = useCallback(
+    () =>
+      oversized
+        ? null
+        : formatSql(input, {
+            dialect,
+            keywordCase,
+            indent: indent === "tab" ? "tab" : indent === "4" ? 4 : 2,
+          }),
+    [input, oversized, dialect, keywordCase, indent],
+  );
+  const result = useLiveResult(compute);
+  const output = result?.ok ? result.output : "";
+  const error = result && !result.ok ? result.error : null;
 
   const announcement = useAnnouncement(
     output ? `SQL formatted. ${output.split("\n").length} lines.` : "",
@@ -95,7 +81,7 @@ export default function SqlFormatter() {
 
   const handleUseOutput = useCallback(() => {
     if (output) setInput(output);
-  }, [output, setInput]);
+  }, [output]);
 
   return (
     <ToolPage>
@@ -165,7 +151,7 @@ export default function SqlFormatter() {
             <ToolFieldHeader label="SQL to Format" htmlFor="sql-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea

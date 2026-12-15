@@ -2,7 +2,7 @@
 
 import { faArrowDownAZ } from "@fortawesome/free-solid-svg-icons/faArrowDownAZ";
 import { faTurnDown } from "@fortawesome/free-solid-svg-icons/faTurnDown";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -32,12 +32,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   DEFAULT_LINE_OPTIONS,
   type LineOptions,
-  type LineResult,
   type LineSort,
   processLines,
 } from "@/lib/lines";
@@ -57,13 +56,12 @@ function plural(n: number, word: string) {
 }
 
 export default function LineTools() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
   const [options, setOptions] = useState<LineOptions>({
     ...DEFAULT_LINE_OPTIONS,
     removeDuplicates: true,
   });
-  const [result, setResult] = useState<LineResult | null>(null);
+
   const oversized = input.length > MAX_INPUT_SIZE;
 
   const set = useCallback(
@@ -73,19 +71,12 @@ export default function LineTools() {
     [],
   );
 
-  useEffect(() => {
-    if (oversized || input === "") {
-      setResult(null);
-      setOutput("");
-      return;
-    }
-    const timer = setTimeout(() => {
-      const next = processLines(input, options);
-      setResult(next);
-      setOutput(next.output);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [input, options, oversized, setOutput]);
+  const compute = useCallback(
+    () => (oversized || !input ? null : processLines(input, options)),
+    [input, options, oversized],
+  );
+  const result = useLiveResult(compute, 200);
+  const output = result?.output ?? "";
 
   const count = result
     ? `${result.outputLines.toLocaleString()} of ${plural(result.inputLines, "line")}`
@@ -112,7 +103,7 @@ export default function LineTools() {
 
   const handleUseOutput = useCallback(() => {
     if (result) setInput(result.output);
-  }, [result, setInput]);
+  }, [result]);
 
   return (
     <ToolPage>
@@ -183,7 +174,7 @@ export default function LineTools() {
             <ToolFieldHeader label="Lines to Process" htmlFor="lines-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea

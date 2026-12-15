@@ -68,7 +68,7 @@ src/components/
                                  ToolStatusStack, ToolBody, ToolSplitBody, ToolPane,
                                  ToolLiveRegion, ToolFootnote, ToolHint, ToolMeta …
   tool/ToolFields.tsx            ToolFieldHeader, ToolAction, UploadAction,
-                                 ToolActions, ToolEmptyState, ToolOutdatedNote
+                                 ToolActions, ToolEmptyState, ToolOutdatedNote, ToolValueRow
   tool/InputActions.tsx          The standard Paste/Clear (+ Upload, Load sample) set
   Toolbar.tsx                    ToolbarGroup, ToolbarSelect, ToolbarCheckbox,
                                  SegmentedControl
@@ -339,7 +339,7 @@ Reference implementations to copy from:
   Track the read with `useAttempt` and invalidate it on edits, mode changes,
   Clear and the optional third `onStart` callback of `useGuardedPaste`.
   That callback runs when Paste is pressed, before awaiting the clipboard.
-- **Live tools:** compute with `useMemo` (or a debounced effect for heavy work)
+- **Live tools:** compute with `useMemo` or `useLiveResult` for debounced work
   and announce with `useAnnouncement(message, delayMs, token)`, where `token`
   identifies the result itself so a same-sentence new result still announces.
 - **Manual tools:** `useAnnouncer()` → call `announce` on success;
@@ -367,7 +367,8 @@ Reference implementations to copy from:
   before reading and say what the cap is.
 - Use `FileDropZone` / `UploadAction` for file selection. `UploadAction` resets
   its picker and passes the selected `File` to `onChange` before work starts.
-- PDF output comes from qpdf (WASM) only; pdf.js only reads and previews.
+- Use qpdf (WASM) for PDF rewrites. Image to PDF creates a new document
+  in `images-to-pdf.ts`. pdf.js only reads, renders and previews.
   Shared engine behaviour (header check, size ceiling, exit codes 0 **and 3**
   are success, warnings, not-a-PDF/not-encrypted) lives in
   [`qpdf.ts`](../src/lib/qpdf.ts). Interpretation lives in the tool's
@@ -388,8 +389,10 @@ Reference implementations to copy from:
 
 ## 5. Visual design system
 
-The look is settled. Use tokens and shared components; do not introduce new
-values.
+Use existing tokens, Tailwind utilities and shared components. Use
+`tw-animate-css` for Radix animations. Avoid handwritten CSS classes and
+inline SVG markup. Keep global theme tokens, accessibility rules and the
+vendored consent integration in their existing stylesheets.
 
 - **Colour:** only theme tokens from [`globals.css`](../src/app/globals.css)
   (`bg-surface`, `text-muted-foreground`, `border-border`, `border-strong`,
@@ -411,9 +414,9 @@ values.
 - **States must be visible without colour alone:** selected sidebar item has a
   bar; selected segmented option is filled with primary; hovers that only
   swap one near-black for another underline instead; inline links use the
-  `text-link` utility; regex matches are underlined.
-- **Focus:** component-level `focus-visible:ring-*` only; the global outline
-  is suppressed deliberately to avoid double rings.
+  shared `inlineLink` Tailwind classes from `src/components/ui/inline-link.ts`; regex matches are underlined.
+- **Focus:** keep the global focus outline as a fallback. A component with
+  a visible `focus-visible:ring-*` can suppress its own outline to avoid double rings.
 - **Targets:** at least 24×24 CSS px (measure the hit area, including
   `tabIndex=-1` elements).
 - **Icons:** Font Awesome solid, imported per icon
@@ -439,8 +442,8 @@ values.
 - The first heading on a tool page is its `<h1>`; sidebar captions are not
   headings.
 - Manual tools move focus off the action button to the result on success.
-- No control is clipped at 375 px with options open; nothing overflows its
-  container.
+- Check controls with options open at 320, 375, 768, 1024 and 1280 px.
+  Check populated cards for overflow at 320, 360 and 375 px.
 - Text and focus rings meet contrast in both themes.
 - The mobile drawer makes the page inert; Escape and the backdrop return focus
   to the menu button; the run shortcut does nothing while the page is inert.

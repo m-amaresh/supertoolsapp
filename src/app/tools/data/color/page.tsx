@@ -9,7 +9,11 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
-import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolEmptyState,
+  ToolFieldHeader,
+  ToolValueRow,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -168,9 +172,21 @@ export default function ColorConverter() {
     setBackground("");
   }, []);
 
-  const rgbString = `rgb(${result.rgb.r}, ${result.rgb.g}, ${result.rgb.b})`;
-  const hslString = `hsl(${result.hsl.h}, ${result.hsl.s}%, ${result.hsl.l}%)`;
-  const oklchString = `oklch(${(result.oklch.l * 100).toFixed(2)}% ${result.oklch.c.toFixed(3)} ${result.oklch.h.toFixed(2)})`;
+  const formats = [
+    { label: "HEX", value: result.hex },
+    {
+      label: "RGB",
+      value: `rgb(${result.rgb.r}, ${result.rgb.g}, ${result.rgb.b})`,
+    },
+    {
+      label: "HSL",
+      value: `hsl(${result.hsl.h}, ${result.hsl.s}%, ${result.hsl.l}%)`,
+    },
+    {
+      label: "OKLCH",
+      value: `oklch(${(result.oklch.l * 100).toFixed(2)}% ${result.oklch.c.toFixed(3)} ${result.oklch.h.toFixed(2)})`,
+    },
+  ];
 
   return (
     <ToolPage>
@@ -219,7 +235,7 @@ export default function ColorConverter() {
                 onClear={input ? handleClear : undefined}
               />
             </ToolFieldHeader>
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
               <label className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Picker
@@ -239,7 +255,7 @@ export default function ColorConverter() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="#ff6600"
                 aria-label="Color value"
-                className="h-10 flex-1 font-mono"
+                className="h-10 min-w-32 flex-1 font-mono"
                 spellCheck={false}
                 aria-describedby="color-format-hint"
               />
@@ -262,7 +278,7 @@ export default function ColorConverter() {
                 onClear={background ? clearBackground : undefined}
               />
             </ToolFieldHeader>
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/25 p-3">
               <label className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Picker
@@ -282,7 +298,7 @@ export default function ColorConverter() {
                 onChange={(e) => setBackground(e.target.value)}
                 placeholder="Optional, e.g. #1a1a2e"
                 aria-label="Background colour value"
-                className="h-10 flex-1 font-mono"
+                className="h-10 min-w-32 flex-1 font-mono"
                 spellCheck={false}
                 aria-describedby="color-background-hint"
               />
@@ -305,41 +321,15 @@ export default function ColorConverter() {
 
             <ToolFieldHeader label="All Formats" className="mb-0 px-4 py-3">
               <CopyButton
-                text={`HEX: ${result.hex}\nRGB: ${rgbString}\nHSL: ${hslString}\nOKLCH: ${oklchString}`}
+                text={formats
+                  .map(({ label, value }) => `${label}: ${value}`)
+                  .join("\n")}
               />
             </ToolFieldHeader>
             <div className="divide-y divide-border">
-              <div className="flex items-center gap-4 px-4 py-3">
-                <ToolMeta className="w-24 shrink-0">HEX</ToolMeta>
-                <code className="flex-1 font-mono text-sm text-foreground">
-                  {result.hex}
-                </code>
-                <CopyButton text={result.hex} />
-              </div>
-
-              <div className="flex items-center gap-4 px-4 py-3">
-                <ToolMeta className="w-24 shrink-0">RGB</ToolMeta>
-                <code className="flex-1 font-mono text-sm text-foreground">
-                  {rgbString}
-                </code>
-                <CopyButton text={rgbString} />
-              </div>
-
-              <div className="flex items-center gap-4 px-4 py-3">
-                <ToolMeta className="w-24 shrink-0">HSL</ToolMeta>
-                <code className="flex-1 font-mono text-sm text-foreground">
-                  {hslString}
-                </code>
-                <CopyButton text={hslString} />
-              </div>
-
-              <div className="flex items-center gap-4 px-4 py-3">
-                <ToolMeta className="w-24 shrink-0">OKLCH</ToolMeta>
-                <code className="flex-1 font-mono text-sm text-foreground">
-                  {oklchString}
-                </code>
-                <CopyButton text={oklchString} />
-              </div>
+              {formats.map(({ label, value }) => (
+                <ToolValueRow key={label} label={label} value={value} />
+              ))}
             </div>
 
             <div className="border-t border-border">

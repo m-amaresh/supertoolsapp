@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
+import { inlineLink } from "@/components/ui/inline-link";
 import { isAnalyticsConfigured } from "@/lib/analytics";
 import { RENEWAL_DAYS } from "@/lib/consent-record";
 import { createPageMetadata } from "@/lib/metadata";
@@ -52,16 +53,16 @@ export default function PrivacyPage() {
           aria-label="On this page"
           className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-sm print:hidden"
         >
-          <a className="text-link" href="#analytics">
+          <a className={inlineLink} href="#analytics">
             Analytics
           </a>
-          <a className="text-link" href="#pdf">
+          <a className={inlineLink} href="#pdf">
             PDF passwords
           </a>
-          <a className="text-link" href="#storage">
+          <a className={inlineLink} href="#storage">
             Browser storage
           </a>
-          <a className="text-link" href="#verify">
+          <a className={inlineLink} href="#verify">
             Verification
           </a>
         </nav>
@@ -146,7 +147,7 @@ export default function PrivacyPage() {
               </>
             )}
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-              <Link href="/cookies" className="text-link">
+              <Link href="/cookies" className={inlineLink}>
                 About cookie preferences
               </Link>
             </p>
@@ -227,7 +228,7 @@ export default function PrivacyPage() {
                 ? " and, where analytics is enabled, to Google's measurement endpoints — nothing else"
                 : ""}
               . See the{" "}
-              <Link href="/about" className="text-link">
+              <Link href="/about" className={inlineLink}>
                 about page
               </Link>{" "}
               for the project background.

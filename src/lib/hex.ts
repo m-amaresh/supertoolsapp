@@ -1,19 +1,18 @@
 import {
-  bytesToHex as sharedBytesToHex,
-  bytesToText as sharedBytesToText,
-  hexToBytes as sharedHexToBytes,
-  textToBytes as sharedTextToBytes,
+  type ByteTextEncoding,
+  bytesToHex,
+  bytesToText,
+  hexToBytes,
+  textToBytes,
 } from "./bytes";
 
-export type TextEncodingMode = "utf8" | "latin1" | "hex";
-
 interface EncodeHexOptions {
-  inputEncoding?: TextEncodingMode;
+  inputEncoding?: ByteTextEncoding;
   uppercase?: boolean;
 }
 
 interface DecodeHexOptions {
-  outputEncoding?: TextEncodingMode;
+  outputEncoding?: ByteTextEncoding;
 }
 
 export function encodeHex(
@@ -21,7 +20,7 @@ export function encodeHex(
   options: EncodeHexOptions = {},
 ): string {
   const { inputEncoding = "utf8", uppercase = false } = options;
-  return sharedBytesToHex(sharedTextToBytes(input, inputEncoding), uppercase);
+  return bytesToHex(textToBytes(input, inputEncoding), uppercase);
 }
 
 export function decodeHex(
@@ -29,7 +28,7 @@ export function decodeHex(
   options: DecodeHexOptions = {},
 ): string {
   const { outputEncoding = "utf8" } = options;
-  return sharedBytesToText(sharedHexToBytes(input), outputEncoding);
+  return bytesToText(hexToBytes(input), outputEncoding);
 }
 
 export function isValidHex(input: string): boolean {
@@ -42,5 +41,5 @@ export async function fileToHex(
   options: { uppercase?: boolean } = {},
 ): Promise<string> {
   const buffer = await file.arrayBuffer();
-  return sharedBytesToHex(new Uint8Array(buffer), options.uppercase ?? false);
+  return bytesToHex(new Uint8Array(buffer), options.uppercase ?? false);
 }

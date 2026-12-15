@@ -34,24 +34,10 @@ export function rgbToHex(r: number, g: number, b: number): string {
 
 export function hexToRgb(hex: string): RGB | null {
   const cleaned = hex.replace(/^#/, "");
-  let r: number;
-  let g: number;
-  let b: number;
-
-  if (cleaned.length === 3) {
-    r = Number.parseInt(cleaned[0] + cleaned[0], 16);
-    g = Number.parseInt(cleaned[1] + cleaned[1], 16);
-    b = Number.parseInt(cleaned[2] + cleaned[2], 16);
-  } else if (cleaned.length === 6) {
-    r = Number.parseInt(cleaned.slice(0, 2), 16);
-    g = Number.parseInt(cleaned.slice(2, 4), 16);
-    b = Number.parseInt(cleaned.slice(4, 6), 16);
-  } else {
-    return null;
-  }
-
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
-  return { r, g, b };
+  if (!/^(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(cleaned)) return null;
+  const full = cleaned.length === 3 ? cleaned.replace(/./g, "$&$&") : cleaned;
+  const value = Number.parseInt(full, 16);
+  return { r: value >> 16, g: (value >> 8) & 255, b: value & 255 };
 }
 
 // Convert RGB (0–255 per channel) to HSL (h: 0–360, s/l: 0–100).
@@ -176,11 +162,38 @@ function oklchToRgb(l: number, c: number, h: number): RGB {
   };
 }
 
+function fromRgb({ r, g, b }: RGB): ColorResult {
+  return {
+    hex: rgbToHex(r, g, b),
+    rgb: { r, g, b },
+    hsl: rgbToHsl(r, g, b),
+    oklch: rgbToOklch(r, g, b),
+    error: null,
+  };
+}
+
+// Accept a decimal only if the whole token is a number. The alpha channel
+// is checked for syntax but ignored when computing opaque colour contrast.
+const decimal = String.raw`(?:\d+(?:\.\d+)?|\.\d+)`;
+const separator = `(?: *, *| )`;
+const alpha = `(?: *[,/] *${decimal}%?)?`;
+const rgbPattern = new RegExp(
+  String.raw`^rgba?\( *(\d{1,3})${separator}(\d{1,3})${separator}(\d{1,3})${alpha} *\)$`,
+);
+const hslPattern = new RegExp(
+  String.raw`^hsla?\( *(\d{1,3})${separator}(\d{1,3})%?${separator}(\d{1,3})%?${alpha} *\)$`,
+);
+const oklchPattern = new RegExp(
+  String.raw`^oklch\( *(${decimal})(%?)${separator}(${decimal})${separator}(${decimal})(?:deg)? *\)$`,
+);
+
 // Attempt to parse a color string in any supported format:
 // hex (#rgb, #rrggbb), rgb(), hsl(), oklch(), or bare r,g,b.
 // Returns all representations (hex, rgb, hsl, oklch) or an error.
 export function parseColor(input: string): ColorResult {
-  const trimmed = input.trim();
+  // Collapse whitespace once so malformed separators cannot trigger
+  // backtracking across long runs of spaces in the channel patterns.
+  const trimmed = input.trim().replace(/\s+/g, " ");
   const errorResult: ColorResult = {
     hex: "",
     rgb: { r: 0, g: 0, b: 0 },
@@ -193,62 +206,26 @@ export function parseColor(input: string): ColorResult {
     return { ...errorResult, error: null };
   }
 
-  const hexMatch = trimmed.match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
-  if (hexMatch) {
-    const rgb = hexToRgb(hexMatch[1]);
-    if (rgb) {
-      return {
-        hex: rgbToHex(rgb.r, rgb.g, rgb.b),
-        rgb,
-        hsl: rgbToHsl(rgb.r, rgb.g, rgb.b),
-        oklch: rgbToOklch(rgb.r, rgb.g, rgb.b),
-        error: null,
-      };
-    }
-  }
+  const rgb = hexToRgb(trimmed);
+  if (rgb) return fromRgb(rgb);
 
-  const rgbMatch = trimmed.match(
-    /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*[\d.]+%?\s*)?\)$/,
-  );
+  const rgbMatch =
+    trimmed.match(rgbPattern) ??
+    trimmed.match(/^(\d{1,3}) *, *(\d{1,3}) *, *(\d{1,3})$/);
   if (rgbMatch) {
-    const r = Number.parseInt(rgbMatch[1], 10);
-    const g = Number.parseInt(rgbMatch[2], 10);
-    const b = Number.parseInt(rgbMatch[3], 10);
-    if (r <= 255 && g <= 255 && b <= 255) {
-      return {
-        hex: rgbToHex(r, g, b),
-        rgb: { r, g, b },
-        hsl: rgbToHsl(r, g, b),
-        oklch: rgbToOklch(r, g, b),
-        error: null,
-      };
-    }
+    const [r, g, b] = rgbMatch.slice(1).map(Number);
+    if (r <= 255 && g <= 255 && b <= 255) return fromRgb({ r, g, b });
   }
 
-  const hslMatch = trimmed.match(
-    /^hsla?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})%?\s*[,\s]\s*(\d{1,3})%?\s*(?:[,/]\s*[\d.]+%?\s*)?\)$/,
-  );
+  const hslMatch = trimmed.match(hslPattern);
   if (hslMatch) {
-    const h = Number.parseInt(hslMatch[1], 10);
-    const s = Number.parseInt(hslMatch[2], 10);
-    const l = Number.parseInt(hslMatch[3], 10);
+    const [h, s, l] = hslMatch.slice(1).map(Number);
     if (h <= 360 && s <= 100 && l <= 100) {
-      const rgb = hslToRgb(h, s, l);
-      return {
-        hex: rgbToHex(rgb.r, rgb.g, rgb.b),
-        rgb,
-        hsl: { h, s, l },
-        oklch: rgbToOklch(rgb.r, rgb.g, rgb.b),
-        error: null,
-      };
+      return { ...fromRgb(hslToRgb(h, s, l)), hsl: { h, s, l } };
     }
   }
 
-  // Try oklch(L C H) — L may be 0–1 or 0–100%, H may have a deg suffix,
-  // and values may be space-separated or comma-separated (both are valid CSS).
-  const oklchMatch = trimmed.match(
-    /^oklch\(\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:deg)?\s*\)$/,
-  );
+  const oklchMatch = trimmed.match(oklchPattern);
   if (oklchMatch) {
     let l = Number.parseFloat(oklchMatch[1]);
     const isPct = oklchMatch[2] === "%";
@@ -258,30 +235,7 @@ export function parseColor(input: string): ColorResult {
     const h = Number.parseFloat(oklchMatch[4]);
     if (isPct) l /= 100;
     if (l >= 0 && l <= 1 && c >= 0 && h >= 0 && h <= 360) {
-      const rgb = oklchToRgb(l, c, h);
-      return {
-        hex: rgbToHex(rgb.r, rgb.g, rgb.b),
-        rgb,
-        hsl: rgbToHsl(rgb.r, rgb.g, rgb.b),
-        oklch: { l, c, h },
-        error: null,
-      };
-    }
-  }
-
-  const bareRgb = trimmed.match(/^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/);
-  if (bareRgb) {
-    const r = Number.parseInt(bareRgb[1], 10);
-    const g = Number.parseInt(bareRgb[2], 10);
-    const b = Number.parseInt(bareRgb[3], 10);
-    if (r <= 255 && g <= 255 && b <= 255) {
-      return {
-        hex: rgbToHex(r, g, b),
-        rgb: { r, g, b },
-        hsl: rgbToHsl(r, g, b),
-        oklch: rgbToOklch(r, g, b),
-        error: null,
-      };
+      return { ...fromRgb(oklchToRgb(l, c, h)), oklch: { l, c, h } };
     }
   }
 

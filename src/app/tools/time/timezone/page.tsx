@@ -252,10 +252,10 @@ export default function TimeZoneConverter() {
                   <li
                     key={row.zone}
                     data-zone={row.zone}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
                   >
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground">
+                    <div className="min-w-0 wrap-anywhere">
+                      <span className="block text-sm font-medium text-foreground">
                         {zoneParts(row.zone).city}
                       </span>
                       <ToolMeta>
@@ -272,7 +272,7 @@ export default function TimeZoneConverter() {
                           .join(" · ")}
                       </ToolMeta>
                     </div>
-                    <div className="text-right">
+                    <div className="col-start-1 sm:col-auto sm:text-right">
                       <span className="block font-mono text-base text-foreground tabular-nums">
                         {formatWallTime(row.wall, hour12)}
                       </span>
@@ -285,6 +285,7 @@ export default function TimeZoneConverter() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="col-start-2 row-span-2 row-start-1 sm:col-auto sm:row-auto"
                       aria-label={`Remove ${zoneLabel(row.zone)}`}
                       onClick={() =>
                         setTargets((current) =>

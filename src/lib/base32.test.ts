@@ -49,3 +49,13 @@ describe("base32", () => {
     expect(isValidBase32("MZXW6YQ=")).toBe(true);
   });
 });
+
+it("rejects non-ASCII letters before case folding", () => {
+  expect(isValidBase32("ıA")).toBe(false);
+  expect(isValidBase32("ßAA")).toBe(false);
+});
+
+it("requires a binary output mode for non-UTF-8 bytes", () => {
+  expect(() => decodeBase32("74======")).toThrow(/UTF-8/);
+  expect(decodeBase32("74======", { outputEncoding: "hex" })).toBe("ff");
+});

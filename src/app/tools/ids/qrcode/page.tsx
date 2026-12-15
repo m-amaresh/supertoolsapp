@@ -3,6 +3,7 @@
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
@@ -23,105 +24,86 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
+import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import {
-  generateQrMatrix,
   generateQrPngDataUrl,
-  matrixToSvg,
+  generateQrPreview,
   type QrErrorCorrection,
-  type QrMatrix,
+  type QrPreview,
   qrErrorCorrectionOptions,
   qrPresets,
 } from "@/lib/qrcode";
 import { toolName } from "@/lib/tools";
 
-const MARGIN = 2;
-const MODULE_SIZE = 8;
-
 export default function QrCodeGenerator() {
   const [input, setInput] = useState("");
   const [errorCorrection, setErrorCorrection] =
     useState<QrErrorCorrection>("M");
-  const [matrix, setMatrix] = useState<QrMatrix | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [isExportingPng, setIsExportingPng] = useState(false);
-
-  const announcement = useAnnouncement(
-    matrix
-      ? `QR code generated, ${matrix.size} by ${matrix.size} modules.`
-      : "",
-    500,
-    input,
-  );
-
-  // Generate only the matrix on input changes — preview is rendered as native
-  // React rects, so PNG is not needed until the user clicks Download. Keeping
-  // PNG out of the hot path also means a PNG failure can't clobber a valid
-  // preview matrix.
+  const [exportError, setExportError] = useState<string | null>(null);
+  const pngAttempt = useAttempt();
+  const compute = useCallback(async () => {
+    if (!input) return {};
+    try {
+      const preview = await generateQrPreview(input, { errorCorrection });
+      return { preview };
+    } catch (error) {
+      return {
+        error:
+          error instanceof Error ? error.message : "Failed to generate QR code",
+      };
+    }
+  }, [input, errorCorrection]);
+  const { preview, error } = useLiveResult(compute, 0) ?? {};
+  const [image, setImage] = useState<{
+    preview: QrPreview;
+    url: string;
+  } | null>(null);
   useEffect(() => {
-    let cancelled = false;
-
-    if (!input) {
-      setMatrix(null);
-      setError(null);
+    pngAttempt.invalidate();
+    setIsExportingPng(false);
+    setExportError(null);
+    if (!preview) {
+      setImage(null);
       return;
     }
-
-    (async () => {
-      try {
-        const next = await generateQrMatrix(input, { errorCorrection });
-        if (cancelled) return;
-        setMatrix(next);
-        setError(null);
-      } catch (e) {
-        if (cancelled) return;
-        setMatrix(null);
-        setError(e instanceof Error ? e.message : "Failed to generate QR code");
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [input, errorCorrection]);
-
+    const url = URL.createObjectURL(
+      new Blob([preview.svg], { type: "image/svg+xml" }),
+    );
+    setImage({ preview, url });
+    return () => URL.revokeObjectURL(url);
+  }, [preview, pngAttempt]);
+  const announcement = useAnnouncement(
+    preview
+      ? `QR code generated, ${preview.size} by ${preview.size} modules.`
+      : "",
+    500,
+    preview,
+  );
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
-
-  const handleClear = useCallback(() => {
-    setInput("");
-    setMatrix(null);
-    setError(null);
-  }, []);
-
-  const downloadSvg = useCallback(() => {
-    if (!matrix) return;
-    const svg = matrixToSvg(matrix, {
-      margin: MARGIN,
-      moduleSize: MODULE_SIZE,
-    });
-    const blob = new Blob([svg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, "qrcode.svg");
-    URL.revokeObjectURL(url);
-  }, [matrix]);
 
   const downloadPng = useCallback(async () => {
     if (!input) return;
+    const token = pngAttempt.begin();
+    setExportError(null);
     setIsExportingPng(true);
     try {
       const png = await generateQrPngDataUrl(input, {
         errorCorrection,
         scale: 12,
       });
-      triggerDownload(png, "qrcode.png");
+      if (pngAttempt.isCurrent(token)) triggerDownload(png, "qrcode.png");
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Failed to render PNG download",
-      );
+      if (pngAttempt.isCurrent(token))
+        setExportError(
+          e instanceof Error ? e.message : "Failed to render PNG download",
+        );
     } finally {
-      setIsExportingPng(false);
+      if (pngAttempt.isCurrent(token)) setIsExportingPng(false);
     }
-  }, [input, errorCorrection]);
+  }, [input, errorCorrection, pngAttempt]);
 
   return (
     <ToolPage>
@@ -154,9 +136,9 @@ export default function QrCodeGenerator() {
               </span>
             </AlertBox>
           )}
-          {error && (
+          {(error || exportError) && (
             <AlertBox variant="error">
-              <span>{error}</span>
+              <span>{error ?? exportError}</span>
             </AlertBox>
           )}
         </ToolStatusStack>
@@ -166,7 +148,7 @@ export default function QrCodeGenerator() {
             <ToolFieldHeader label="Text or URL" htmlFor="qr-input">
               <InputActions
                 onPaste={handlePaste}
-                onClear={input ? handleClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               />
             </ToolFieldHeader>
             <Textarea
@@ -197,10 +179,14 @@ export default function QrCodeGenerator() {
           </ToolPresets>
         </ToolBody>
 
-        {matrix ? (
+        {preview && image?.preview === preview ? (
           <div className="border-t border-border">
             <ToolFieldHeader label="QR code" className="mb-0 px-4 py-3">
-              <Button type="button" variant="secondary" onClick={downloadSvg}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => triggerDownload(image.url, "qrcode.svg")}
+              >
                 <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
                 SVG
               </Button>
@@ -215,12 +201,19 @@ export default function QrCodeGenerator() {
               </Button>
             </ToolFieldHeader>
             <div className="flex flex-col items-center justify-center gap-3 bg-muted/40 p-6">
-              <div className="rounded-lg border border-border bg-white p-4 shadow-sm">
-                <QrPreview matrix={matrix} />
+              <div className="w-full max-w-72 rounded-lg border border-border bg-surface p-4 shadow-sm">
+                <Image
+                  unoptimized
+                  src={image.url}
+                  width={256}
+                  height={256}
+                  alt="Generated QR code"
+                  className="h-auto w-full"
+                />
               </div>
               <ToolMeta>
-                {matrix.size}×{matrix.size} modules · level{" "}
-                {matrix.errorCorrection} · {matrix.byteLength} bytes
+                {preview.size}×{preview.size} modules · level{" "}
+                {preview.errorCorrection} · {preview.byteLength} bytes
               </ToolMeta>
             </div>
           </div>
@@ -235,47 +228,10 @@ export default function QrCodeGenerator() {
       </ToolCard>
 
       <ToolFootnote>
-        Generation runs locally using the audited <code>qrcode</code> library.
-        Higher error correction levels produce denser QR codes but tolerate more
-        damage when scanned.
+        Generation runs locally. The limit is 2,953 UTF-8 bytes at level L.
+        Higher error correction levels hold less data and tolerate more damage.
       </ToolFootnote>
     </ToolPage>
-  );
-}
-
-function QrPreview({ matrix }: { matrix: QrMatrix }) {
-  const dimension = (matrix.size + MARGIN * 2) * MODULE_SIZE;
-  const rects: React.ReactElement[] = [];
-
-  for (let row = 0; row < matrix.size; row++) {
-    for (let col = 0; col < matrix.size; col++) {
-      if (!matrix.modules[row][col]) continue;
-      rects.push(
-        <rect
-          key={`${row}-${col}`}
-          x={(col + MARGIN) * MODULE_SIZE}
-          y={(row + MARGIN) * MODULE_SIZE}
-          width={MODULE_SIZE}
-          height={MODULE_SIZE}
-          fill="#000"
-        />,
-      );
-    }
-  }
-
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox={`0 0 ${dimension} ${dimension}`}
-      shapeRendering="crispEdges"
-      width="256"
-      height="256"
-      role="img"
-      aria-label="Generated QR code"
-    >
-      <rect width={dimension} height={dimension} fill="#fff" />
-      {rects}
-    </svg>
   );
 }
 

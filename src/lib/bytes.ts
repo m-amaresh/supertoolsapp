@@ -1,10 +1,23 @@
 export type ByteTextEncoding = "utf8" | "latin1" | "hex";
 
 export function bytesToHex(bytes: Uint8Array, uppercase = false): string {
-  const hex = Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  // Avoid keeping millions of individual hex strings for a file upload.
+  const hex =
+    typeof bytes.toHex === "function" ? bytes.toHex() : hexChunks(bytes);
   return uppercase ? hex.toUpperCase() : hex;
+}
+
+function hexChunks(bytes: Uint8Array): string {
+  const digits = Array.from({ length: 256 }, (_, n) =>
+    n.toString(16).padStart(2, "0"),
+  );
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += 8192) {
+    parts.push(
+      Array.from(bytes.subarray(i, i + 8192), (byte) => digits[byte]).join(""),
+    );
+  }
+  return parts.join("");
 }
 
 export function hexToBytes(input: string): Uint8Array {
@@ -47,27 +60,39 @@ export function textToBytes(
 export function bytesToText(
   bytes: Uint8Array,
   encoding: ByteTextEncoding,
-  options: { utf8Fatal?: boolean; hexUppercase?: boolean } = {},
 ): string {
   if (encoding === "hex") {
-    return bytesToHex(bytes, options.hexUppercase ?? false);
+    return bytesToHex(bytes);
   }
   if (encoding === "utf8") {
-    return new TextDecoder("utf-8", {
-      fatal: options.utf8Fatal ?? false,
-    }).decode(bytes);
+    try {
+      // A BOM is data here. Dropping it would change the bytes on re-encode.
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+        bytes,
+      );
+    } catch {
+      throw new Error(
+        "Invalid UTF-8 bytes. Choose Hex or Latin-1 for binary data.",
+      );
+    }
   }
-  return Array.from(bytes, (b) => String.fromCodePoint(b)).join("");
+  return binaryString(bytes);
 }
 
-// btoa() cannot handle large byte arrays, so encode in 8 KB chunks.
-export function bytesToBase64(bytes: Uint8Array): string {
+// TextDecoder("latin1") maps bytes 0x80–0x9f to Windows-1252 characters.
+function binaryString(bytes: Uint8Array): string {
   const chunkSize = 8192;
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += chunkSize) {
     parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
   }
-  return btoa(parts.join(""));
+  return parts.join("");
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  return typeof bytes.toBase64 === "function"
+    ? bytes.toBase64()
+    : btoa(binaryString(bytes));
 }
 
 export function base64ToBytes(base64: string): Uint8Array {

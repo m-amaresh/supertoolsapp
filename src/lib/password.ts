@@ -46,27 +46,30 @@ function buildCharSets(options: PasswordOptions): string[] {
     sets.push(filterExcluded(SYMBOLS, excluded));
   }
 
-  return sets.filter((set) => set.length > 0);
+  return sets;
+}
+
+export function passwordSettingsError(options: PasswordOptions): string | null {
+  return validateSets(buildCharSets(options), options.length);
+}
+
+function validateSets(sets: string[], length: number): string | null {
+  if (!sets.length) return "Select at least one character group.";
+  if (sets.some((set) => !set.length))
+    return "You excluded every character from a selected group. Allow at least one character or deselect that group.";
+  if (!Number.isInteger(length) || length < sets.length || length > 512)
+    return `Length must be a whole number between ${sets.length} and 512.`;
+  return null;
 }
 
 // Generate a cryptographically random password. Guarantees at least one
 // character from each selected set, fills the rest from the combined pool,
 // then Fisher-Yates shuffles the result to eliminate positional bias.
 export function generatePassword(options: PasswordOptions): string {
-  const sets = buildCharSets(options);
-  if (sets.length === 0) {
-    throw new Error("No character sets available with the current options");
-  }
-  if (options.length < sets.length) {
-    throw new Error(
-      `Length must be at least ${sets.length} to include all selected character groups`,
-    );
-  }
-  if (options.length > 512) {
-    throw new Error("Length must be 512 or less");
-  }
+  return generatePasswords(options, 1)[0];
+}
 
-  const pool = uniqueChars(sets.join(""));
+function drawPassword(length: number, sets: string[], pool: string): string {
   const passwordChars: string[] = [];
 
   // Guarantee at least one character from each selected set.
@@ -74,7 +77,7 @@ export function generatePassword(options: PasswordOptions): string {
     passwordChars.push(pickRandom(set));
   }
 
-  for (let i = passwordChars.length; i < options.length; i++) {
+  for (let i = passwordChars.length; i < length; i++) {
     passwordChars.push(pickRandom(pool));
   }
 
@@ -89,12 +92,18 @@ export function generatePasswords(
   if (!Number.isInteger(count) || count < 1 || count > 200) {
     throw new Error("Count must be an integer between 1 and 200");
   }
-  return Array.from({ length: count }, () => generatePassword(options));
+  const sets = buildCharSets(options);
+  const error = validateSets(sets, options.length);
+  if (error) throw new Error(error);
+  const pool = uniqueChars(sets.join(""));
+  return Array.from({ length: count }, () =>
+    drawPassword(options.length, sets, pool),
+  );
 }
 
 export function estimateEntropyBits(options: PasswordOptions): number {
   const sets = buildCharSets(options);
-  if (sets.length === 0) return 0;
+  if (validateSets(sets, options.length)) return 0;
   const poolSize = uniqueChars(sets.join("")).length;
   if (poolSize <= 1) return 0;
 

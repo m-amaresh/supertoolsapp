@@ -84,3 +84,34 @@ describe("url-parser", () => {
     ).toBe(false);
   });
 });
+
+it("rejects other URL fields pasted into the hostname", () => {
+  for (const hostname of [
+    "a.com/path",
+    "x@a.com",
+    "a.com?y=1",
+    "a.com:8000",
+    "a.com#tag",
+  ]) {
+    expect(() => buildUrlFromParts({ protocol: "https", hostname })).toThrow(
+      /host/i,
+    );
+  }
+  expect(
+    buildUrlFromParts({ protocol: "http", hostname: "[::1]", port: "3100" }),
+  ).toBe("http://[::1]:3100/");
+});
+
+it("limits editable query rows and preserves path spaces", () => {
+  expect(() =>
+    parseUrlParts(`https://example.com/?${"a=b&".repeat(501)}`),
+  ).toThrow(/500/);
+  expect(
+    buildUrlFromParts({
+      protocol: "https",
+      hostname: "example.com",
+      pathname: " file ",
+      hash: " tag ",
+    }),
+  ).toBe("https://example.com/%20file%20#%20tag%20");
+});

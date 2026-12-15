@@ -1,7 +1,7 @@
 "use client";
 
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { InputActions } from "@/components/tool/InputActions";
@@ -19,17 +19,27 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { useLiveResult } from "@/hooks/useLiveResult";
 import { type CaseType, caseOptions, convertCaseMultiline } from "@/lib/case";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 
 export default function CaseConverter() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
 
   const [activeCase, setActiveCase] = useState<CaseType>("camel");
 
+  const compute = useCallback(() => {
+    if (input.length > MAX_INPUT_SIZE || !input.trim()) return null;
+    return caseOptions.map((option) => ({
+      ...option,
+      converted: convertCaseMultiline(input, option.value),
+    }));
+  }, [input]);
+  const allConversions = useLiveResult(compute, 200);
+  const output =
+    allConversions?.find((option) => option.value === activeCase)?.converted ??
+    "";
   const announcement = useAnnouncement(
     output
       ? `Converted to ${activeCase} case. ${output.length} characters.`
@@ -37,37 +47,6 @@ export default function CaseConverter() {
     500,
     output,
   );
-
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [debouncedInput, setDebouncedInput] = useState("");
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setDebouncedInput(input);
-    }, 200);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [input]);
-
-  const allConversions = useMemo(() => {
-    if (!debouncedInput.trim()) return null;
-    if (debouncedInput.length > MAX_INPUT_SIZE) return null;
-    const result = {} as Record<CaseType, string>;
-    for (const opt of caseOptions) {
-      result[opt.value] = convertCaseMultiline(debouncedInput, opt.value);
-    }
-    return result;
-  }, [debouncedInput]);
-
-  useEffect(() => {
-    if (!allConversions) {
-      setOutput("");
-      return;
-    }
-    setOutput(allConversions[activeCase]);
-  }, [activeCase, allConversions, setOutput]);
 
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
@@ -90,7 +69,8 @@ export default function CaseConverter() {
           {input.length > MAX_INPUT_SIZE && (
             <AlertBox variant="warn">
               <span>
-                Input exceeds 1MB — conversion disabled to prevent UI freezing.
+                Input exceeds 1,000,000 characters — conversion disabled to
+                prevent UI freezing.
               </span>
             </AlertBox>
           )}
@@ -100,7 +80,7 @@ export default function CaseConverter() {
           <ToolFieldHeader label="Input Text" htmlFor="case-input">
             <InputActions
               onPaste={handlePaste}
-              onClear={input || output ? handleClear : undefined}
+              onClear={input ? () => setInput("") : undefined}
             />
           </ToolFieldHeader>
           <Textarea
@@ -115,20 +95,23 @@ export default function CaseConverter() {
           />
         </ToolBody>
 
-        {input.trim() ? (
+        {allConversions ? (
           <div className="border-t border-border">
-            <ToolFieldHeader label="All Conversions" className="mb-0 px-4 py-3">
+            <ToolFieldHeader
+              label={`Selected · ${allConversions.find((opt) => opt.value === activeCase)?.label}`}
+              className="mb-0 px-4 py-3"
+            >
               {output && <CopyButton text={output} />}
             </ToolFieldHeader>
             <div className="divide-y divide-border">
-              {caseOptions.map((opt) => {
-                const converted = allConversions?.[opt.value] ?? "";
+              {allConversions.map((opt) => {
+                const converted = opt.converted;
                 const isActive = activeCase === opt.value;
 
                 return (
                   <div
                     key={opt.value}
-                    className={`flex w-full items-center gap-4 px-4 py-3 transition-all duration-150 ${
+                    className={`flex w-full flex-wrap items-center gap-2 px-4 sm:gap-4 py-3 transition-all duration-150 ${
                       isActive ? "bg-muted/40" : "hover:bg-muted"
                     }`}
                   >
@@ -146,7 +129,7 @@ export default function CaseConverter() {
                     >
                       {opt.label}
                     </Button>
-                    <code className="flex-1 truncate font-mono text-sm text-foreground">
+                    <code className="min-w-12 flex-1 break-all whitespace-pre-wrap font-mono text-sm text-foreground">
                       {converted}
                     </code>
                     <CopyButton text={converted} />

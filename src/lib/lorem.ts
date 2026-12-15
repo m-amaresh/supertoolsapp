@@ -1,3 +1,8 @@
+import { pickRandom, randomInt } from "./random";
+
+export const MIN_LOREM_COUNT = 1;
+export const MAX_LOREM_COUNT = 100;
+
 const WORDS = [
   "lorem",
   "ipsum",
@@ -175,33 +180,15 @@ const WORDS = [
 const FIRST_SENTENCE =
   "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
 
-// CSPRNG integer in [min, max] using rejection sampling to avoid modulo bias.
-function randomInt(min: number, max: number): number {
-  const range = max - min + 1;
-  const buf = new Uint32Array(1);
-  crypto.getRandomValues(buf);
-  const limit = Math.floor(0x100000000 / range) * range;
-  let v = buf[0];
-  while (v >= limit) {
-    crypto.getRandomValues(buf);
-    v = buf[0];
-  }
-  return min + (v % range);
-}
-
-function randomWord(): string {
-  return WORDS[randomInt(0, WORDS.length - 1)];
-}
-
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function generateSentence(): string {
-  const wordCount = randomInt(6, 14);
+  const wordCount = 6 + randomInt(9);
   const words: string[] = [];
   for (let i = 0; i < wordCount; i++) {
-    words.push(randomWord());
+    words.push(pickRandom(WORDS));
   }
   return `${capitalize(words.join(" "))}.`;
 }
@@ -213,16 +200,19 @@ export function generateLorem(
   unit: LoremUnit,
   startWithLorem: boolean,
 ): string {
-  const safeCount = Math.min(Math.max(1, count), 100);
+  const safeCount = Math.min(
+    Math.max(MIN_LOREM_COUNT, Math.trunc(count)),
+    MAX_LOREM_COUNT,
+  );
 
   if (unit === "words") {
     const words: string[] = [];
     for (let i = 0; i < safeCount; i++) {
-      words.push(randomWord());
+      words.push(pickRandom(WORDS));
     }
-    if (startWithLorem && safeCount >= 2) {
+    if (startWithLorem) {
       words[0] = "lorem";
-      words[1] = "ipsum";
+      if (safeCount >= 2) words[1] = "ipsum";
     }
     return capitalize(words.join(" "));
   }
@@ -242,7 +232,7 @@ export function generateLorem(
   // paragraphs
   const paragraphs: string[] = [];
   for (let p = 0; p < safeCount; p++) {
-    const sentenceCount = randomInt(4, 8);
+    const sentenceCount = 4 + randomInt(5);
     const sentences: string[] = [];
     for (let s = 0; s < sentenceCount; s++) {
       if (p === 0 && s === 0 && startWithLorem) {

@@ -6,14 +6,17 @@ import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
-import { ToolEmptyState, ToolFieldHeader } from "@/components/tool/ToolFields";
+import {
+  ToolEmptyState,
+  ToolFieldHeader,
+  ToolValueRow,
+} from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -40,7 +43,7 @@ export default function NumberBaseConverter() {
   const result = useMemo(() => convertBase(input, fromBase), [input, fromBase]);
 
   const announcement = useAnnouncement(
-    result && !result.error
+    result.dec && !result.error
       ? `Converted from ${fromBase}. Decimal ${result.dec}.`
       : "",
     500,
@@ -127,15 +130,11 @@ export default function NumberBaseConverter() {
             </ToolFieldHeader>
             <div className="divide-y divide-border">
               {allBases.map((base) => (
-                <div key={base} className="flex items-center gap-4 px-4 py-3">
-                  <ToolMeta className="w-24 shrink-0">
-                    {BASE_LABELS[base]}
-                  </ToolMeta>
-                  <code className="flex-1 break-all font-mono text-sm leading-relaxed text-foreground">
-                    {base === "hex" ? result[base].toUpperCase() : result[base]}
-                  </code>
-                  <CopyButton text={result[base]} />
-                </div>
+                <ToolValueRow
+                  key={base}
+                  label={BASE_LABELS[base]}
+                  value={result[base]}
+                />
               ))}
             </div>
           </div>
@@ -150,8 +149,9 @@ export default function NumberBaseConverter() {
       </ToolCard>
 
       <ToolFootnote>
-        Supports arbitrary precision using <code>BigInt</code>. Accepts 0x, 0b,
-        0o prefixes. All processing happens locally in your browser.
+        Convert signed integers up to 1,000,000 input characters with{" "}
+        <code>BigInt</code>. The 0x, 0b and 0o prefixes must match the selected
+        base.
       </ToolFootnote>
     </ToolPage>
   );

@@ -29,11 +29,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
 import { toolName } from "@/lib/tools";
 import {
   buildUrlFromParts,
   isNeutralUrlBuilderState,
+  MAX_URL_PARAMS,
   parseUrlParts,
   type UrlParam,
 } from "@/lib/url-parser";
@@ -47,8 +47,7 @@ function createParam(id: string, key = "", value = ""): EditableParam {
 }
 
 export default function UrlParserBuilder() {
-  const [{ input, output }, { setInput, setOutput, handleClear }] =
-    useToolState();
+  const [input, setInput] = useState("");
 
   const idRef = useRef(1);
   const nextId = useCallback(() => {
@@ -117,9 +116,7 @@ export default function UrlParserBuilder() {
     username,
   ]);
 
-  useEffect(() => {
-    setOutput(buildResult.url);
-  }, [buildResult.url, setOutput]);
+  const output = buildResult.url;
 
   const parseUrl = useCallback(
     (text: string) => {
@@ -161,17 +158,19 @@ export default function UrlParserBuilder() {
     };
   }, [input, parseUrl]);
 
-  const applyPaste = useCallback(
-    (text: string) => {
-      setInput(text);
-      parseUrl(text);
-    },
-    [parseUrl, setInput],
-  );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
+  const updateInput = useCallback((text: string) => {
+    setInput(text);
+    setParseError(null);
+  }, []);
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, updateInput);
 
   const handleFullClear = useCallback(() => {
-    handleClear();
+    cancelPaste();
+    setInput("");
     setProtocol("https:");
     setHostname("");
     setPort("");
@@ -181,87 +180,29 @@ export default function UrlParserBuilder() {
     setPassword("");
     setParams([createParam(nextId())]);
     setParseError(null);
-  }, [handleClear, nextId]);
+  }, [cancelPaste, nextId]);
 
-  const clearParseError = useCallback(() => {
+  // Editing any builder field supersedes a pending parse or paste.
+  const editBuilder = useCallback(() => {
+    cancelPaste();
+    if (parseDebounceRef.current) clearTimeout(parseDebounceRef.current);
     setParseError(null);
-  }, []);
+  }, [cancelPaste]);
 
-  const setProtocolField = useCallback(
-    (value: string) => {
-      setProtocol(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setHostnameField = useCallback(
-    (value: string) => {
-      setHostname(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setPortField = useCallback(
-    (value: string) => {
-      setPort(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setPathnameField = useCallback(
-    (value: string) => {
-      setPathname(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setHashField = useCallback(
-    (value: string) => {
-      setHash(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setUsernameField = useCallback(
-    (value: string) => {
-      setUsername(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const setPasswordField = useCallback(
-    (value: string) => {
-      setPassword(value);
-      clearParseError();
-    },
-    [clearParseError],
-  );
-
-  const updateParam = useCallback((id: string, patch: Partial<UrlParam>) => {
-    setParseError(null);
+  function updateParam(id: string, patch: Partial<UrlParam>) {
+    editBuilder();
     setParams((current) =>
       current.map((param) =>
         param.id === id ? { ...param, ...patch } : param,
       ),
     );
-  }, []);
+  }
 
-  const removeParam = useCallback(
-    (id: string) => {
-      setParseError(null);
-      setParams((current) => {
-        const next = current.filter((param) => param.id !== id);
-        return next.length > 0 ? next : [createParam(nextId())];
-      });
-    },
-    [nextId],
-  );
+  function removeParam(id: string) {
+    editBuilder();
+    const next = params.filter((param) => param.id !== id);
+    setParams(next.length ? next : [createParam(nextId())]);
+  }
 
   // Two sub-forms, two error scopes: `parseError` is about the Input URL the
   // user typed, `buildResult.error` is about the builder fields below it.
@@ -321,10 +262,7 @@ export default function UrlParserBuilder() {
             <Textarea
               id="url-parser-input"
               value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                setParseError(null);
-              }}
+              onChange={(e) => updateInput(e.target.value)}
               rows={3}
               className="font-mono min-h-32"
               spellCheck={false}
@@ -332,7 +270,10 @@ export default function UrlParserBuilder() {
             />
           </section>
 
-          <section className="space-y-3 rounded-lg border border-border bg-muted/15 p-3">
+          <section
+            onChangeCapture={editBuilder}
+            className="space-y-3 rounded-lg border border-border bg-muted/15 p-3"
+          >
             {builderError && (
               <AlertBox variant="error">
                 <span>{builderError}</span>
@@ -343,42 +284,42 @@ export default function UrlParserBuilder() {
                 id="url-protocol"
                 label="Protocol"
                 value={protocol}
-                onChange={setProtocolField}
+                onChange={setProtocol}
                 placeholder="https:"
               />
               <Field
                 id="url-hostname"
                 label="Hostname"
                 value={hostname}
-                onChange={setHostnameField}
+                onChange={setHostname}
                 placeholder="example.com"
               />
               <Field
                 id="url-port"
                 label="Port"
                 value={port}
-                onChange={setPortField}
+                onChange={setPort}
                 placeholder="(default)"
               />
               <Field
                 id="url-pathname"
                 label="Path"
                 value={pathname}
-                onChange={setPathnameField}
+                onChange={setPathname}
                 placeholder="/search"
               />
               <Field
                 id="url-hash"
                 label="Fragment (#)"
                 value={hash}
-                onChange={setHashField}
+                onChange={setHash}
                 placeholder="section"
               />
               <Field
                 id="url-username"
                 label="Username"
                 value={username}
-                onChange={setUsernameField}
+                onChange={setUsername}
                 placeholder="(optional)"
               />
             </div>
@@ -388,7 +329,7 @@ export default function UrlParserBuilder() {
                 id="url-password"
                 label="Password"
                 value={password}
-                onChange={setPasswordField}
+                onChange={setPassword}
                 placeholder="(optional)"
               />
             </div>
@@ -400,8 +341,9 @@ export default function UrlParserBuilder() {
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={params.length >= MAX_URL_PARAMS}
                 onClick={() => {
-                  setParseError(null);
+                  editBuilder();
                   setParams((current) => [...current, createParam(nextId())]);
                 }}
               >
@@ -494,8 +436,8 @@ export default function UrlParserBuilder() {
 
       <ToolFootnote>
         Parses standard absolute URLs and rebuilds encoded query strings with
-        <code>URL</code> and <code>URLSearchParams</code>. Everything runs
-        locally in your browser.
+        <code>URL</code> and <code>URLSearchParams</code>. The editor accepts up
+        to 1,000,000 input characters and 500 query parameters.
       </ToolFootnote>
     </ToolPage>
   );

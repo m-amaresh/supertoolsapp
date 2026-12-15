@@ -28,33 +28,42 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
 import {
   commonTimezones,
   formatTimestamp,
   getCurrentTimestamp,
   parseTimestamp,
-  type TimestampFormats,
 } from "@/lib/timestamp";
 import { toolName } from "@/lib/tools";
 
 export default function TimestampConverter() {
-  const [{ input, error }, { setInput, setError }] = useToolState();
+  const [input, setInput] = useState("");
 
   const [timezone, setTimezone] = useState("UTC");
   const [localTimezone, setLocalTimezone] = useState("UTC");
-  const [formats, setFormats] = useState<TimestampFormats | null>(null);
+  const [liveTime, setLiveTime] = useState<Date | null>(null);
+  const parsed = useMemo(() => parseTimestamp(input), [input]);
+  const formats = parsed
+    ? formatTimestamp(parsed, timezone, liveTime ?? undefined)
+    : null;
+  const error =
+    input.trim() && !parsed
+      ? "Could not parse timestamp. Try a Unix timestamp or an ISO 8601 date."
+      : null;
+  const timezoneOptions = commonTimezones.some(
+    (zone) => zone.value === localTimezone,
+  )
+    ? commonTimezones
+    : [...commonTimezones, { value: localTimezone, label: localTimezone }];
 
   const announcement = useAnnouncement(
     formats ? `Timestamp parsed. ${formats.iso8601}.` : "",
     500,
     formats?.iso8601,
   );
-  const [mounted, setMounted] = useState(false);
-  const [liveTime, setLiveTime] = useState<Date>(new Date());
 
   useEffect(() => {
-    setMounted(true);
+    setLiveTime(new Date());
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (detected) setLocalTimezone(detected);
     const interval = setInterval(() => {
@@ -63,40 +72,10 @@ export default function TimestampConverter() {
     return () => clearInterval(interval);
   }, []);
 
-  const processInput = useCallback(
-    (text: string, tz: string) => {
-      setError(null);
-      setFormats(null);
-
-      if (!text.trim()) return;
-
-      const date = parseTimestamp(text);
-      if (!date) {
-        setError(
-          "Could not parse timestamp. Try Unix timestamp, ISO 8601, or other standard formats.",
-        );
-        return;
-      }
-
-      setFormats(formatTimestamp(date, tz));
-    },
-    [setError],
-  );
-
-  useEffect(() => {
-    processInput(input, timezone);
-  }, [input, timezone, processInput]);
-
   const handleUseNow = useCallback(() => {
     const now = getCurrentTimestamp();
     setInput(Math.floor(now.getTime() / 1000).toString());
-  }, [setInput]);
-
-  const handleClear = useCallback(() => {
-    setInput("");
-    setFormats(null);
-    setError(null);
-  }, [setError, setInput]);
+  }, []);
 
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
@@ -119,7 +98,7 @@ export default function TimestampConverter() {
 
   const timezoneLabel =
     commonTimezones.find((zone) => zone.value === timezone)?.label ?? timezone;
-  const liveFormats = mounted ? formatTimestamp(liveTime, timezone) : null;
+  const liveFormats = liveTime ? formatTimestamp(liveTime, timezone) : null;
 
   return (
     <ToolPage>
@@ -137,7 +116,7 @@ export default function TimestampConverter() {
                   id="timestamp-timezone"
                   value={timezone}
                   onChange={setTimezone}
-                  options={commonTimezones}
+                  options={timezoneOptions}
                   className="min-w-[180px]"
                 />
               </ToolbarGroup>
@@ -145,6 +124,7 @@ export default function TimestampConverter() {
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="h-auto min-h-9 max-w-full break-all whitespace-normal"
                 onClick={handleUseLocalTimezone}
                 disabled={timezone === localTimezone}
               >
@@ -177,6 +157,7 @@ export default function TimestampConverter() {
                 type="button"
                 size="sm"
                 variant={timezone === zone ? "default" : "secondary"}
+                className="h-auto min-h-9 max-w-full break-all whitespace-normal"
                 onClick={() => setTimezone(zone)}
               >
                 {zone}
@@ -208,7 +189,7 @@ export default function TimestampConverter() {
                 <span className="text-xs uppercase tracking-wider text-muted-foreground">
                   ISO 8601
                 </span>
-                <p className="truncate font-mono text-sm text-foreground">
+                <p className="break-all font-mono text-sm text-foreground">
                   {liveFormats?.iso8601 ?? "---"}
                 </p>
               </div>
@@ -229,7 +210,7 @@ export default function TimestampConverter() {
           >
             <InputActions
               onPaste={handlePaste}
-              onClear={input || formats ? handleClear : undefined}
+              onClear={input ? () => setInput("") : undefined}
             >
               <ToolAction icon={faClock} onClick={handleUseNow}>
                 Use now
@@ -278,8 +259,9 @@ export default function TimestampConverter() {
       </ToolCard>
 
       <ToolFootnote>
-        Supports Unix timestamps (seconds/milliseconds), ISO 8601, and most
-        standard date formats.
+        Signed integers are seconds unless their absolute value exceeds
+        32,503,680,000, in which case they are milliseconds. Use ISO 8601 for
+        ambiguous dates.
       </ToolFootnote>
     </ToolPage>
   );

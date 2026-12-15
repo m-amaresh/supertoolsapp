@@ -424,7 +424,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I exclude specific characters?",
         answer:
-          "Yes, you can toggle character sets on or off and exclude ambiguous characters like 0, O, l, and 1.",
+          "Yes. Each selected group must still contain an allowed character. If you exclude every digit, deselect the numbers group or allow at least one digit before generating.",
       },
       {
         question: "What password length should I use?",
@@ -482,12 +482,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is the difference between Base64 and Base64url?",
         answer:
-          "Base64url replaces + with - and / with _ to make the output safe for URLs and filenames. It also typically omits padding characters (=).",
+          "Base64url replaces + with - and / with _. Use unpadded input in URL-safe mode and standard padding in standard mode. Both reject non-zero trailing bits.",
       },
       {
         question: "Can I encode files with this tool?",
-        answer:
-          "Yes, you can upload a file and the tool will encode its binary content to Base64. This is useful for embedding images or other assets as data URIs.",
+        answer: "Yes. Choose a file up to 16 MB to encode its bytes locally.",
       },
       {
         question: "Why does Base64 increase the size of data?",
@@ -524,7 +523,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does this support padded and lowercase output?",
         answer:
-          "Yes. You can output padded or unpadded Base32 and choose between uppercase (standard) and lowercase formats.",
+          "Yes. Choose padded or unpadded Base32 and uppercase or lowercase letters. Decoding accepts either case. Choose Hex or Latin-1 for bytes that are invalid UTF-8.",
       },
       {
         question: "What is Base32 commonly used for?",
@@ -549,7 +548,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
     howToUse: [
       "Paste text to encode it as hexadecimal, or paste a hex string to decode it.",
       "Select the Encode or Decode direction.",
-      "Choose separator options like spaces or colons between hex bytes for readability.",
+      "Choose UTF-8, Latin-1 or Hex. Enable Uppercase if you want capital letters when encoding.",
       "Copy the result using the copy button.",
     ],
     items: [
@@ -561,7 +560,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which text encodings are supported?",
         answer:
-          "The tool encodes text as UTF-8 bytes. Input hex strings are decoded back to UTF-8 text.",
+          "The default is UTF-8. For arbitrary bytes, choose Latin-1 or Hex. Invalid UTF-8 produces an error.",
       },
       {
         question: "What are common uses for hex encoding?",
@@ -571,7 +570,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I use separators between hex bytes?",
         answer:
-          "Yes. You can choose separators like spaces, colons, or no separator to format the hex output for different contexts.",
+          "Whitespace is allowed between input digits. Colons are rejected. Encoded output contains consecutive hex digits.",
       },
       {
         question: "Is hex encoding the same as encryption?",
@@ -585,7 +584,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       "Format, validate, and minify JSON data instantly in your browser. JSON (JavaScript Object Notation) is the most widely used data interchange format in modern APIs, configuration files, and databases. This formatter helps developers quickly beautify minified JSON for readability, validate JSON syntax to catch errors before deployment, and minify formatted JSON to reduce payload size. You can control indentation depth and optionally sort object keys for consistent output. All processing runs locally — your JSON payloads, API responses, and configuration data are never transmitted to a server.",
     howToUse: [
       "Paste your JSON into the input area.",
-      "Click Format to beautify the JSON with proper indentation, or Minify to compress it.",
+      "Formatting runs as you type. Choose Minify for compact output.",
       "Optionally enable Sort Keys to alphabetically order object keys.",
       "Adjust the indentation level (2 or 4 spaces) to match your project style.",
       "Copy the formatted result using the copy button.",
@@ -594,12 +593,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How do I format JSON online?",
         answer:
-          "Paste your JSON into the input area and click Format. The tool instantly beautifies it with proper indentation. You can choose 2-space or 4-space indentation and sort keys alphabetically.",
+          "Paste your JSON into the input area to see formatted output as you type. You can choose 2-space or 4-space indentation and sort keys alphabetically.",
       },
       {
         question: "Will invalid JSON be detected?",
         answer:
-          "Yes. The formatter validates your input and displays specific error messages with location details so you can find and fix syntax issues quickly.",
+          "Yes. Syntax errors include a location when the browser provides one. The formatter accepts up to 1,000,000 characters and 256 nesting levels. It also checks the expanded size before indenting.",
       },
       {
         question: "Can I minify JSON to reduce file size?",
@@ -609,7 +608,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does sorting keys change the data?",
         answer:
-          "No. Sorting keys reorders object properties alphabetically but preserves all values. This is useful for creating deterministic output for diffs, hashing, or version control.",
+          "Sorting preserves array order and numeric literals. As with JSON.parse, duplicate keys keep their last value and integer index keys appear in numeric order.",
       },
       {
         question: "Is my JSON data sent to a server?",
@@ -646,7 +645,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is there a size limit?",
         answer:
-          "The tool handles texts of several thousand lines comfortably. Very large inputs may slow down the browser since diffing runs client-side.",
+          "Each side can have up to 1,000,000 characters and 3,000 lines. The product of the two line counts must be at most 250,000. For example, you can compare 500 lines with 500 lines.",
       },
       {
         question: "Is my text uploaded to a server?",
@@ -678,7 +677,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does it handle millisecond timestamps?",
         answer:
-          "Yes. The tool auto-detects whether your input is in seconds or milliseconds based on its magnitude and converts accordingly.",
+          "Yes. Signed integers with an absolute value above 32,503,680,000 are milliseconds. Smaller magnitudes and the boundary itself are seconds. For milliseconds close to 1970, use an ISO date instead.",
       },
       {
         question: "What is the Unix epoch?",
@@ -894,7 +893,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/encode/url": {
     about:
-      "Encode and decode URL components using percent-encoding, the standard mechanism for representing special characters in URLs. When building API requests, form submissions, query strings, or redirect URLs, special characters like spaces, ampersands, and equals signs must be percent-encoded to be transmitted correctly. This tool supports both full URI encoding (preserving URL structure) and component encoding (encoding all reserved characters). All encoding and decoding runs locally in your browser.",
+      "Encode and decode URL components using percent-encoding, the standard mechanism for representing special characters in URLs. When building API requests, form submissions, query strings, or redirect URLs, special characters like spaces, ampersands, and equals signs must be percent-encoded to be transmitted correctly. This tool supports both full URI encoding (preserving URL structure) and component encoding (encoding delimiters such as / and ?). All encoding and decoding runs locally in your browser.",
     howToUse: [
       "Paste text containing special characters to encode it for use in URLs.",
       "Or paste a percent-encoded string to decode it back to readable text.",
@@ -905,7 +904,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is the difference between full URI and component mode?",
         answer:
-          "Full URI mode preserves URL structure characters like /, ?, and #. Component mode encodes all reserved characters, which is what you need for individual query parameter values.",
+          "Full URI mode preserves URL structure characters like /, ?, and #. Component mode encodes those delimiters for individual values. Input is limited to 1,000,000 characters.",
       },
       {
         question: "Can I decode percent-encoded strings?",
@@ -942,7 +941,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which text cases are supported?",
         answer:
-          "The tool supports camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, Title Case, Sentence case, dot.case, path/case, and more.",
+          "The tool supports camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, Title Case, UPPERCASE and lowercase.",
       },
       {
         question: "Can I convert multiple lines at once?",
@@ -989,7 +988,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Will complex patterns freeze the page?",
         answer:
-          "No. Regex execution runs in a Web Worker, so even complex or pathological patterns will not block the UI. Execution is automatically terminated if it exceeds time limits.",
+          "Each search runs in a separate worker with a 500 ms timeout. The pattern and test string can each contain up to 1,000,000 characters. Only the first 10,000 matches are displayed and copied.",
       },
       {
         question: "Can I use this to test regex for other languages?",
@@ -1005,7 +1004,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/text/lorem": {
     about:
-      'Generate placeholder text for design mockups, layout testing, and content prototyping. Lorem Ipsum is the standard dummy text used by designers and developers since the 1500s to fill layouts without distracting from the visual design. This generator lets you produce words, sentences, or paragraphs in any quantity, with options to start with the classic "Lorem ipsum dolor sit amet" opening. All text is generated locally in your browser.',
+      'Generate placeholder text for design mockups, layout testing, and content prototyping. Lorem Ipsum is the standard dummy text used by designers and developers since the 1500s to fill layouts without distracting from the visual design. This generator lets you produce 1 to 100 words, sentences, or paragraphs, with options to start with the classic "Lorem ipsum dolor sit amet" opening. All text is generated locally in your browser.',
     howToUse: [
       "Select the output unit: words, sentences, or paragraphs.",
       "Set the quantity of units to generate.",
@@ -1016,7 +1015,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I generate words, sentences, and paragraphs?",
         answer:
-          "Yes. You can choose the output unit (words, sentences, or paragraphs) and set any quantity to match your layout needs.",
+          "Yes. You can choose the output unit (words, sentences, or paragraphs) and choose a count from 1 to 100.",
       },
       {
         question: "Can output start with classic lorem ipsum text?",
@@ -1036,16 +1035,16 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is the generated text random?",
         answer:
-          "The text is assembled from a standard Lorem Ipsum word pool to produce natural-looking Latin-style prose. It is not cryptographically random.",
+          "The generator randomly selects words from a local word list. If you enable the classic opening, the first sentence or the first one or two words are fixed.",
       },
     ],
   },
   "/tools/data/baseconv": {
     about:
-      "Convert numbers between binary (base 2), octal (base 8), decimal (base 10), and hexadecimal (base 16) representations. Number base conversion is a fundamental operation in programming, computer science, and digital electronics. Developers routinely convert between bases when working with bitwise operations, memory addresses, colour codes, file permissions, and low-level protocols. This tool uses BigInt for arbitrary-precision conversion, handling numbers of any size without rounding errors. All conversion runs locally in your browser.",
+      "Convert numbers between binary (base 2), octal (base 8), decimal (base 10), and hexadecimal (base 16) representations. Number base conversion is a fundamental operation in programming, computer science, and digital electronics. Developers routinely convert between bases when working with bitwise operations, memory addresses, colour codes, file permissions, and low-level protocols. This tool uses BigInt for arbitrary-precision conversion, handling signed integers without floating-point rounding. All conversion runs locally in your browser.",
     howToUse: [
       "Enter a number in any supported base (binary, octal, decimal, or hex).",
-      "Select the input base if it is not auto-detected.",
+      "Select the input base. Any prefix must match that base.",
       "View the instant conversion to all other bases.",
       "Copy any output value using the copy button.",
     ],
@@ -1058,12 +1057,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does it support very large numbers?",
         answer:
-          "Yes. The tool uses BigInt for arbitrary-precision arithmetic, so it handles numbers of any size without floating-point rounding errors.",
+          "Yes. BigInt keeps integers exact. Input is limited to 1,000,000 characters, including the sign and any prefix.",
       },
       {
         question: "Can I convert negative numbers?",
         answer:
-          "The tool is designed for unsigned integer conversion. For signed representations, convert the absolute value and apply the sign or two's complement manually.",
+          "Yes. Place the minus sign before the digits or prefix, as in -0xFF. The sign is preserved in each base and negative zero becomes zero.",
       },
       {
         question: "What are common uses for base conversion?",
@@ -1268,7 +1267,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which YAML features are supported?",
         answer:
-          "The converter supports standard YAML features including nested objects, arrays, multi-line strings, anchors, and aliases. It uses the yaml library for parsing.",
+          "Nested mappings, arrays, multiline strings and ordinary aliases are supported. Conversion limits nesting to 256 levels and checks alias expansion. Cycles and non-finite numbers cannot be represented in JSON. Integer IDs retain their digits. Decimals and exponent notation use floating-point arithmetic, so quote them if you need exact precision.",
       },
       {
         question: "Will YAML syntax errors be reported?",
@@ -1321,11 +1320,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/data/csv": {
     about:
-      "Convert between CSV/TSV and JSON formats for data interchange, analysis, and API integration. CSV (comma-separated values) and TSV (tab-separated values) are the most common formats for tabular data exported from spreadsheets, databases, and analytics tools. This converter transforms delimited text into JSON arrays of objects (using the header row as keys) and converts JSON arrays back to delimited output. It handles quoted fields, custom delimiters, and header rows. All conversion runs locally in your browser — your data is never uploaded.",
+      "Convert between CSV/TSV and JSON formats for data interchange, analysis, and API integration. CSV (comma-separated values) and TSV (tab-separated values) are the most common formats for tabular data exported from spreadsheets, databases, and analytics tools. This converter transforms delimited text into JSON arrays of objects (using the header row as keys) and converts JSON arrays back to delimited output. It handles quoted fields, comma or tab delimiters, and optional header rows. All conversion runs locally in your browser — your data is never uploaded.",
     howToUse: [
       "Paste CSV or TSV data into the input area.",
       "Select the delimiter mode (comma for CSV, tab for TSV).",
-      "Click Convert to generate a JSON array of objects.",
+      "Set the header option and review the live JSON output.",
       "To go the other direction, paste a JSON array and convert to CSV/TSV.",
       "Copy the result using the copy button.",
     ],
@@ -1343,7 +1342,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How are headers handled?",
         answer:
-          "The first row of CSV/TSV input is treated as the header row, and each subsequent row becomes a JSON object with those headers as keys.",
+          "With headers enabled, the first row supplies the object keys. Blank and duplicate headers get unique names. Expanded tables are limited to 1,000,000 data cells and 8,000,000 characters of repeated JSON headers.",
       },
       {
         question: "Does it handle quoted fields and commas inside values?",
@@ -1370,7 +1369,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I edit query parameters after parsing?",
         answer:
-          "Yes. Parsed query parameters can be added, updated, or removed individually, and the full URL is rebuilt instantly.",
+          "Yes. Parse up to 1,000,000 characters and edit up to 500 query parameters. The full URL updates when you change a field.",
       },
       {
         question: "Does it preserve URL encoding rules?",
@@ -1407,7 +1406,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is the difference between Base58 and Base58Check?",
         answer:
-          "Base58 is plain encoding without error detection. Base58Check appends a 4-byte checksum derived from double SHA-256, allowing the receiver to verify the data was not corrupted or mistyped.",
+          "Base58Check appends a 4-byte checksum derived from double SHA-256 to help catch typos. Both modes encode up to 4,096 bytes or decode up to 5,600 Base58 characters.",
       },
       {
         question: "Which alphabet is used?",
@@ -1474,7 +1473,6 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
     howToUse: [
       "Type or paste the text or URL you want to encode.",
       "Choose an error correction level: L (smallest), M, Q, or H (most resilient to damage).",
-      "Adjust the module size and quiet zone if needed.",
       "Download the QR code as SVG or PNG, or scan it directly from the preview.",
     ],
     items: [
@@ -1491,7 +1489,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How much data can a QR code hold?",
         answer:
-          "Up to a few thousand alphanumeric characters in the highest QR version, but in practice keep payloads under ~300 characters for reliable scanning by phone cameras.",
+          "The input limit is 2,953 UTF-8 bytes. The actual capacity depends on the text and error correction level. A four-module white margin surrounds the preview and both downloads.",
       },
       {
         question: "Can I generate Wi-Fi or vCard QR codes?",

@@ -2,7 +2,7 @@
 
 import { faCalculator } from "@fortawesome/free-solid-svg-icons/faCalculator";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -31,13 +31,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
-import {
-  type Base58TextEncoding,
-  type Base58Variant,
-  decodeBase58,
-  encodeBase58,
-} from "@/lib/base58";
+import { useLiveResult } from "@/hooks/useLiveResult";
+import { type Base58Variant, decodeBase58, encodeBase58 } from "@/lib/base58";
+import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 
@@ -49,13 +45,33 @@ const variantOptions = [
 ] as const;
 
 export default function Base58Tool() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
+  const [input, setInput] = useState("");
 
   const [mode, setMode] = useState<Mode>("encode");
 
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
+  const [variant, setVariant] = useState<Base58Variant>("base58");
+  const compute = useCallback(async () => {
+    if (
+      !input ||
+      input.length > MAX_INPUT_SIZE ||
+      (mode === "decode" && !input.trim())
+    )
+      return {};
+    try {
+      const output =
+        mode === "encode"
+          ? await encodeBase58(input, { inputEncoding: encoding, variant })
+          : await decodeBase58(input, { outputEncoding: encoding, variant });
+      return { output };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Failed to process",
+      };
+    }
+  }, [input, mode, encoding, variant]);
+  const result = useLiveResult(compute, 0);
+  const { output = "", error } = result ?? {};
   const announcement = useAnnouncement(
     output
       ? `${mode === "encode" ? "Encoded" : "Decoded"}. ${output.length} characters.`
@@ -63,95 +79,12 @@ export default function Base58Tool() {
     500,
     output,
   );
-  const [encoding, setEncoding] = useState<Base58TextEncoding>("utf8");
-  const [variant, setVariant] = useState<Base58Variant>("base58");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const seqRef = useRef(0);
-
-  const processInput = useCallback(
-    async (
-      text: string,
-      currentMode: Mode,
-      currentEncoding: Base58TextEncoding,
-      currentVariant: Base58Variant,
-    ) => {
-      const seq = ++seqRef.current;
-      setError(null);
-      setOutput("");
-
-      if (!text.trim()) {
-        setIsProcessing(false);
-        return;
-      }
-      if (text.length > MAX_INPUT_SIZE) {
-        setError(
-          "Input exceeds 1MB — processing disabled to prevent UI freezing.",
-        );
-        setIsProcessing(false);
-        return;
-      }
-
-      setIsProcessing(true);
-      try {
-        const result =
-          currentMode === "encode"
-            ? await encodeBase58(text, {
-                inputEncoding: currentEncoding,
-                variant: currentVariant,
-              })
-            : await decodeBase58(text, {
-                outputEncoding: currentEncoding,
-                variant: currentVariant,
-              });
-
-        if (seqRef.current === seq) {
-          setOutput(result);
-        }
-      } catch (e) {
-        if (seqRef.current === seq) {
-          setError(e instanceof Error ? e.message : "Failed to process");
-        }
-      } finally {
-        if (seqRef.current === seq) {
-          setIsProcessing(false);
-        }
-      }
-    },
-    [setError, setOutput],
-  );
-
-  const handleInputChange = useCallback(
-    (text: string) => {
-      setInput(text);
-      void processInput(text, mode, encoding, variant);
-    },
-    [encoding, mode, processInput, setInput, variant],
-  );
-
+  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
   const handleSwap = useCallback(() => {
     if (!output) return;
-    const nextMode: Mode = mode === "encode" ? "decode" : "encode";
-    setMode(nextMode);
+    setMode((current) => (current === "encode" ? "decode" : "encode"));
     setInput(output);
-    void processInput(output, nextMode, encoding, variant);
-  }, [encoding, mode, output, processInput, setInput, variant]);
-
-  const applyPaste = useCallback(
-    (text: string) => {
-      setInput(text);
-      void processInput(text, mode, encoding, variant);
-    },
-    [encoding, mode, processInput, setInput, variant],
-  );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, applyPaste);
-
-  // Bump the sequence counter to discard results from any in-flight async
-  // conversion that may resolve after the UI has been cleared.
-  const handleFullClear = useCallback(() => {
-    seqRef.current += 1;
-    setIsProcessing(false);
-    handleClear();
-  }, [handleClear]);
+  }, [output]);
 
   return (
     <ToolPage>
@@ -166,11 +99,7 @@ export default function Base58Tool() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={(value) => {
-                  const nextMode = value as Mode;
-                  setMode(nextMode);
-                  void processInput(input, nextMode, encoding, variant);
-                }}
+                onChange={setMode}
                 ariaLabel="Base58 mode"
                 options={[
                   { value: "encode", label: "Encode" },
@@ -187,11 +116,7 @@ export default function Base58Tool() {
             <ToolbarSelect
               id="base58-text-encoding"
               value={encoding}
-              onChange={(value) => {
-                const next = value as Base58TextEncoding;
-                setEncoding(next);
-                void processInput(input, mode, next, variant);
-              }}
+              onChange={(value) => setEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
             />
           </ToolbarGroup>
@@ -200,11 +125,7 @@ export default function Base58Tool() {
             <ToolbarSelect
               id="base58-variant"
               value={variant}
-              onChange={(value) => {
-                const next = value as Base58Variant;
-                setVariant(next);
-                void processInput(input, mode, encoding, next);
-              }}
+              onChange={(value) => setVariant(value as Base58Variant)}
               options={[...variantOptions]}
             />
           </ToolbarGroup>
@@ -220,7 +141,7 @@ export default function Base58Tool() {
           )}
           {input.length > MAX_INPUT_SIZE && (
             <AlertBox variant="warn">
-              <span>Large input detected. Processing is capped at 1MB.</span>
+              <span>Input exceeds 1,000,000 characters.</span>
             </AlertBox>
           )}
           {error && (
@@ -238,15 +159,15 @@ export default function Base58Tool() {
             >
               <InputActions
                 onPaste={handlePaste}
-                onClear={input || output ? handleFullClear : undefined}
+                onClear={input ? () => setInput("") : undefined}
               >
-                {isProcessing && <ToolMeta>Processing…</ToolMeta>}
+                {input && !result && <ToolMeta>Processing…</ToolMeta>}
               </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="base58-input"
               value={input}
-              onChange={(e) => handleInputChange(e.target.value)}
+              onChange={(e) => setInput(e.target.value)}
               rows={8}
               className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
@@ -295,7 +216,8 @@ export default function Base58Tool() {
 
       <ToolFootnote>
         Uses the Bitcoin Base58 alphabet (no 0/O/I/l). Base58Check mode adds or
-        validates the 4-byte double-SHA256 checksum locally in your browser.
+        validates a 4-byte checksum locally. Encode up to 4,096 bytes or decode
+        up to 5,600 Base58 characters.
       </ToolFootnote>
     </ToolPage>
   );

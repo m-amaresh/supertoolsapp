@@ -6,7 +6,10 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ToolDirectoryItem } from "@/components/tool/ToolDirectoryItem";
+import {
+  ToolDirectoryItem,
+  ToolDirectoryList,
+} from "@/components/tool/ToolDirectoryItem";
 import { ToolAction } from "@/components/tool/ToolFields";
 import { trackTool } from "@/lib/tool-events";
 import { searchTools } from "@/lib/tool-search";
@@ -223,13 +226,7 @@ function Directory({ urlQuery, urlCategory, syncUrl = false }: DirectoryProps) {
           )}
         </div>
         {matches.length ? (
-          <ul className="directory-list">
-            {matches.map((tool) => (
-              <li key={tool.href}>
-                <ToolDirectoryItem tool={tool} />
-              </li>
-            ))}
-          </ul>
+          <ToolDirectoryList tools={matches} />
         ) : (
           <p className="rounded-lg border border-border bg-surface p-6 text-muted-foreground">
             No tools match your search. Try another name or category.

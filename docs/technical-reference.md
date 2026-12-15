@@ -18,7 +18,21 @@ Use this when a tool has the common trio of:
 - `output`
 - `error`
 
-It also provides a standard clear handler and a clipboard paste helper. If a tool has multiple primary inputs or more complex validation, use custom state instead of forcing everything through this hook.
+It also provides a standard clear handler. Use `useGuardedPaste` for clipboard reads. If a tool has multiple primary inputs or more complex validation, use custom state instead of forcing everything through this hook.
+
+### `useLiveResult`
+
+[`useLiveResult`](../src/hooks/useLiveResult.ts) accepts a memoized
+`compute` callback and a delay in milliseconds (default 300). Include every
+input and option in the callback dependencies. Return a result containing
+the output or a validation error. Catch failures in the callback or its
+library function, including rejected promises.
+
+The hook returns `undefined` while waiting. A changed callback immediately
+hides the previous answer, including Copy and Swap actions. A timer delays
+work until edits pause, and `useAttempt` discards late answers. A delay of
+zero gives asynchronous tools the same protection without a typing delay.
+Use a disposable worker when the computation itself needs cancellation.
 
 ### `useClipboard`
 
@@ -176,7 +190,7 @@ Most regression coverage lives next to the pure logic in [`src/lib`](../src/lib)
 When a user-facing bug comes from parsing, conversion, validation, or flag handling, start by writing a small lib-level regression test.
 
 Browser tests in [`tests/e2e`](../tests/e2e) cover what unit tests cannot:
-control clipping at 375 px, colour contrast in both themes, live-region
+control clipping at 320, 375, 768, 1024 and 1280 px, colour contrast in both themes, live-region
 announcements, focus, consent ordering, reduced motion, and the PDF tools end
 to end — including comparisons of the page-selection parser against real qpdf
 output. They drive Chromium through `playwright-core` against the production

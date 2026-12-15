@@ -61,3 +61,17 @@ describe("password", () => {
     ).toBe(0);
   });
 });
+
+it("does not silently drop a selected group when all its characters are excluded", () => {
+  const options = { ...strongOptions, excludeChars: "0123456789" };
+  expect(() => generatePassword(options)).toThrow(/exclude/i);
+  expect(estimateEntropyBits(options)).toBe(0);
+  expect(generatePassword({ ...options, includeNumbers: false })).toHaveLength(
+    16,
+  );
+});
+
+it("requires an integer length and retains the existing size limit", () => {
+  for (const length of [Number.NaN, 1.5, 513])
+    expect(() => generatePassword({ ...strongOptions, length })).toThrow();
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTimestamp } from "./timestamp";
+import { formatTimestamp, parseTimestamp } from "./timestamp";
 
 describe("parseTimestamp", () => {
   it("reads bare numbers as seconds, or milliseconds past year 3000", () => {
@@ -15,4 +15,27 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("99999999999999999")).toBeNull();
     expect(parseTimestamp("9".repeat(400))).toBeNull();
   });
+});
+
+it("uses the same unit threshold on both sides of the epoch", () => {
+  expect(parseTimestamp("-1")?.toISOString()).toBe("1969-12-31T23:59:59.000Z");
+  expect(parseTimestamp("-1700000000000")?.getTime()).toBe(-1700000000000);
+  expect(parseTimestamp("+1")?.getTime()).toBe(1000);
+});
+
+it("rejects impossible calendar dates even when Date would normalize them", () => {
+  expect(parseTimestamp("2023-02-29")).toBeNull();
+  expect(parseTimestamp("2024-04-31T03:15:00Z")).toBeNull();
+  expect(parseTimestamp("2024-02-29T23:30:00-02:00")?.toISOString()).toBe(
+    "2024-03-01T01:30:00.000Z",
+  );
+});
+
+it("updates relative time symmetrically at whole seconds", () => {
+  const now = new Date(0);
+  expect(formatTimestamp(new Date(999), "UTC", now).relative).toBe("now");
+  expect(formatTimestamp(new Date(-999), "UTC", now).relative).toBe("now");
+  expect(formatTimestamp(new Date(1000), "UTC", now).relative).toBe(
+    "1 second from now",
+  );
 });

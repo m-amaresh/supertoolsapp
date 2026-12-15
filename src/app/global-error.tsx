@@ -5,22 +5,20 @@ import { useEffect, useState } from "react";
 // Last-resort error boundary — renders outside ThemeProvider and layout,
 // so it uses pure inline styles with matchMedia-based dark mode detection.
 export default function GlobalError({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
+  error: unknown;
   reset: () => void;
 }) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
-    console.error("[GlobalError]", error);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     setIsDark(mq.matches);
     const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-  }, [error]);
+  }, []);
 
   const bg = isDark ? "#0a0a0a" : "#fff";
   const fg = isDark ? "#eee" : "#111";

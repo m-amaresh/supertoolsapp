@@ -1,3 +1,5 @@
+import { MAX_INPUT_SIZE } from "./constants";
+
 export type NumberBase = "bin" | "oct" | "dec" | "hex";
 
 export interface BaseConversionResult {
@@ -8,18 +10,18 @@ export interface BaseConversionResult {
   error: string | null;
 }
 
-const BASE_MAP: Record<NumberBase, number> = {
-  bin: 2,
-  oct: 8,
-  dec: 10,
-  hex: 16,
+const PREFIX: Record<NumberBase, string> = {
+  bin: "0b",
+  oct: "0o",
+  dec: "",
+  hex: "0x",
 };
 
 const VALIDATION_PATTERNS: Record<NumberBase, RegExp> = {
-  bin: /^-?[01]+$/,
-  oct: /^-?[0-7]+$/,
-  dec: /^-?[0-9]+$/,
-  hex: /^-?[0-9a-fA-F]+$/,
+  bin: /^[01]+$/,
+  oct: /^[0-7]+$/,
+  dec: /^[0-9]+$/,
+  hex: /^[0-9a-fA-F]+$/,
 };
 
 const BASE_LABELS: Record<NumberBase, string> = {
@@ -43,21 +45,19 @@ export function convertBase(
     error: null,
   };
 
+  if (input.length > MAX_INPUT_SIZE)
+    return { ...empty, error: "Input exceeds 1,000,000 characters." };
   const trimmed = input.trim();
   if (!trimmed) return empty;
 
-  let cleaned = trimmed;
-  if (fromBase === "hex") {
-    cleaned = cleaned.replace(/^(-?)0x/i, "$1");
-  } else if (fromBase === "bin") {
-    cleaned = cleaned.replace(/^(-?)0b/i, "$1");
-  } else if (fromBase === "oct") {
-    cleaned = cleaned.replace(/^(-?)0o/i, "$1");
-  }
-
-  if (!cleaned) return empty;
-
-  if (!VALIDATION_PATTERNS[fromBase].test(cleaned)) {
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const prefix = PREFIX[fromBase];
+  const digits =
+    unsigned.slice(0, 2).toLowerCase() === prefix
+      ? unsigned.slice(prefix.length)
+      : unsigned;
+  if (!VALIDATION_PATTERNS[fromBase].test(digits)) {
     return {
       ...empty,
       error: `Invalid ${BASE_LABELS[fromBase].toLowerCase()} number`,
@@ -65,20 +65,9 @@ export function convertBase(
   }
 
   try {
-    const isNegative = cleaned.startsWith("-");
-    const absolute = isNegative ? cleaned.slice(1) : cleaned;
-    // Parse digit-by-digit with BigInt so we handle arbitrarily large
-    // numbers without losing precision (Number can't represent >2^53).
-    let parsed = BigInt(0);
-    const base = BigInt(BASE_MAP[fromBase]);
-    for (const ch of absolute) {
-      const digit = Number.parseInt(ch, BASE_MAP[fromBase]);
-      parsed = parsed * base + BigInt(digit);
-    }
-
-    const sign = isNegative ? "-" : "";
-    const absParsed = parsed;
-
+    // Native parsing avoids repeatedly copying a growing BigInt for each digit.
+    const absParsed = BigInt(prefix + digits);
+    const sign = negative && absParsed !== 0n ? "-" : "";
     return {
       bin: sign + absParsed.toString(2),
       oct: sign + absParsed.toString(8),

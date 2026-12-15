@@ -21,8 +21,7 @@ import { type RunningServer, startProductionServer } from "./server";
  * than over the routes known to have failed.
  */
 
-// iPhone SE / 13 mini class. The narrowest viewport we claim to support, and
-// the one where the original defect was worst.
+// Open the mobile disclosure at the original regression width before resizing.
 const VIEWPORT = { width: 375, height: 812 };
 
 const routes = toolDefinitions
@@ -30,7 +29,7 @@ const routes = toolDefinitions
   .map((tool) => tool.href)
   .sort();
 
-async function findClippedControls(page: Page, baseUrl: string, route: string) {
+async function openOptions(page: Page, baseUrl: string, route: string) {
   await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle" });
 
   // Secondary settings fold away on phones; open them so they are measured.
@@ -41,7 +40,9 @@ async function findClippedControls(page: Page, baseUrl: string, route: string) {
   for (let i = 0; i < (await toggles.count()); i += 1) {
     await toggles.nth(i).click();
   }
+}
 
+function findClippedControls(page: Page) {
   return page.evaluate((): string[] => {
     const clipped: string[] = [];
     for (const card of document.querySelectorAll<HTMLElement>(
@@ -70,7 +71,7 @@ async function findClippedControls(page: Page, baseUrl: string, route: string) {
   });
 }
 
-describe(`tool cards at ${VIEWPORT.width}px`, () => {
+describe("tool cards across breakpoints", () => {
   let server: RunningServer;
   let browser: Browser;
   let page: Page;
@@ -99,10 +100,16 @@ describe(`tool cards at ${VIEWPORT.width}px`, () => {
   it.each(routes)(
     "%s keeps every control inside its card",
     async (route) => {
-      const clipped = await findClippedControls(page, server.baseUrl, route);
-      expect(clipped, `${route}: controls past the card's right edge`).toEqual(
-        [],
-      );
+      await page.setViewportSize(VIEWPORT);
+      await openOptions(page, server.baseUrl, route);
+      for (const width of [375, 320, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: VIEWPORT.height });
+        const clipped = await findClippedControls(page);
+        expect(
+          clipped,
+          `${route} at ${width}px: controls past the card's right edge`,
+        ).toEqual([]);
+      }
     },
     30_000,
   );

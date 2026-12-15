@@ -1,6 +1,6 @@
 "use client";
 
-import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import type * as React from "react";
@@ -30,7 +30,11 @@ function Checkbox({
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current transition-none"
       >
-        <FontAwesomeIcon icon={faCheck} className="size-3.5" />
+        <FontAwesomeIcon
+          aria-hidden="true"
+          icon={faCheck}
+          className="size-3.5"
+        />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

@@ -34,6 +34,7 @@ import {
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { inlineLink } from "@/components/ui/inline-link";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
@@ -48,6 +49,7 @@ import {
   estimateEntropyBits,
   generatePasswords,
   type PasswordOptions,
+  passwordSettingsError,
 } from "@/lib/password";
 import { toolName } from "@/lib/tools";
 import { parseNonNegativeInt } from "@/lib/utils";
@@ -257,15 +259,11 @@ export default function PasswordGenerator() {
     wordlist,
   ]);
 
-  const hasNoCharset =
-    !isPassphrase &&
-    !options.includeUppercase &&
-    !options.includeLowercase &&
-    !options.includeNumbers &&
-    !options.includeSymbols;
-
+  const settingsError = isPassphrase
+    ? null
+    : passwordSettingsError(fullOptions);
   const wordlistPending = isPassphrase && wordlist.status !== "ready";
-  const canGenerate = !countError && !hasNoCharset && !wordlistPending;
+  const canGenerate = !countError && !settingsError && !wordlistPending;
 
   useRunShortcut(generate, canGenerate);
 
@@ -433,9 +431,9 @@ export default function PasswordGenerator() {
             </AlertBox>
           )}
 
-          {hasNoCharset && (
+          {settingsError && (
             <AlertBox variant="error">
-              <span>Select at least one character group.</span>
+              <span>{settingsError}</span>
             </AlertBox>
           )}
 
@@ -552,7 +550,7 @@ export default function PasswordGenerator() {
         from the{" "}
         <a
           href="https://www.eff.org/dice"
-          className="text-link"
+          className={inlineLink}
           rel="noopener noreferrer"
           target="_blank"
         >

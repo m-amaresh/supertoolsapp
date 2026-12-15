@@ -34,13 +34,12 @@ import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import {
-  type Base64TextEncoding,
   type Base64Variant,
   decodeBase64,
   encodeBase64,
   fileToBase64,
-  isValidBase64,
 } from "@/lib/base64";
+import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 
@@ -70,14 +69,14 @@ export default function Base64Tool() {
     500,
     output,
   );
-  const [textEncoding, setTextEncoding] = useState<Base64TextEncoding>("utf8");
+  const [textEncoding, setTextEncoding] = useState<ByteTextEncoding>("utf8");
   const [variant, setVariant] = useState<Base64Variant>("standard");
 
   const processInput = useCallback(
     (
       text: string,
       currentMode: Mode,
-      currentEncoding: Base64TextEncoding,
+      currentEncoding: ByteTextEncoding,
       currentVariant: Base64Variant,
     ) => {
       source.invalidate();
@@ -89,7 +88,7 @@ export default function Base64Tool() {
 
       if (text.length > MAX_INPUT_SIZE) {
         setError(
-          "Input exceeds 1MB — processing disabled to prevent UI freezing.",
+          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
         );
         return;
       }
@@ -103,13 +102,8 @@ export default function Base64Tool() {
             }),
           );
         } else {
-          const compact = text.replace(/\s/g, "");
-          if (!isValidBase64(compact, currentVariant)) {
-            setError("Invalid Base64 string");
-            return;
-          }
           setOutput(
-            decodeBase64(compact, {
+            decodeBase64(text, {
               outputEncoding: currentEncoding,
               variant: currentVariant,
             }),
@@ -151,17 +145,11 @@ export default function Base64Tool() {
     processInput(output, newMode, textEncoding, variant);
   }, [mode, output, processInput, textEncoding, variant, setInput]);
 
-  const applyPaste = useCallback(
-    (text: string) => {
-      processInput(text, mode, textEncoding, variant);
-    },
-    [mode, processInput, textEncoding, variant],
-  );
   const {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste, source.invalidate);
+  } = useGuardedPaste(input, handleInputChange, source.invalidate);
 
   const clearAll = useCallback(() => {
     source.invalidate();
@@ -197,7 +185,7 @@ export default function Base64Tool() {
 
   const handleEncodingChange = useCallback(
     (value: string) => {
-      const nextEncoding = value as Base64TextEncoding;
+      const nextEncoding = value as ByteTextEncoding;
       source.invalidate();
       setTextEncoding(nextEncoding);
       if (input) {
@@ -369,7 +357,8 @@ export default function Base64Tool() {
 
       <ToolFootnote>
         Supports UTF-8, Latin-1, and Hex text encoding with standard or URL-safe
-        Base64 variant. All processing happens locally in your browser.
+        Base64 variants. Standard Base64 requires correct padding. Base64url
+        omits padding. Files are limited to 16 MB.
       </ToolFootnote>
     </ToolPage>
   );

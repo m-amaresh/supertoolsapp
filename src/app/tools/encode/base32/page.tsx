@@ -35,8 +35,8 @@ import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { decodeBase32, encodeBase32, fileToBase32 } from "@/lib/base32";
+import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
-import type { TextEncodingMode } from "@/lib/hex";
 import { toolName } from "@/lib/tools";
 
 type Mode = "encode" | "decode";
@@ -60,7 +60,7 @@ export default function Base32Tool() {
     500,
     output,
   );
-  const [encoding, setEncoding] = useState<TextEncodingMode>("utf8");
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
   const [padding, setPadding] = useState(true);
   const [lowercase, setLowercase] = useState(false);
 
@@ -68,7 +68,7 @@ export default function Base32Tool() {
     (
       text: string,
       nextMode: Mode,
-      nextEncoding: TextEncodingMode,
+      nextEncoding: ByteTextEncoding,
       nextPadding?: boolean,
       nextLowercase?: boolean,
     ) => {
@@ -84,7 +84,7 @@ export default function Base32Tool() {
 
       if (text.length > MAX_INPUT_SIZE) {
         setError(
-          "Input exceeds 1MB — processing disabled to prevent UI freezing.",
+          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
         );
         return;
       }
@@ -194,7 +194,7 @@ export default function Base32Tool() {
               id="base32-text-encoding"
               value={encoding}
               onChange={(value) => {
-                const nextEncoding = value as TextEncodingMode;
+                const nextEncoding = value as ByteTextEncoding;
                 setEncoding(nextEncoding);
                 process(input, mode, nextEncoding);
               }}
@@ -202,27 +202,26 @@ export default function Base32Tool() {
             />
           </ToolbarGroup>
 
-          <ToolbarCheckbox
-            checked={padding}
-            onChange={(checked) => {
-              setPadding(checked);
-              if (mode === "encode") {
-                process(input, mode, encoding, checked, undefined);
-              }
-            }}
-            label="Padding"
-          />
-
-          <ToolbarCheckbox
-            checked={lowercase}
-            onChange={(checked) => {
-              setLowercase(checked);
-              if (mode === "encode") {
-                process(input, mode, encoding, undefined, checked);
-              }
-            }}
-            label="Lowercase"
-          />
+          {mode === "encode" && (
+            <>
+              <ToolbarCheckbox
+                checked={padding}
+                onChange={(checked) => {
+                  setPadding(checked);
+                  process(input, mode, encoding, checked);
+                }}
+                label="Padding"
+              />
+              <ToolbarCheckbox
+                checked={lowercase}
+                onChange={(checked) => {
+                  setLowercase(checked);
+                  process(input, mode, encoding, undefined, checked);
+                }}
+                label="Lowercase"
+              />
+            </>
+          )}
         </ToolOptionsBar>
 
         <ToolStatusStack>

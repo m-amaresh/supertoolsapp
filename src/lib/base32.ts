@@ -1,8 +1,4 @@
-import {
-  bytesToText as sharedBytesToText,
-  textToBytes as sharedTextToBytes,
-} from "./bytes";
-import type { TextEncodingMode } from "./hex";
+import { type ByteTextEncoding, bytesToText, textToBytes } from "./bytes";
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const BASE32_LOOKUP = new Map(
@@ -10,17 +6,17 @@ const BASE32_LOOKUP = new Map(
 );
 
 interface Base32EncodeOptions {
-  inputEncoding?: TextEncodingMode;
+  inputEncoding?: ByteTextEncoding;
   padding?: boolean;
   lowercase?: boolean;
 }
 
 interface Base32DecodeOptions {
-  outputEncoding?: TextEncodingMode;
+  outputEncoding?: ByteTextEncoding;
 }
 
 // Encode bytes into Base32 by consuming input 5 bits at a time.
-// Leftover bits at the end are left-padded with zeros to form the last symbol.
+// Leftover bits at the end are right-padded with zeros to form the last symbol.
 function encodeBytes(
   bytes: Uint8Array,
   padding: boolean,
@@ -28,31 +24,29 @@ function encodeBytes(
 ): string {
   let bits = 0;
   let value = 0;
-  const parts: string[] = [];
+  // A 16 MiB upload produces nearly 27 million symbols. Write ASCII
+  // directly instead of building an array of individual strings.
+  const alphabet = lowercase ? BASE32_ALPHABET.toLowerCase() : BASE32_ALPHABET;
+  const symbols = Math.ceil((bytes.length * 8) / 5);
+  const output = new Uint8Array(padding ? Math.ceil(symbols / 8) * 8 : symbols);
+  let index = 0;
 
   for (const byte of bytes) {
     value = (value << 8) | byte;
     bits += 8;
 
     while (bits >= 5) {
-      parts.push(BASE32_ALPHABET[(value >>> (bits - 5)) & 31]);
+      output[index++] = alphabet.charCodeAt((value >>> (bits - 5)) & 31);
       bits -= 5;
     }
   }
 
   if (bits > 0) {
-    parts.push(BASE32_ALPHABET[(value << (5 - bits)) & 31]);
+    output[index++] = alphabet.charCodeAt((value << (5 - bits)) & 31);
   }
 
-  let output = parts.join("");
-
-  if (padding) {
-    while (output.length % 8 !== 0) {
-      output += "=";
-    }
-  }
-
-  return lowercase ? output.toLowerCase() : output;
+  output.fill("=".charCodeAt(0), index);
+  return new TextDecoder().decode(output);
 }
 
 export function encodeBase32(
@@ -60,7 +54,7 @@ export function encodeBase32(
   options: Base32EncodeOptions = {},
 ): string {
   const { inputEncoding = "utf8", padding = true, lowercase = false } = options;
-  const bytes = sharedTextToBytes(input, inputEncoding);
+  const bytes = textToBytes(input, inputEncoding);
   return encodeBytes(bytes, padding, lowercase);
 }
 
@@ -78,8 +72,8 @@ const PADDING_FOR_REMAINDER: Record<number, number> = {
 // would otherwise be dropped silently.
 /** Decode RFC 4648 Base32 to bytes. Whitespace and case are ignored. */
 export function decodeBase32Bytes(input: string): Uint8Array {
-  const normalized = input.replace(/\s+/g, "").toUpperCase();
-  const match = normalized.match(/^([A-Z2-7]*)(=*)$/);
+  const normalized = input.replace(/\s+/g, "");
+  const match = normalized.match(/^([A-Za-z2-7]*)(=*)$/);
   if (!match) {
     throw new Error("Invalid Base32 string");
   }
@@ -98,7 +92,7 @@ export function decodeBase32Bytes(input: string): Uint8Array {
   let value = 0;
   let index = 0;
 
-  for (const ch of body) {
+  for (const ch of body.toUpperCase()) {
     const mapped = BASE32_LOOKUP.get(ch);
     if (mapped === undefined) {
       throw new Error("Invalid Base32 string");
@@ -125,7 +119,7 @@ export function decodeBase32(
   options: Base32DecodeOptions = {},
 ): string {
   const { outputEncoding = "utf8" } = options;
-  return sharedBytesToText(decodeBase32Bytes(input), outputEncoding);
+  return bytesToText(decodeBase32Bytes(input), outputEncoding);
 }
 
 export function isValidBase32(input: string): boolean {
