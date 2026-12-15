@@ -482,7 +482,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is the difference between Base64 and Base64url?",
         answer:
-          "Base64url replaces + with - and / with _. Use unpadded input in URL-safe mode and standard padding in standard mode. Both reject non-zero trailing bits.",
+          "Base64url replaces + with - and / with _ and usually omits the = padding. URL-safe mode accepts input with or without correct padding; standard mode requires it. Both reject non-zero trailing bits.",
       },
       {
         question: "Can I encode files with this tool?",

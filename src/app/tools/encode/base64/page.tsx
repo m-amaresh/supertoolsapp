@@ -30,9 +30,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useAttempt } from "@/hooks/useAttempt";
-import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { type CodecMode, useCodecTool } from "@/hooks/useCodecTool";
 import {
   type Base64Variant,
   decodeBase64,
@@ -43,8 +41,6 @@ import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 
-type Mode = "encode" | "decode";
-
 const variantOptions = [
   { value: "standard", label: "Standard" },
   { value: "url", label: "URL-safe" },
@@ -53,14 +49,33 @@ const variantOptions = [
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function Base64Tool() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
-  // Edits, Paste, mode changes and Clear abandon a file still being read.
-  const source = useAttempt();
+  const [textEncoding, setTextEncoding] = useState<ByteTextEncoding>("utf8");
+  const [variant, setVariant] = useState<Base64Variant>("standard");
 
-  const [mode, setMode] = useState<Mode>("encode");
+  const convert = useCallback(
+    (text: string, mode: CodecMode) =>
+      mode === "encode"
+        ? encodeBase64(text, { inputEncoding: textEncoding, variant })
+        : decodeBase64(text, { outputEncoding: textEncoding, variant }),
+    [textEncoding, variant],
+  );
+  const encodeFile = useCallback(
+    (file: File) => fileToBase64(file, variant),
+    [variant],
+  );
+  const {
+    input,
+    setInput,
+    mode,
+    setMode,
+    output,
+    error,
+    paste,
+    pasteError,
+    swap,
+    clear,
+    uploadFile,
+  } = useCodecTool({ convert, encodeFile, maxUploadBytes: MAX_UPLOAD_BYTES });
 
   const announcement = useAnnouncement(
     output
@@ -68,145 +83,6 @@ export default function Base64Tool() {
       : "",
     500,
     output,
-  );
-  const [textEncoding, setTextEncoding] = useState<ByteTextEncoding>("utf8");
-  const [variant, setVariant] = useState<Base64Variant>("standard");
-
-  const processInput = useCallback(
-    (
-      text: string,
-      currentMode: Mode,
-      currentEncoding: ByteTextEncoding,
-      currentVariant: Base64Variant,
-    ) => {
-      source.invalidate();
-      setInput(text);
-      setError(null);
-      setOutput("");
-
-      if (!text || (currentMode === "decode" && !text.trim())) return;
-
-      if (text.length > MAX_INPUT_SIZE) {
-        setError(
-          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
-        );
-        return;
-      }
-
-      try {
-        if (currentMode === "encode") {
-          setOutput(
-            encodeBase64(text, {
-              inputEncoding: currentEncoding,
-              variant: currentVariant,
-            }),
-          );
-        } else {
-          setOutput(
-            decodeBase64(text, {
-              outputEncoding: currentEncoding,
-              variant: currentVariant,
-            }),
-          );
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Processing failed");
-      }
-    },
-    [source, setError, setInput, setOutput],
-  );
-
-  const handleInputChange = useCallback(
-    (text: string) => {
-      processInput(text, mode, textEncoding, variant);
-    },
-    [mode, processInput, textEncoding, variant],
-  );
-
-  const handleModeChange = useCallback(
-    (newMode: Mode) => {
-      source.invalidate();
-      setMode(newMode);
-      setOutput("");
-      setError(null);
-      if (input) {
-        processInput(input, newMode, textEncoding, variant);
-      }
-    },
-    [input, processInput, textEncoding, variant, setError, setOutput, source],
-  );
-
-  const handleSwap = useCallback(() => {
-    if (!output) return;
-
-    const newMode = mode === "encode" ? "decode" : "encode";
-    setMode(newMode);
-    setInput(output);
-    processInput(output, newMode, textEncoding, variant);
-  }, [mode, output, processInput, textEncoding, variant, setInput]);
-
-  const {
-    paste: handlePaste,
-    pasteError,
-    cancel: cancelPaste,
-  } = useGuardedPaste(input, handleInputChange, source.invalidate);
-
-  const clearAll = useCallback(() => {
-    source.invalidate();
-    cancelPaste();
-    handleClear();
-  }, [cancelPaste, handleClear, source]);
-
-  const handleFileSelect = useCallback(
-    async (file: File) => {
-      cancelPaste();
-      if (file.size > MAX_UPLOAD_BYTES) {
-        setError(
-          `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB to keep the browser responsive.`,
-        );
-        return;
-      }
-      const attempt = source.begin();
-
-      try {
-        const base64 = await fileToBase64(file, variant);
-        if (!source.isCurrent(attempt)) return;
-        setMode("encode");
-        setInput("");
-        setOutput(base64);
-        setError(null);
-      } catch (err) {
-        if (!source.isCurrent(attempt)) return;
-        setError(err instanceof Error ? err.message : "Failed to read file");
-      }
-    },
-    [cancelPaste, source, setError, setInput, setOutput, variant],
-  );
-
-  const handleEncodingChange = useCallback(
-    (value: string) => {
-      const nextEncoding = value as ByteTextEncoding;
-      source.invalidate();
-      setTextEncoding(nextEncoding);
-      if (input) {
-        processInput(input, mode, nextEncoding, variant);
-      }
-    },
-    [input, mode, processInput, variant, source],
-  );
-
-  const handleVariantChange = useCallback(
-    (value: string) => {
-      source.invalidate();
-      const nextVariant = value as Base64Variant;
-      setVariant(nextVariant);
-      if (input) {
-        processInput(input, mode, textEncoding, nextVariant);
-      } else {
-        setOutput("");
-      }
-    },
-    [input, mode, processInput, textEncoding, source, setOutput],
   );
 
   return (
@@ -222,7 +98,7 @@ export default function Base64Tool() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={handleModeChange}
+                onChange={setMode}
                 ariaLabel="Base64 mode"
                 options={[
                   { value: "encode", label: "Encode" },
@@ -239,7 +115,7 @@ export default function Base64Tool() {
             <ToolbarSelect
               id="base64-text-encoding"
               value={textEncoding}
-              onChange={handleEncodingChange}
+              onChange={(value) => setTextEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
               ariaLabel={
                 mode === "encode"
@@ -256,7 +132,7 @@ export default function Base64Tool() {
             <ToolbarSelect
               id="base64-alphabet-variant"
               value={variant}
-              onChange={handleVariantChange}
+              onChange={(value) => setVariant(value as Base64Variant)}
               options={[...variantOptions]}
             />
           </ToolbarGroup>
@@ -293,16 +169,16 @@ export default function Base64Tool() {
               htmlFor="base64-input"
             >
               <InputActions
-                onPaste={handlePaste}
-                onClear={input || output ? clearAll : undefined}
+                onPaste={paste}
+                onClear={input || output ? clear : undefined}
               >
-                <UploadAction onChange={handleFileSelect} />
+                <UploadAction onChange={uploadFile} />
               </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="base64-input"
               value={input}
-              onChange={(e) => handleInputChange(e.target.value)}
+              onChange={(e) => setInput(e.target.value)}
               placeholder={
                 mode === "encode"
                   ? "Enter text to encode..."
@@ -324,7 +200,7 @@ export default function Base64Tool() {
             >
               {output && (
                 <>
-                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  <ToolAction icon={faRightLeft} onClick={swap}>
                     Swap
                   </ToolAction>
                   <CopyButton text={output} />
@@ -358,7 +234,8 @@ export default function Base64Tool() {
       <ToolFootnote>
         Supports UTF-8, Latin-1, and Hex text encoding with standard or URL-safe
         Base64 variants. Standard Base64 requires correct padding. Base64url
-        omits padding. Files are limited to 16 MB.
+        output omits padding, and its input may include it. Files are limited to
+        16 MB.
       </ToolFootnote>
     </ToolPage>
   );

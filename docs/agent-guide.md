@@ -76,6 +76,7 @@ src/components/
   ui/                            shadcn/ui primitives (do not restyle per tool)
 src/hooks/                       useToolState, useClipboard, useAnnouncement/
                                  useAnnouncer, useRunShortcut/useFocusResult,
+                                 useLiveResult, useCodecTool,
                                  usePdfDocument, useCheckedPdf
 src/lib/                         Pure logic + tests; registry, SEO, search, analytics
 public/pdf/                      qpdf workers (plain JS, thin); engine copied at build
@@ -339,8 +340,9 @@ Reference implementations to copy from:
   Track the read with `useAttempt` and invalidate it on edits, mode changes,
   Clear and the optional third `onStart` callback of `useGuardedPaste`.
   That callback runs when Paste is pressed, before awaiting the clipboard.
-- **Live tools:** compute with `useMemo` or `useLiveResult` for debounced work
-  and announce with `useAnnouncement(message, delayMs, token)`, where `token`
+- **Live tools:** compute with `useMemo` or `useLiveResult` for debounced work.
+  A paired encoder/decoder with optional file upload uses `useCodecTool`.
+  Announce with `useAnnouncement(message, delayMs, token)`, where `token`
   identifies the result itself so a same-sentence new result still announces.
 - **Manual tools:** `useAnnouncer()` → call `announce` on success;
   `useRunShortcut(run, enabled)` with `enabled` matching the button's

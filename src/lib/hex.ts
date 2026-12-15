@@ -31,11 +31,6 @@ export function decodeHex(
   return bytesToText(hexToBytes(input), outputEncoding);
 }
 
-export function isValidHex(input: string): boolean {
-  const normalized = input.replace(/\s+/g, "");
-  return normalized.length % 2 === 0 && /^[0-9a-fA-F]*$/.test(normalized);
-}
-
 export async function fileToHex(
   file: File,
   options: { uppercase?: boolean } = {},

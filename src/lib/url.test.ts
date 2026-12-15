@@ -9,6 +9,11 @@ it("preserves reserved delimiters only in full URI mode", () => {
   expect(() => decodeUrl("%FF", "component")).toThrow(/Malformed/);
 });
 
+it("explains text that UTF-8 cannot encode", () => {
+  for (const mode of ["component", "full"] as const)
+    expect(() => encodeUrl("a\uD800", mode)).toThrow(/unpaired surrogate/);
+});
+
 it("rejects oversized data before conversion", () => {
   for (const convert of [encodeUrl, decodeUrl])
     expect(() => convert("x".repeat(1_000_001), "component")).toThrow(

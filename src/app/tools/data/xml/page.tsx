@@ -33,10 +33,12 @@ import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
+import { errorMessage } from "@/lib/utils";
 import {
   formatXml,
   minifyXml,
   parseXml,
+  type XmlError,
   type XmlIndent,
   type XmlStats,
 } from "@/lib/xml";
@@ -53,14 +55,26 @@ function plural(n: number, word: string): string {
   return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 }
 
+interface XmlView {
+  output?: string;
+  stats?: XmlStats;
+  error?: XmlError;
+  /** The document parsed, but no output could be produced from it. */
+  outputError?: string;
+}
+
+const OUTPUT_FAILED = "The output could not be produced";
+const outputFailure = (error: unknown): XmlView => ({
+  outputError: errorMessage(error, OUTPUT_FAILED),
+});
+
 export default function XmlFormatter() {
   const [input, setInput] = useState("");
 
   const [outputMode, setOutputMode] = useState<OutputMode>("format");
   const [indent, setIndent] = useState<XmlIndent>("2");
   const oversized = input.length > MAX_INPUT_SIZE;
-  const compute = useCallback(() => {
-    if (oversized || !input.trim()) return {};
+  const compute = useCallback((): XmlView => {
     let stats: XmlStats | undefined;
     try {
       const result = parseXml(input);
@@ -76,19 +90,15 @@ export default function XmlFormatter() {
     } catch (error) {
       return {
         stats,
-        outputError:
-          error instanceof Error
-            ? error.message
-            : "The output could not be produced",
+        outputError: errorMessage(error, OUTPUT_FAILED),
       };
     }
-  }, [input, oversized, outputMode, indent]);
-  const {
-    output = "",
-    stats,
-    error,
-    outputError,
-  } = useLiveResult(compute) ?? {};
+  }, [input, outputMode, indent]);
+  const live = useLiveResult(input.trim() && !oversized ? compute : null, {
+    onError: outputFailure,
+    key: `${outputMode}|${indent}`,
+  });
+  const { output = "", stats, error, outputError } = live.value ?? {};
 
   const announcement = useAnnouncement(
     output && stats
@@ -177,7 +187,8 @@ export default function XmlFormatter() {
               </span>
             </AlertBox>
           )}
-          {stats && !error && !outputError && (
+          {/* A verdict never outlives the input it was given for. */}
+          {stats && !error && !outputError && !live.pending && (
             <AlertBox variant="success" role="presentation">
               <span>
                 Well-formed XML — {plural(stats.elements, "element")},{" "}

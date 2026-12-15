@@ -36,6 +36,16 @@ import {
   qrPresets,
 } from "@/lib/qrcode";
 import { toolName } from "@/lib/tools";
+import { errorMessage } from "@/lib/utils";
+
+interface QrResult {
+  preview?: QrPreview;
+  error?: string;
+}
+
+const qrFailure = (error: unknown): QrResult => ({
+  error: errorMessage(error, "Failed to generate QR code"),
+});
 
 export default function QrCodeGenerator() {
   const [input, setInput] = useState("");
@@ -44,19 +54,18 @@ export default function QrCodeGenerator() {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const pngAttempt = useAttempt();
-  const compute = useCallback(async () => {
-    if (!input) return {};
-    try {
-      const preview = await generateQrPreview(input, { errorCorrection });
-      return { preview };
-    } catch (error) {
-      return {
-        error:
-          error instanceof Error ? error.message : "Failed to generate QR code",
-      };
-    }
-  }, [input, errorCorrection]);
-  const { preview, error } = useLiveResult(compute, 0) ?? {};
+  const compute = useCallback(
+    async (): Promise<QrResult> => ({
+      preview: await generateQrPreview(input, { errorCorrection }),
+    }),
+    [input, errorCorrection],
+  );
+  const { preview, error } =
+    useLiveResult(input ? compute : null, {
+      onError: qrFailure,
+      delayMs: 0,
+      key: errorCorrection,
+    }).value ?? {};
   const [image, setImage] = useState<{
     preview: QrPreview;
     url: string;

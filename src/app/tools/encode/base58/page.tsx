@@ -31,7 +31,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useLiveResult } from "@/hooks/useLiveResult";
+import {
+  type TextResult,
+  textFailure,
+  useLiveResult,
+} from "@/hooks/useLiveResult";
 import { type Base58Variant, decodeBase58, encodeBase58 } from "@/lib/base58";
 import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
@@ -44,6 +48,8 @@ const variantOptions = [
   { value: "base58check", label: "Base58Check" },
 ] as const;
 
+const conversionFailure = textFailure("Failed to process");
+
 export default function Base58Tool() {
   const [input, setInput] = useState("");
 
@@ -51,27 +57,24 @@ export default function Base58Tool() {
 
   const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
   const [variant, setVariant] = useState<Base58Variant>("base58");
-  const compute = useCallback(async () => {
-    if (
-      !input ||
-      input.length > MAX_INPUT_SIZE ||
-      (mode === "decode" && !input.trim())
-    )
-      return {};
-    try {
-      const output =
+  const compute = useCallback(
+    async (): Promise<TextResult> => ({
+      output:
         mode === "encode"
           ? await encodeBase58(input, { inputEncoding: encoding, variant })
-          : await decodeBase58(input, { outputEncoding: encoding, variant });
-      return { output };
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "Failed to process",
-      };
-    }
-  }, [input, mode, encoding, variant]);
-  const result = useLiveResult(compute, 0);
-  const { output = "", error } = result ?? {};
+          : await decodeBase58(input, { outputEncoding: encoding, variant }),
+    }),
+    [input, mode, encoding, variant],
+  );
+  const hasWork =
+    input.length <= MAX_INPUT_SIZE &&
+    Boolean(mode === "encode" ? input : input.trim());
+  const live = useLiveResult(hasWork ? compute : null, {
+    onError: conversionFailure,
+    delayMs: 0,
+    key: `${mode}|${encoding}|${variant}`,
+  });
+  const { output = "", error } = live.value ?? {};
   const announcement = useAnnouncement(
     output
       ? `${mode === "encode" ? "Encoded" : "Decoded"}. ${output.length} characters.`
@@ -161,7 +164,7 @@ export default function Base58Tool() {
                 onPaste={handlePaste}
                 onClear={input ? () => setInput("") : undefined}
               >
-                {input && !result && <ToolMeta>Processing…</ToolMeta>}
+                {live.pending && <ToolMeta>Processing…</ToolMeta>}
               </InputActions>
             </ToolFieldHeader>
             <Textarea

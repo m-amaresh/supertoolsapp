@@ -31,27 +31,43 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useAttempt } from "@/hooks/useAttempt";
-import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { type CodecMode, useCodecTool } from "@/hooks/useCodecTool";
 import { decodeBase32, encodeBase32, fileToBase32 } from "@/lib/base32";
 import type { ByteTextEncoding } from "@/lib/bytes";
-import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
+import { TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
-
-type Mode = "encode" | "decode";
 
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function Base32Tool() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
-  // Edits, Paste, mode changes and Clear abandon a file still being read.
-  const source = useAttempt();
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
+  const [padding, setPadding] = useState(true);
+  const [lowercase, setLowercase] = useState(false);
 
-  const [mode, setMode] = useState<Mode>("encode");
+  const convert = useCallback(
+    (text: string, mode: CodecMode) =>
+      mode === "encode"
+        ? encodeBase32(text, { inputEncoding: encoding, padding, lowercase })
+        : decodeBase32(text, { outputEncoding: encoding }),
+    [encoding, padding, lowercase],
+  );
+  const encodeFile = useCallback(
+    (file: File) => fileToBase32(file, { padding, lowercase }),
+    [padding, lowercase],
+  );
+  const {
+    input,
+    setInput,
+    mode,
+    setMode,
+    output,
+    error,
+    paste,
+    pasteError,
+    swap,
+    clear,
+    uploadFile,
+  } = useCodecTool({ convert, encodeFile, maxUploadBytes: MAX_UPLOAD_BYTES });
 
   const announcement = useAnnouncement(
     output
@@ -59,104 +75,6 @@ export default function Base32Tool() {
       : "",
     500,
     output,
-  );
-  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
-  const [padding, setPadding] = useState(true);
-  const [lowercase, setLowercase] = useState(false);
-
-  const process = useCallback(
-    (
-      text: string,
-      nextMode: Mode,
-      nextEncoding: ByteTextEncoding,
-      nextPadding?: boolean,
-      nextLowercase?: boolean,
-    ) => {
-      source.invalidate();
-      const usePadding = nextPadding ?? padding;
-      const useLowercase = nextLowercase ?? lowercase;
-
-      setInput(text);
-      setOutput("");
-      setError(null);
-
-      if (!text || (nextMode === "decode" && !text.trim())) return;
-
-      if (text.length > MAX_INPUT_SIZE) {
-        setError(
-          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
-        );
-        return;
-      }
-
-      try {
-        if (nextMode === "encode") {
-          setOutput(
-            encodeBase32(text, {
-              inputEncoding: nextEncoding,
-              padding: usePadding,
-              lowercase: useLowercase,
-            }),
-          );
-        } else {
-          setOutput(decodeBase32(text, { outputEncoding: nextEncoding }));
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to process");
-      }
-    },
-    [source, lowercase, padding, setError, setInput, setOutput],
-  );
-
-  const applyPaste = useCallback(
-    (text: string) => {
-      process(text, mode, encoding);
-    },
-    [encoding, mode, process],
-  );
-  const {
-    paste: handlePaste,
-    pasteError,
-    cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste, source.invalidate);
-
-  const clearAll = useCallback(() => {
-    source.invalidate();
-    cancelPaste();
-    handleClear();
-  }, [cancelPaste, handleClear, source]);
-
-  const handleSwap = useCallback(() => {
-    if (!output) return;
-    const nextMode: Mode = mode === "encode" ? "decode" : "encode";
-    setMode(nextMode);
-    process(output, nextMode, encoding);
-  }, [encoding, mode, output, process]);
-
-  const handleUpload = useCallback(
-    async (file: File) => {
-      cancelPaste();
-      if (file.size > MAX_UPLOAD_BYTES) {
-        setError(
-          `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
-        );
-        return;
-      }
-      const attempt = source.begin();
-
-      try {
-        const encoded = await fileToBase32(file, { padding, lowercase });
-        if (!source.isCurrent(attempt)) return;
-        setMode("encode");
-        setInput("");
-        setOutput(encoded);
-        setError(null);
-      } catch (e) {
-        if (!source.isCurrent(attempt)) return;
-        setError(e instanceof Error ? e.message : "Failed to read file");
-      }
-    },
-    [cancelPaste, source, lowercase, padding, setError, setInput, setOutput],
   );
 
   return (
@@ -172,11 +90,7 @@ export default function Base32Tool() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={(value) => {
-                  const nextMode = value as Mode;
-                  setMode(nextMode);
-                  process(input, nextMode, encoding);
-                }}
+                onChange={setMode}
                 ariaLabel="Base32 mode"
                 options={[
                   { value: "encode", label: "Encode" },
@@ -193,11 +107,7 @@ export default function Base32Tool() {
             <ToolbarSelect
               id="base32-text-encoding"
               value={encoding}
-              onChange={(value) => {
-                const nextEncoding = value as ByteTextEncoding;
-                setEncoding(nextEncoding);
-                process(input, mode, nextEncoding);
-              }}
+              onChange={(value) => setEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
             />
           </ToolbarGroup>
@@ -206,18 +116,12 @@ export default function Base32Tool() {
             <>
               <ToolbarCheckbox
                 checked={padding}
-                onChange={(checked) => {
-                  setPadding(checked);
-                  process(input, mode, encoding, checked);
-                }}
+                onChange={setPadding}
                 label="Padding"
               />
               <ToolbarCheckbox
                 checked={lowercase}
-                onChange={(checked) => {
-                  setLowercase(checked);
-                  process(input, mode, encoding, undefined, checked);
-                }}
+                onChange={setLowercase}
                 label="Lowercase"
               />
             </>
@@ -246,16 +150,16 @@ export default function Base32Tool() {
               htmlFor="base32-input"
             >
               <InputActions
-                onPaste={handlePaste}
-                onClear={input || output ? clearAll : undefined}
+                onPaste={paste}
+                onClear={input || output ? clear : undefined}
               >
-                <UploadAction onChange={handleUpload} />
+                <UploadAction onChange={uploadFile} />
               </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="base32-input"
               value={input}
-              onChange={(e) => process(e.target.value, mode, encoding)}
+              onChange={(e) => setInput(e.target.value)}
               placeholder={
                 mode === "encode" ? "Enter text..." : "Enter Base32..."
               }
@@ -272,7 +176,7 @@ export default function Base32Tool() {
             >
               {output && (
                 <>
-                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  <ToolAction icon={faRightLeft} onClick={swap}>
                     Swap
                   </ToolAction>
                   <CopyButton text={output} />

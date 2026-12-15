@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeHex, encodeHex, isValidHex } from "./hex";
+import { decodeHex, encodeHex } from "./hex";
 
 describe("hex", () => {
   it("encodes and decodes utf8 text", () => {
@@ -14,8 +14,8 @@ describe("hex", () => {
   });
 
   it("validates and rejects malformed input", () => {
-    expect(isValidHex("00ffAA")).toBe(true);
-    expect(isValidHex("00ffA")).toBe(false);
+    expect(decodeHex("00ffAA", { outputEncoding: "hex" })).toBe("00ffaa");
+    expect(() => decodeHex("00ffA")).toThrow(/length must be even/);
     expect(() => decodeHex("abc")).toThrow(/length must be even/);
     expect(() => decodeHex("zz")).toThrow(/invalid characters/);
   });

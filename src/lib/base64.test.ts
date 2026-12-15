@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  decodeBase64,
-  encodeBase64,
-  fileToBase64,
-  isValidBase64,
-} from "./base64";
+import { decodeBase64, encodeBase64, fileToBase64 } from "./base64";
 
 describe("base64", () => {
   it("round-trips utf8 text", () => {
@@ -34,9 +29,9 @@ describe("base64", () => {
     );
   });
 
-  it("validates base64 format", () => {
-    expect(isValidBase64("aGVsbG8=")).toBe(true);
-    expect(isValidBase64("aGVsbG8*=")).toBe(false);
+  it("decodes valid Base64 and rejects other characters", () => {
+    expect(decodeBase64("aGVsbG8=")).toBe("hello");
+    expect(() => decodeBase64("aGVsbG8*=")).toThrow(/Base64/);
   });
 
   it("encodes files, including empty ones", async () => {
@@ -51,19 +46,31 @@ it("uses the chosen alphabet and padding for uploads", async () => {
   expect(await fileToBase64(blob, "url")).toBe("-_8");
 });
 
-it("applies the same alphabet and padding checks in validation and decoding", () => {
+it("rejects non-canonical alphabet, padding and trailing bits", () => {
   for (const [input, variant] of [
     ["Zg", "standard"],
     ["Zh==", "standard"],
     ["Zm9=", "standard"],
     ["+/8", "url"],
     ["_x", "url"],
-    ["Zg==", "url"],
+    ["Zg=", "url"],
+    ["Zg===", "url"],
+    ["Zh==", "url"],
   ] as const) {
-    expect(isValidBase64(input, variant)).toBe(false);
     expect(() =>
       decodeBase64(input, { variant, outputEncoding: "hex" }),
     ).toThrow(/Base64/);
   }
   expect(decodeBase64("Z g==\n")).toBe("f");
+});
+
+it("accepts Base64url with or without its padding", () => {
+  for (const input of ["Zg", "Zg==", "aGk", "aGk="]) {
+    expect(decodeBase64(input, { variant: "url", outputEncoding: "hex" })).toBe(
+      input.startsWith("Zg") ? "66" : "6869",
+    );
+  }
+  expect(decodeBase64("-_8=", { variant: "url", outputEncoding: "hex" })).toBe(
+    "fbff",
+  );
 });

@@ -39,6 +39,32 @@ describe("live conversions", () => {
     },
   );
 
+  it("keeps the previous output while typing, hides the stale verdict and clears on a setting change", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/data/json`, {
+      waitUntil: "networkidle",
+    });
+    const field = page.locator("#json-input");
+    const output = page.locator("#json-output");
+    await field.fill('{"a":1}');
+    await expect.poll(() => output.inputValue()).toContain('"a": 1');
+    const formatted = await output.inputValue();
+    const valid = page.getByText("Valid JSON", { exact: true });
+
+    // A keystroke must not blank the output while the next result is
+    // pending, but the verdict belongs to the old input and goes at once.
+    await field.press("End");
+    await page.keyboard.type(" ");
+    expect(await output.inputValue()).toBe(formatted);
+    expect(await valid.count()).toBe(0);
+    await valid.waitFor();
+
+    // A setting change never shows the old output under the new mode.
+    await page.getByRole("radio", { name: "Minify" }).click();
+    expect(await output.inputValue()).not.toBe(formatted);
+    await expect.poll(() => output.inputValue()).toBe('{"a":1}');
+  });
+
   it("changes YAML direction without overwriting the current input", async () => {
     const page = s.page();
     await page.goto(`${s.baseUrl()}/tools/data/yaml`, {

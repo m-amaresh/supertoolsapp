@@ -6,6 +6,11 @@ export interface YamlError {
   column?: number;
 }
 
+export interface YamlConversion {
+  output?: string;
+  error?: YamlError;
+}
+
 function toYamlError(error: unknown): YamlError {
   if (!(error instanceof Error)) {
     return { message: "Failed to process YAML" };
@@ -39,7 +44,7 @@ async function getYamlModule() {
 export async function convertJsonToYaml(
   input: string,
   sortKeys: boolean,
-): Promise<{ output?: string; error?: YamlError }> {
+): Promise<YamlConversion> {
   if (!input.trim()) {
     return {};
   }
@@ -75,7 +80,7 @@ export async function convertYamlToJson(
   input: string,
   indent: number | string,
   sortKeys: boolean,
-): Promise<{ output?: string; error?: YamlError }> {
+): Promise<YamlConversion> {
   if (!input.trim()) {
     return {};
   }

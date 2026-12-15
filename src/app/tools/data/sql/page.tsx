@@ -58,16 +58,16 @@ export default function SqlFormatter() {
   const oversized = input.length > MAX_SQL_SIZE;
   const compute = useCallback(
     () =>
-      oversized
-        ? null
-        : formatSql(input, {
-            dialect,
-            keywordCase,
-            indent: indent === "tab" ? "tab" : indent === "4" ? 4 : 2,
-          }),
-    [input, oversized, dialect, keywordCase, indent],
+      formatSql(input, {
+        dialect,
+        keywordCase,
+        indent: indent === "tab" ? "tab" : indent === "4" ? 4 : 2,
+      }),
+    [input, dialect, keywordCase, indent],
   );
-  const result = useLiveResult(compute);
+  const result = useLiveResult(input.trim() && !oversized ? compute : null, {
+    key: `${dialect}|${keywordCase}|${indent}`,
+  }).value;
   const output = result?.ok ? result.output : "";
   const error = result && !result.ok ? result.error : null;
 

@@ -125,14 +125,18 @@ These are settled and enforced; do not regress them.
 ## Live conversions and limits
 
 Debounced formatters and converters use [`useLiveResult`](technical-reference.md#useliveresult).
-Changing a setting invalidates the previous result just like editing text.
+Changing a setting clears the previous result at once. While text edits
+are pending, the previous output stays on screen so it does not blank on
+every keystroke. Verdicts such as "Valid JSON" hide until the new result
+arrives.
 YAML validates during conversion. Selecting a direction keeps the input,
 while **Use as input** replaces it with the result and reverses direction.
 
 - The byte converters share `ByteTextEncoding` and the UTF-8, Latin-1 and
   hex paths in `bytes.ts`. UTF-8 preserves a leading byte order mark and
-  reports malformed bytes. Standard Base64 and unpadded Base64url each
-  validate against their own canonical encoding.
+  reports malformed bytes. Standard Base64 must be canonically padded.
+  Base64url is checked against its canonical spelling with or without
+  padding, as RFC 4648 allows.
 - Base58 work grows quadratically. The text tool accepts 4,096 bytes for
   encoding and 5,600 symbols for decoding, enough for the largest accepted
   input with a Base58Check checksum.

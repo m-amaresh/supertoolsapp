@@ -22,17 +22,42 @@ It also provides a standard clear handler. Use `useGuardedPaste` for clipboard r
 
 ### `useLiveResult`
 
-[`useLiveResult`](../src/hooks/useLiveResult.ts) accepts a memoized
-`compute` callback and a delay in milliseconds (default 300). Include every
-input and option in the callback dependencies. Return a result containing
-the output or a validation error. Catch failures in the callback or its
-library function, including rejected promises.
+[`useLiveResult`](../src/hooks/useLiveResult.ts) takes a memoized
+`compute` callback and options, and returns `{ value, pending }`.
 
-The hook returns `undefined` while waiting. A changed callback immediately
-hides the previous answer, including Copy and Swap actions. A timer delays
-work until edits pause, and `useAttempt` discards late answers. A delay of
-zero gives asynchronous tools the same protection without a typing delay.
+- Include every input and setting in the callback's dependencies.
+- Pass `null` instead of the callback when there is nothing to compute
+  (empty or oversized input). The result then clears immediately, so Clear
+  removes Copy and Swap at once.
+- `key` names the settings the callback uses (`${mode}|${indent}`). A result
+  is shown only under the key it was computed with, so a mode change never
+  shows the previous output under the new labels.
+- While edits are pending, the previous result for the same key stays on
+  screen, so the output does not blank on every keystroke. `pending` is
+  true until the new answer arrives. Hide verdicts such as "Valid JSON"
+  while `pending` is true: a verdict disappears when its input changes.
+- `delayMs` (default 300) waits for edits to pause. Zero suits fast or
+  asynchronous work. `useAttempt` discards late answers.
+- `onError` turns a thrown error or rejected promise into a result. Define
+  it at module scope. Text conversions use `textFailure(fallback)` and the
+  shared `TextResult` type. Without `onError`, a failure clears the result
+  and is passed to `reportError`.
+
 Use a disposable worker when the computation itself needs cancellation.
+
+### `useCodecTool`
+
+[`useCodecTool`](../src/hooks/useCodecTool.ts) holds the state of a paired
+encoder/decoder: Base64, Base32, Hex and URL. The page memoizes `convert(text,
+mode)` with the settings it reads, and optionally `encodeFile(file)` with the
+settings that change file output. The hook returns the input, direction,
+output, error, guarded `paste`, `swap`, `clear` and `uploadFile`.
+
+- Text output is derived as you type. Conversion errors become the error.
+- A file result stays until an edit, Paste, direction change, Swap or Clear,
+  or until a setting changes `encodeFile`. Each of those abandons a read in
+  progress. A file over `maxUploadBytes` is refused without disturbing a read
+  already accepted.
 
 ### `useClipboard`
 

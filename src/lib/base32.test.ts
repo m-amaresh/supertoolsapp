@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeBase32, encodeBase32, isValidBase32 } from "./base32";
+import { decodeBase32, encodeBase32 } from "./base32";
 
 describe("base32", () => {
   it("encodes known RFC4648 vector", () => {
@@ -19,8 +19,7 @@ describe("base32", () => {
 
   it("rejects invalid characters", () => {
     expect(() => decodeBase32("MZXW6===!")).toThrow(/Invalid Base32/);
-    expect(isValidBase32("MZXW6===")).toBe(true);
-    expect(isValidBase32("MZXW6===!")).toBe(false);
+    expect(decodeBase32("MZXW6===")).toBe("foo");
   });
 
   it("decodes every RFC 4648 test vector, padded and unpadded", () => {
@@ -44,15 +43,13 @@ describe("base32", () => {
     expect(() => decodeBase32("MY=====")).toThrow(/padding/);
     expect(() => decodeBase32("AB=CD")).toThrow();
     expect(() => decodeBase32("MZ")).toThrow(/trailing bits/);
-    expect(isValidBase32("AB=CD")).toBe(false);
-    expect(isValidBase32("A")).toBe(false);
-    expect(isValidBase32("MZXW6YQ=")).toBe(true);
+    expect(decodeBase32("MZXW6YQ=")).toBe("foob");
   });
 });
 
 it("rejects non-ASCII letters before case folding", () => {
-  expect(isValidBase32("ıA")).toBe(false);
-  expect(isValidBase32("ßAA")).toBe(false);
+  expect(() => decodeBase32("ıA")).toThrow(/Invalid Base32/);
+  expect(() => decodeBase32("ßAA")).toThrow(/Invalid Base32/);
 });
 
 it("requires a binary output mode for non-UTF-8 bytes", () => {

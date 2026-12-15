@@ -33,8 +33,13 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
-import { formatJson, shouldShowValidJsonStatus } from "@/lib/json";
+import {
+  type FormattedJson,
+  formatJson,
+  shouldShowValidJsonStatus,
+} from "@/lib/json";
 import { toolName } from "@/lib/tools";
+import { errorMessage } from "@/lib/utils";
 
 type OutputMode = "format" | "minify";
 
@@ -44,6 +49,10 @@ const indentOptions = [
   { value: "tab", label: "Tab" },
 ];
 
+const formatFailure = (error: unknown): FormattedJson => ({
+  error: { message: errorMessage(error, "Could not format JSON.") },
+});
+
 export default function JsonFormatter() {
   const [input, setInput] = useState("");
 
@@ -52,11 +61,14 @@ export default function JsonFormatter() {
   const [sortKeys, setSortKeys] = useState(false);
   const oversized = input.length > MAX_INPUT_SIZE;
   const compute = useCallback(() => {
-    if (oversized) return {};
     const spacing = indent === "tab" ? "\t" : Number(indent);
     return formatJson(input, outputMode === "minify" ? 0 : spacing, sortKeys);
-  }, [input, indent, outputMode, sortKeys, oversized]);
-  const { output = "", error } = useLiveResult(compute) ?? {};
+  }, [input, indent, outputMode, sortKeys]);
+  const live = useLiveResult(input.trim() && !oversized ? compute : null, {
+    onError: formatFailure,
+    key: `${outputMode}|${indent}|${sortKeys}`,
+  });
+  const { output = "", error } = live.value ?? {};
 
   const handleUseOutput = useCallback(() => {
     if (output) setInput(output);
@@ -142,7 +154,9 @@ export default function JsonFormatter() {
             </AlertBox>
           )}
 
+          {/* A verdict never outlives the input it was given for. */}
           {output &&
+            !live.pending &&
             shouldShowValidJsonStatus({
               input,
               hasError: Boolean(error),

@@ -31,7 +31,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useLiveResult } from "@/hooks/useLiveResult";
+import {
+  type TextResult,
+  textFailure,
+  useLiveResult,
+} from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   convertDelimitedToJson,
@@ -53,6 +57,8 @@ const jsonIndentOptions = [
   { value: "tab", label: "Tab" },
 ];
 
+const conversionFailure = textFailure("Failed to convert");
+
 export default function CsvJsonConverter() {
   const [input, setInput] = useState("");
 
@@ -61,25 +67,24 @@ export default function CsvJsonConverter() {
   const [hasHeader, setHasHeader] = useState(true);
   const [jsonIndent, setJsonIndent] = useState("2");
 
-  const compute = useCallback(() => {
-    if (input.length > MAX_INPUT_SIZE) return {};
-    try {
-      const output =
+  const compute = useCallback(
+    (): TextResult => ({
+      output:
         mode === "delimited-to-json"
           ? convertDelimitedToJson(input, {
               format,
               hasHeader,
               indent: jsonIndent === "tab" ? "\t" : Number(jsonIndent),
             })
-          : convertJsonToDelimited(input, { format, includeHeader: hasHeader });
-      return { output };
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "Failed to convert",
-      };
-    }
-  }, [input, mode, format, hasHeader, jsonIndent]);
-  const { output = "", error } = useLiveResult(compute) ?? {};
+          : convertJsonToDelimited(input, { format, includeHeader: hasHeader }),
+    }),
+    [input, mode, format, hasHeader, jsonIndent],
+  );
+  const { output = "", error } =
+    useLiveResult(input && input.length <= MAX_INPUT_SIZE ? compute : null, {
+      onError: conversionFailure,
+      key: `${mode}|${format}|${hasHeader}|${jsonIndent}`,
+    }).value ?? {};
   const handleSwap = useCallback(() => {
     if (!output) return;
     setMode((current) =>

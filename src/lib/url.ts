@@ -7,6 +7,10 @@ function checkLength(input: string) {
 
 export function encodeUrl(input: string, mode: UrlEncodeMode): string {
   checkLength(input);
+  // Percent-encoding works on UTF-8, which cannot represent a lone surrogate.
+  if (!input.isWellFormed()) {
+    throw new Error("Text contains an unpaired surrogate character");
+  }
   if (mode === "component") {
     return encodeURIComponent(input);
   }

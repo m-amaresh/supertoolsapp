@@ -25,7 +25,15 @@ function encodeBytes(bytes: Uint8Array, variant: Base64Variant): string {
 }
 
 // atob accepts missing padding and silently drops unused bits. Check against
-// the canonical spelling so validation and decoding agree for both alphabets.
+// the canonical spelling instead. Standard Base64 must be padded; RFC 4648
+// lets Base64url omit padding, so URL mode accepts it with or without.
+function canonicalSpellings(bytes: Uint8Array, variant: Base64Variant) {
+  const padded = bytesToBase64(bytes);
+  if (variant === "standard") return [padded];
+  const url = padded.replaceAll("+", "-").replaceAll("/", "_");
+  return [url, url.replace(/=+$/, "")];
+}
+
 function decodeBytes(input: string, variant: Base64Variant): Uint8Array {
   const compact = input.replace(/\s/g, "");
   const standard =
@@ -38,7 +46,7 @@ function decodeBytes(input: string, variant: Base64Variant): Uint8Array {
   } catch {
     throw new Error("Invalid Base64 string");
   }
-  if (encodeBytes(bytes, variant) !== compact)
+  if (!canonicalSpellings(bytes, variant).includes(compact))
     throw new Error("Invalid Base64 alphabet, padding or trailing bits");
   return bytes;
 }
@@ -55,18 +63,6 @@ export function decodeBase64(
   { outputEncoding = "utf8", variant = "standard" }: DecodeBase64Options = {},
 ): string {
   return bytesToText(decodeBytes(input, variant), outputEncoding);
-}
-
-export function isValidBase64(
-  input: string,
-  variant: Base64Variant = "standard",
-): boolean {
-  try {
-    decodeBytes(input, variant);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export async function fileToBase64(

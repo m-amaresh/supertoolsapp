@@ -122,15 +122,6 @@ export function decodeBase32(
   return bytesToText(decodeBase32Bytes(input), outputEncoding);
 }
 
-export function isValidBase32(input: string): boolean {
-  try {
-    decodeBase32Bytes(input);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function fileToBase32(
   file: File,
   options: { padding?: boolean; lowercase?: boolean } = {},

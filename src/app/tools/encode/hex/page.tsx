@@ -31,27 +31,42 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useAttempt } from "@/hooks/useAttempt";
-import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { type CodecMode, useCodecTool } from "@/hooks/useCodecTool";
 import type { ByteTextEncoding } from "@/lib/bytes";
-import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
+import { TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { decodeHex, encodeHex, fileToHex } from "@/lib/hex";
 import { toolName } from "@/lib/tools";
-
-type Mode = "encode" | "decode";
 
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 export default function HexTool() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
-  // Edits, Paste, mode changes and Clear abandon a file still being read.
-  const source = useAttempt();
+  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
+  const [uppercase, setUppercase] = useState(true);
 
-  const [mode, setMode] = useState<Mode>("encode");
+  const convert = useCallback(
+    (text: string, mode: CodecMode) =>
+      mode === "encode"
+        ? encodeHex(text, { inputEncoding: encoding, uppercase })
+        : decodeHex(text, { outputEncoding: encoding }),
+    [encoding, uppercase],
+  );
+  const encodeFile = useCallback(
+    (file: File) => fileToHex(file, { uppercase }),
+    [uppercase],
+  );
+  const {
+    input,
+    setInput,
+    mode,
+    setMode,
+    output,
+    error,
+    paste,
+    pasteError,
+    swap,
+    clear,
+    uploadFile,
+  } = useCodecTool({ convert, encodeFile, maxUploadBytes: MAX_UPLOAD_BYTES });
 
   const announcement = useAnnouncement(
     output
@@ -59,100 +74,6 @@ export default function HexTool() {
       : "",
     500,
     output,
-  );
-  const [encoding, setEncoding] = useState<ByteTextEncoding>("utf8");
-  const [uppercase, setUppercase] = useState(true);
-
-  const process = useCallback(
-    (
-      text: string,
-      nextMode: Mode,
-      nextEncoding: ByteTextEncoding,
-      nextUppercase?: boolean,
-    ) => {
-      source.invalidate();
-      const useUppercase = nextUppercase ?? uppercase;
-
-      setInput(text);
-      setOutput("");
-      setError(null);
-
-      if (!text || (nextMode === "decode" && !text.trim())) return;
-
-      if (text.length > MAX_INPUT_SIZE) {
-        setError(
-          "Input exceeds 1,000,000 characters — processing disabled to prevent UI freezing.",
-        );
-        return;
-      }
-
-      try {
-        if (nextMode === "encode") {
-          setOutput(
-            encodeHex(text, {
-              inputEncoding: nextEncoding,
-              uppercase: useUppercase,
-            }),
-          );
-        } else {
-          setOutput(decodeHex(text, { outputEncoding: nextEncoding }));
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to process");
-      }
-    },
-    [source, uppercase, setError, setInput, setOutput],
-  );
-
-  const applyPaste = useCallback(
-    (text: string) => {
-      process(text, mode, encoding);
-    },
-    [encoding, mode, process],
-  );
-  const {
-    paste: handlePaste,
-    pasteError,
-    cancel: cancelPaste,
-  } = useGuardedPaste(input, applyPaste, source.invalidate);
-
-  const clearAll = useCallback(() => {
-    source.invalidate();
-    cancelPaste();
-    handleClear();
-  }, [cancelPaste, handleClear, source]);
-
-  const handleSwap = useCallback(() => {
-    if (!output) return;
-    const nextMode: Mode = mode === "encode" ? "decode" : "encode";
-    setMode(nextMode);
-    process(output, nextMode, encoding);
-  }, [encoding, mode, output, process]);
-
-  const handleUpload = useCallback(
-    async (file: File) => {
-      cancelPaste();
-      if (file.size > MAX_UPLOAD_BYTES) {
-        setError(
-          `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
-        );
-        return;
-      }
-      const attempt = source.begin();
-
-      try {
-        const hex = await fileToHex(file, { uppercase });
-        if (!source.isCurrent(attempt)) return;
-        setMode("encode");
-        setInput("");
-        setOutput(hex);
-        setError(null);
-      } catch (e) {
-        if (!source.isCurrent(attempt)) return;
-        setError(e instanceof Error ? e.message : "Failed to read file");
-      }
-    },
-    [cancelPaste, source, uppercase, setError, setInput, setOutput],
   );
 
   return (
@@ -168,11 +89,7 @@ export default function HexTool() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={(value) => {
-                  const nextMode = value as Mode;
-                  setMode(nextMode);
-                  process(input, nextMode, encoding);
-                }}
+                onChange={setMode}
                 ariaLabel="Hex mode"
                 options={[
                   { value: "encode", label: "Encode" },
@@ -189,11 +106,7 @@ export default function HexTool() {
             <ToolbarSelect
               id="hex-text-encoding"
               value={encoding}
-              onChange={(value) => {
-                const nextEncoding = value as ByteTextEncoding;
-                setEncoding(nextEncoding);
-                process(input, mode, nextEncoding);
-              }}
+              onChange={(value) => setEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
             />
           </ToolbarGroup>
@@ -201,10 +114,7 @@ export default function HexTool() {
           {mode === "encode" && (
             <ToolbarCheckbox
               checked={uppercase}
-              onChange={(checked) => {
-                setUppercase(checked);
-                process(input, mode, encoding, checked);
-              }}
+              onChange={setUppercase}
               label="Uppercase"
             />
           )}
@@ -232,16 +142,16 @@ export default function HexTool() {
               htmlFor="hex-input"
             >
               <InputActions
-                onPaste={handlePaste}
-                onClear={input || output ? clearAll : undefined}
+                onPaste={paste}
+                onClear={input || output ? clear : undefined}
               >
-                <UploadAction onChange={handleUpload} />
+                <UploadAction onChange={uploadFile} />
               </InputActions>
             </ToolFieldHeader>
             <Textarea
               id="hex-input"
               value={input}
-              onChange={(e) => process(e.target.value, mode, encoding)}
+              onChange={(e) => setInput(e.target.value)}
               placeholder={mode === "encode" ? "Enter text..." : "Enter hex..."}
               rows={8}
               className="font-mono min-h-40 md:min-h-56"
@@ -256,7 +166,7 @@ export default function HexTool() {
             >
               {output && (
                 <>
-                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  <ToolAction icon={faRightLeft} onClick={swap}>
                     Swap
                   </ToolAction>
                   <CopyButton text={output} />

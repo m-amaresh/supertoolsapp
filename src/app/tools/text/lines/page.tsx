@@ -72,10 +72,13 @@ export default function LineTools() {
   );
 
   const compute = useCallback(
-    () => (oversized || !input ? null : processLines(input, options)),
-    [input, options, oversized],
+    () => processLines(input, options),
+    [input, options],
   );
-  const result = useLiveResult(compute, 200);
+  const result = useLiveResult(input && !oversized ? compute : null, {
+    delayMs: 200,
+    key: JSON.stringify(options),
+  }).value;
   const output = result?.output ?? "";
 
   const count = result

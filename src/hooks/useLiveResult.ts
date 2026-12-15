@@ -1,32 +1,85 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { errorMessage } from "@/lib/utils";
 import { useAttempt } from "./useAttempt";
 
+/** The result of a live text conversion: its output or what went wrong. */
+export interface TextResult {
+  output?: string;
+  error?: string;
+}
+
+/** An `onError` for text conversions, created once at module scope. */
+export function textFailure(fallback: string) {
+  return (error: unknown): TextResult => ({
+    error: errorMessage(error, fallback),
+  });
+}
+
+interface LiveResultOptions<T> {
+  /**
+   * Turns a thrown error or rejected promise into a result the page can
+   * show. Define it at module scope so it stays stable between renders.
+   * Without it, a failure clears the result and is reported to the browser.
+   */
+  onError?: (error: unknown) => T;
+  /** Wait for edits to pause. Zero still runs after the render. */
+  delayMs?: number;
+  /**
+   * Identifies the settings `compute` uses (mode, indent, …). A result is
+   * only shown under the key it was computed with, so changing a setting
+   * clears it at once instead of showing it under the new labels.
+   */
+  key?: string;
+}
+
 /**
- * Pass a useCallback that depends on every input and setting and returns a
- * result (including any validation error). Changing the callback immediately
- * hides the old result, even before the next debounce timer starts.
+ * Computes a live tool's result after edits pause.
+ *
+ * Pass a `useCallback` that depends on every input and setting, or `null`
+ * when there is nothing to compute (empty or oversized input): the result
+ * then clears immediately. While a new computation waits, the previous
+ * result for the same `key` stays on screen, so output and status alerts do
+ * not flash on every keystroke. Late answers are discarded, and a failure
+ * always ends the pending state.
  */
-export function useLiveResult<T>(compute: () => T | Promise<T>, delayMs = 300) {
+export function useLiveResult<T>(
+  compute: (() => T | Promise<T>) | null,
+  { onError, delayMs = 300, key = "" }: LiveResultOptions<T> = {},
+): { value: T | undefined; pending: boolean } {
   const attempt = useAttempt();
-  const [completed, setCompleted] = useState<{
-    compute: typeof compute;
-    result: T;
+  const [latest, setLatest] = useState<{
+    compute: () => T | Promise<T>;
+    key: string;
+    value: T | undefined;
   } | null>(null);
 
   useEffect(() => {
+    if (!compute) {
+      attempt.invalidate();
+      setLatest(null);
+      return;
+    }
     const token = attempt.begin();
-    setCompleted(null);
     const timer = setTimeout(async () => {
-      const result = await compute();
-      if (attempt.isCurrent(token)) setCompleted({ compute, result });
+      let value: T | undefined;
+      try {
+        value = await compute();
+      } catch (error) {
+        if (onError) value = onError(error);
+        else reportError(error);
+      }
+      if (attempt.isCurrent(token)) setLatest({ compute, key, value });
     }, delayMs);
     return () => {
       clearTimeout(timer);
       attempt.invalidate();
     };
-  }, [compute, delayMs, attempt]);
+  }, [compute, key, delayMs, onError, attempt]);
 
-  return completed?.compute === compute ? completed.result : undefined;
+  if (!compute || latest?.key !== key) {
+    return { value: undefined, pending: Boolean(compute) };
+  }
+  return { value: latest.value, pending: latest.compute !== compute };
 }

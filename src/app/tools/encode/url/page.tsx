@@ -29,8 +29,7 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
-import { useGuardedPaste } from "@/hooks/useClipboard";
-import { useToolState } from "@/hooks/useToolState";
+import { type CodecMode, useCodecTool } from "@/hooks/useCodecTool";
 import { toolName } from "@/lib/tools";
 import {
   decodeUrl,
@@ -39,20 +38,33 @@ import {
   urlEncodeModes,
 } from "@/lib/url";
 
-type Mode = "encode" | "decode";
-
 const modeOptions = [
   { value: "component", label: "Component" },
   { value: "full", label: "Full URI" },
 ];
 
 export default function UrlEncoderDecoder() {
-  const [
-    { input, output, error },
-    { setInput, setOutput, setError, handleClear },
-  ] = useToolState();
+  const [encodeMode, setEncodeMode] = useState<UrlEncodeMode>("component");
 
-  const [mode, setMode] = useState<Mode>("encode");
+  const convert = useCallback(
+    (text: string, mode: CodecMode) =>
+      mode === "encode"
+        ? encodeUrl(text, encodeMode)
+        : decodeUrl(text, encodeMode),
+    [encodeMode],
+  );
+  const {
+    input,
+    setInput,
+    mode,
+    setMode,
+    output,
+    error,
+    paste,
+    pasteError,
+    swap,
+    clear,
+  } = useCodecTool({ convert });
 
   const announcement = useAnnouncement(
     output
@@ -60,78 +72,6 @@ export default function UrlEncoderDecoder() {
       : "",
     500,
     output,
-  );
-  const [encodeMode, setEncodeMode] = useState<UrlEncodeMode>("component");
-
-  const processInput = useCallback(
-    (text: string, currentMode: Mode, currentEncodeMode: UrlEncodeMode) => {
-      setError(null);
-      setOutput("");
-
-      if (!text) return;
-
-      try {
-        if (currentMode === "encode") {
-          setOutput(encodeUrl(text, currentEncodeMode));
-        } else {
-          setOutput(decodeUrl(text, currentEncodeMode));
-        }
-      } catch (e) {
-        if (e instanceof URIError) {
-          setError(
-            "Invalid URL-encoded sequence — check for malformed % escapes",
-          );
-        } else {
-          setError(e instanceof Error ? e.message : "Processing failed");
-        }
-      }
-    },
-    [setError, setOutput],
-  );
-
-  const handleInputChange = useCallback(
-    (text: string) => {
-      setInput(text);
-      processInput(text, mode, encodeMode);
-    },
-    [encodeMode, mode, processInput, setInput],
-  );
-
-  const handleModeChange = useCallback(
-    (newMode: Mode) => {
-      setMode(newMode);
-      setOutput("");
-      setError(null);
-      if (input) {
-        processInput(input, newMode, encodeMode);
-      }
-    },
-    [encodeMode, input, processInput, setError, setOutput],
-  );
-
-  const handleEncodeModeChange = useCallback(
-    (newMode: string) => {
-      const next = newMode as UrlEncodeMode;
-      setEncodeMode(next);
-      if (input) {
-        processInput(input, mode, next);
-      }
-    },
-    [input, mode, processInput],
-  );
-
-  const handleSwap = useCallback(() => {
-    if (!output) return;
-
-    const newMode = mode === "encode" ? "decode" : "encode";
-    setMode(newMode);
-    setInput(output);
-    processInput(output, newMode, encodeMode);
-  }, [encodeMode, mode, output, processInput, setInput]);
-
-  const { paste: handlePaste, pasteError } = useGuardedPaste(
-    input,
-    handleInputChange,
   );
 
   const currentModeInfo = urlEncodeModes.find((m) => m.value === encodeMode);
@@ -149,7 +89,7 @@ export default function UrlEncoderDecoder() {
             <ToolbarGroup label="Operation">
               <SegmentedControl
                 value={mode}
-                onChange={handleModeChange}
+                onChange={setMode}
                 ariaLabel="URL mode"
                 options={[
                   { value: "encode", label: "Encode" },
@@ -163,7 +103,7 @@ export default function UrlEncoderDecoder() {
             <ToolbarSelect
               id="url-encoding-mode"
               value={encodeMode}
-              onChange={handleEncodeModeChange}
+              onChange={(value) => setEncodeMode(value as UrlEncodeMode)}
               options={modeOptions}
             />
           </ToolbarGroup>
@@ -197,14 +137,14 @@ export default function UrlEncoderDecoder() {
               htmlFor="url-input"
             >
               <InputActions
-                onPaste={handlePaste}
-                onClear={input || output ? handleClear : undefined}
+                onPaste={paste}
+                onClear={input || output ? clear : undefined}
               />
             </ToolFieldHeader>
             <Textarea
               id="url-input"
               value={input}
-              onChange={(e) => handleInputChange(e.target.value)}
+              onChange={(e) => setInput(e.target.value)}
               placeholder={
                 mode === "encode"
                   ? "Enter text to encode..."
@@ -226,7 +166,7 @@ export default function UrlEncoderDecoder() {
             >
               {output && (
                 <>
-                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  <ToolAction icon={faRightLeft} onClick={swap}>
                     Swap
                   </ToolAction>
                   <CopyButton text={output} />

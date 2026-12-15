@@ -280,6 +280,7 @@ export function convertDelimitedToJson(
   input: string,
   options: DelimitedToJsonOptions,
 ): string {
+  // Whitespace is data here: "\t" is a TSV row of two empty cells.
   if (!input) return "";
 
   const delimiter = delimiterFor(options.format);

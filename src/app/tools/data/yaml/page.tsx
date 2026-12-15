@@ -34,7 +34,12 @@ import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useLiveResult } from "@/hooks/useLiveResult";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
-import { convertJsonToYaml, convertYamlToJson } from "@/lib/yaml";
+import { errorMessage } from "@/lib/utils";
+import {
+  convertJsonToYaml,
+  convertYamlToJson,
+  type YamlConversion,
+} from "@/lib/yaml";
 
 type Mode = "json-to-yaml" | "yaml-to-json";
 
@@ -44,6 +49,10 @@ const indentOptions = [
   { value: "tab", label: "Tab" },
 ];
 
+const conversionFailure = (error: unknown): YamlConversion => ({
+  error: { message: errorMessage(error, "Failed to process YAML") },
+});
+
 export default function YamlConverter() {
   const [input, setInput] = useState("");
 
@@ -51,17 +60,22 @@ export default function YamlConverter() {
   const [indent, setIndent] = useState("2");
   const [sortKeys, setSortKeys] = useState(false);
   const oversized = input.length > MAX_INPUT_SIZE;
-  const compute = useCallback(async () => {
-    if (oversized) return {};
-    return mode === "json-to-yaml"
-      ? convertJsonToYaml(input, sortKeys)
-      : convertYamlToJson(
-          input,
-          indent === "tab" ? "\t" : Number(indent),
-          sortKeys,
-        );
-  }, [input, mode, indent, sortKeys, oversized]);
-  const { output = "", error } = useLiveResult(compute) ?? {};
+  const compute = useCallback(
+    () =>
+      mode === "json-to-yaml"
+        ? convertJsonToYaml(input, sortKeys)
+        : convertYamlToJson(
+            input,
+            indent === "tab" ? "\t" : Number(indent),
+            sortKeys,
+          ),
+    [input, mode, indent, sortKeys],
+  );
+  const live = useLiveResult(input.trim() && !oversized ? compute : null, {
+    onError: conversionFailure,
+    key: `${mode}|${indent}|${sortKeys}`,
+  });
+  const { output = "", error } = live.value ?? {};
 
   const handleSwap = useCallback(() => {
     if (!output) return;
@@ -159,7 +173,8 @@ export default function YamlConverter() {
             </AlertBox>
           )}
 
-          {mode === "yaml-to-json" && output && (
+          {/* A verdict never outlives the input it was given for. */}
+          {mode === "yaml-to-json" && output && !live.pending && (
             <AlertBox variant="success" role="presentation">
               Valid YAML
             </AlertBox>

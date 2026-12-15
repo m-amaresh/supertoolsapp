@@ -29,14 +29,18 @@ export default function CaseConverter() {
 
   const [activeCase, setActiveCase] = useState<CaseType>("camel");
 
-  const compute = useCallback(() => {
-    if (input.length > MAX_INPUT_SIZE || !input.trim()) return null;
-    return caseOptions.map((option) => ({
-      ...option,
-      converted: convertCaseMultiline(input, option.value),
-    }));
-  }, [input]);
-  const allConversions = useLiveResult(compute, 200);
+  const compute = useCallback(
+    () =>
+      caseOptions.map((option) => ({
+        ...option,
+        converted: convertCaseMultiline(input, option.value),
+      })),
+    [input],
+  );
+  const allConversions = useLiveResult(
+    input.trim() && input.length <= MAX_INPUT_SIZE ? compute : null,
+    { delayMs: 200 },
+  ).value;
   const output =
     allConversions?.find((option) => option.value === activeCase)?.converted ??
     "";
