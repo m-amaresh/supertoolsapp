@@ -56,12 +56,24 @@ describe("time tools", () => {
       .poll(() => page.locator("#tz-datetime").inputValue())
       .toBe("2026-11-01T06:30");
     await expect.poll(() => row(page, "UTC").textContent()).toMatch(/14:30/);
+    // Read only a focused option: while the list opens, focus can sit on
+    // its viewport, whose text includes every option.
+    const focused = () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el?.getAttribute("role") === "option" ? el.textContent : "";
+      });
     for (const alias of ["GMT", "Etc"]) {
       await page.locator("#tz-source").click();
+      await page.getByRole("listbox").waitFor();
       await page.keyboard.press("Home");
-      const focused = () =>
-        page.evaluate(() => document.activeElement?.textContent);
-      await expect.poll(focused).not.toContain("UTC-08:00");
+      // The list opens on the selected option; wait for Home to move off it.
+      await expect
+        .poll(async () => {
+          const option = await focused();
+          return Boolean(option) && !option?.includes("UTC-08:00");
+        })
+        .toBe(true);
       await page.keyboard.type(alias);
       await expect.poll(focused).toContain("UTC-08:00");
       await page.keyboard.press("Escape");

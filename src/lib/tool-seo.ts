@@ -1920,8 +1920,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
     about:
       "Split a PDF entirely inside your browser. Pull a selection of pages into a single new document, or cut the whole file into fixed-size pieces and download them individually or as one archive. Splitting runs through a WebAssembly build of qpdf, the long-standing open-source PDF toolkit, executing in a Web Worker on your own device. Most online PDF splitters upload your file to a server, which means handing contracts, statements, medical records and other confidential documents to a third party purely to cut them up. This tool never transmits them. Page selections accept ranges, lists, exclusions and positions counted from the end, and the number of pages a selection produces is shown before anything runs.",
     howToUse: [
-      "Drop your PDF onto the upload area, or choose a file from your device.",
-      "Wait a moment while the page count is read — it is needed to check your selection.",
+      "Drop your PDF onto the upload area or choose a file, then wait a moment while its pages are counted.",
       "Pick Extract pages to take a selection into one PDF, or Split into files to cut the document up.",
       "Type a range such as 1-5, 8, 11-13, or the number of pages you want in each file.",
       "Check the line describing what will be produced, then select Split PDF.",

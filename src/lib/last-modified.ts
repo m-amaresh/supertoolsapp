@@ -57,6 +57,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/ids/qrcode": "2026-12-15",
   "/tools/pdf/flatten": "2026-12-14",
   "/tools/pdf/page-numbers": "2026-12-14",
+  "/tools/pdf/split": "2026-12-15",
   "/tools/pdf/watermark": "2026-12-14",
   "/tools/text/case": "2026-12-15",
   "/tools/text/diff": "2026-12-15",

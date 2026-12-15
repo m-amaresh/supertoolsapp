@@ -97,6 +97,43 @@ say why in the PR.
 Work through every step. Skipping one usually leaves a test red or an SEO
 surface silently missing.
 
+### 3.0 Scope: new tools only, the core is locked
+
+The existing tools and the shared layer were reviewed line by line and are
+locked. A change that adds tools touches **only** these files:
+
+| What                       | Where                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| The tool's logic and tests | `src/lib/<tool>.ts`, `src/lib/<tool>.test.ts`                                              |
+| The tool's routes          | `src/app/tools/<folder>/<slug>/layout.tsx`, `page.tsx` (and a worker beside it, if any)    |
+| One entry in each list     | `tools.ts`, `tool-search.ts` (`ALIASES`), `tool-seo.ts`, `ToolIcon.tsx` (`iconByKey`)      |
+| Dates                      | `last-modified.ts`: the category hub that lists the tool                                   |
+| Browser tests              | `tests/e2e/fixtures.ts`, plus a dedicated `tests/e2e/<tool>.test.ts` when §3.8 requires it |
+| Docs                       | `tool-catalog.md`, `architecture.md` rule lists, `privacy.md` if relevant, README count    |
+
+Everything else is the **locked core**: the scaffold and field components,
+`ui/` primitives, hooks, shared `src/lib` modules (`bytes`, `json`,
+`random`, `constants`, `utils`, `seo`, analytics and consent), `globals.css`,
+`next.config.ts`, other tools' files and the existing tests. If a new tool
+seems to need a core change, **stop and ask the owner first**. An approved
+core change is its own commit, with its own tests, before the tool that
+uses it. Never weaken or delete an existing test to make a new tool pass.
+
+Two unit tests hold every tool to this guide, so a missed step fails before
+review:
+
+- [`tool-conformance.test.ts`](../src/lib/tool-conformance.test.ts) checks
+  each registered tool: route files, `buildToolMetadata`, breadcrumbs and
+  FAQ for its own path, the scaffold with `toolName` and a live region,
+  keywords, aliases, 3–5 how-to steps, and a browser fixture.
+- [`source-conventions.test.ts`](../src/lib/source-conventions.test.ts)
+  checks every source file: no raw HTML, `Math.random`, logging or network
+  requests; Font Awesome icons imported per icon and no inline SVG; the
+  four text sizes; theme colours only; inline styles only for runtime
+  values; no new stylesheets or handwritten classes.
+
+Fix the code, not the check. Adding an allowlist entry is a core change.
+
 ### 3.1 Decide before coding
 
 - **Does it belong?** It must solve a recurring developer task, run fully in
@@ -537,6 +574,7 @@ pass, you have broken the site — fix the page instead.
 
 A change is done when all of these hold:
 
+- [ ] Only the files in §3.0 changed, or the owner approved a core change
 - [ ] Logic in `src/lib` with unit tests; page only orchestrates
 - [ ] Registry entry, icon, search aliases, intent keywords and FAQ (new tool)
 - [ ] `layout.tsx` uses `buildToolMetadata`, breadcrumbs and `ToolSeoFaqServer`

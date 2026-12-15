@@ -20,6 +20,8 @@ The short version:
 - Make no privacy, security or crypto claim the code does not support
 - Never use `dangerouslySetInnerHTML` or raw HTML injection
 - Update the docs in the same change when behaviour changes
+- When adding tools, leave the existing code alone: change only the files in
+  the guide's §3.0 and ask before touching the locked core
 
 ## Before Opening a Pull Request
 

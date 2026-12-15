@@ -5,18 +5,24 @@
 
 ## Type of Change
 
+- [ ] New tool(s)
 - [ ] Bug fix
-- [ ] New feature
 - [ ] UI/UX update
 - [ ] Refactor or maintenance
 - [ ] Documentation
 
+## Scope
+
+- [ ] Only the files listed in [agent-guide §3.0](../docs/agent-guide.md#30-scope-new-tools-only-the-core-is-locked) changed
+- [ ] This touches the locked core, and the owner approved it: (what and why)
+
 ## Testing
 
-- [ ] `pnpm typecheck`
 - [ ] `pnpm lint`
+- [ ] `pnpm typecheck`
 - [ ] `pnpm test:run`
 - [ ] `pnpm build`
+- [ ] `pnpm test:e2e`
 - [ ] Not run; reason:
 
 ## Screenshots / Recording

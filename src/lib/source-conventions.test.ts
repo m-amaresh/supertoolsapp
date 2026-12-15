@@ -1,0 +1,113 @@
+import { globSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+/**
+ * The design-system and security rules in docs/agent-guide.md §5 and §8,
+ * checked on every source file so a new tool cannot quietly break them.
+ * Fix the code rather than widening a pattern or an allowlist; an allowlist
+ * entry needs the reason it cannot be done another way.
+ */
+
+const sources = globSync("src/**/*.{ts,tsx}").filter(
+  (file) => !file.endsWith(".test.ts"),
+);
+const tsx = sources.filter((file) => file.endsWith(".tsx"));
+const text = new Map(sources.map((file) => [file, readFileSync(file, "utf8")]));
+
+function offenders(files: string[], pattern: RegExp, allowed: string[] = []) {
+  return files.filter(
+    (file) =>
+      !allowed.includes(file.replaceAll("\\", "/")) &&
+      pattern.test(text.get(file) ?? ""),
+  );
+}
+
+describe("security", () => {
+  it("never injects raw HTML", () => {
+    expect(
+      offenders(sources, /dangerouslySetInnerHTML|\.innerHTML\s*=/),
+    ).toEqual([]);
+  });
+
+  it("draws random values only from crypto.getRandomValues", () => {
+    expect(offenders(sources, /Math\.random\(/)).toEqual([]);
+  });
+
+  it("does not log payloads, secrets or file contents", () => {
+    expect(offenders(sources, /\bconsole\.\w+\(/)).toEqual([]);
+  });
+
+  it("makes no network request with user content", () => {
+    // Analytics and Vercel insights load through their own components.
+    expect(
+      offenders(
+        sources,
+        /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket|new EventSource/,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("design system", () => {
+  it("uses Font Awesome icons, never inline SVG markup", () => {
+    // ImageResponse needs a real element; it renders the Font Awesome asset.
+    expect(offenders(tsx, /<svg[\s>]|<path\s/)).toEqual([]);
+  });
+
+  it("imports each icon from its own module", () => {
+    // Type-only imports from the package root add nothing to the bundle.
+    expect(
+      offenders(
+        sources,
+        /^import\s+(?!type\b)[^;]*from\s+"@fortawesome\/free-[a-z]+-svg-icons"/m,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps to the four text sizes", () => {
+    expect(offenders(tsx, /\btext-\[\d/)).toEqual([]);
+  });
+
+  it("uses theme colour tokens, not palette or arbitrary colours", () => {
+    const palette =
+      /\b(?:text|bg|border|ring|fill|stroke|outline|decoration|from|to|via|divide|placeholder|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white)\b/;
+    const arbitrary = /\b[a-z-]+-\[(?:#|rgb|hsl|oklch)/;
+    // A translucent black scrim behind a dialog or the mobile drawer.
+    const scrim = /\bbg-black(?!\/\d)/;
+    expect(offenders(tsx, palette)).toEqual([]);
+    expect(offenders(tsx, arbitrary)).toEqual([]);
+    expect(offenders(tsx, scrim)).toEqual([]);
+  });
+
+  it("sets inline styles only for values known at runtime", () => {
+    expect(
+      offenders(tsx, /style=\{\{/, [
+        // Outside the theme provider; colours follow matchMedia.
+        "src/app/global-error.tsx",
+        // ImageResponse accepts inline styles only.
+        "src/lib/brand-image.tsx",
+        // The colour the user picked, and contrast preview swatches.
+        "src/app/tools/data/color/page.tsx",
+        // Countdown bar width.
+        "src/app/tools/encode/totp/page.tsx",
+        // Thumbnail sizes from the shared constant.
+        "src/components/tool/PdfPagePreview.tsx",
+        "src/app/tools/pdf/organize/page.tsx",
+      ]),
+    ).toEqual([]);
+  });
+
+  it("adds no stylesheet beyond the theme and the vendored consent styles", () => {
+    expect(
+      globSync("src/**/*.css")
+        .map((f) => f.replaceAll("\\", "/"))
+        .sort(),
+    ).toEqual(["src/app/consent.css", "src/app/globals.css"]);
+  });
+
+  it("defines no handwritten classes or utilities in the theme stylesheet", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).not.toMatch(/^\s*\.[a-z][\w-]*\s*[{,]/m);
+    expect(css).not.toMatch(/@utility\b/);
+  });
+});
