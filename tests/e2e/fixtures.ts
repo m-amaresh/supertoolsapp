@@ -1,3 +1,11 @@
+import acvpEncapDecap from "../../src/lib/__fixtures__/ml-kem/acvp-encap-decap.json";
+
+/** Two official ML-KEM-768 public keys from NIST ACVP, to encapsulate to. */
+const ML_KEM_768_PUBLIC_KEYS = (
+  acvpEncapDecap.sets.find((set) => set.parameterSet === "ML-KEM-768")
+    ?.encapsulation ?? []
+).map((t) => t.ek);
+
 const TEST_CERTIFICATE = `-----BEGIN CERTIFICATE-----
 MIIDFTCCAf2gAwIBAgIUeNC73z9u0sgi1sPhs1ptH6br35kwDQYJKoZIhvcNAQEL
 BQAwGjEYMBYGA1UEAwwPc3VwZXJ0b29scy50ZXN0MB4XDTI2MDkwNDIxMzM1MVoX
@@ -87,6 +95,13 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/ids/password", action: "Generate" },
   { route: "/tools/text/lorem", action: "Generate" },
   { route: "/tools/pqc/ml-kem-keygen", action: "Generate" },
+  {
+    route: "/tools/pqc/ml-kem-encapsulation",
+    selector: "#ml-kem-public-key-input",
+    fill: ML_KEM_768_PUBLIC_KEYS[0],
+    refill: ML_KEM_768_PUBLIC_KEYS[1],
+    action: "Encapsulate",
+  },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

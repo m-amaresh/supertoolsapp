@@ -53,7 +53,8 @@ export type ToolIconKey =
   | "mobileScreen"
   | "earthAmericas"
   | "calendarWeek"
-  | "atom";
+  | "atom"
+  | "boxOpen";
 
 export interface ToolDefinition {
   name: string;
@@ -294,6 +295,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "ML-KEM Keys",
     sidebarOrder: 1,
     icon: "atom",
+  },
+  {
+    name: "ML-KEM Encapsulate & Decapsulate",
+    description: "Make and open ML-KEM ciphertexts and shared secrets",
+    href: "/tools/pqc/ml-kem-encapsulation",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "ML-KEM Encap / Decap",
+    sidebarOrder: 2,
+    icon: "boxOpen",
   },
 
   // ── PDF ──
@@ -712,7 +724,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "post-quantum",
     heading: "Post-Quantum Cryptography Tools",
     description:
-      "Generate ML-KEM-512, ML-KEM-768 and ML-KEM-1024 (FIPS 203, formerly Kyber) key pairs for quantum-resistant key exchange, entirely in your browser.",
+      "Generate ML-KEM (FIPS 203, formerly Kyber) key pairs, then encapsulate and decapsulate shared secrets for quantum-resistant key exchange, in your browser.",
   },
   {
     name: "PDF",

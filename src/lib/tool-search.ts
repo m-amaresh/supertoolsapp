@@ -80,6 +80,15 @@ const ALIASES: Record<string, string[]> = {
     "quantum safe",
     "kem",
   ],
+  "/tools/pqc/ml-kem-encapsulation": [
+    "encapsulate",
+    "decapsulate",
+    "encaps",
+    "decaps",
+    "kyber encapsulation",
+    "shared secret",
+    "key encapsulation",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

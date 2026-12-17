@@ -333,6 +333,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "post-quantum key generator",
     "ml-kem-768 key pair",
   ],
+  "/tools/pqc/ml-kem-encapsulation": [
+    "ml-kem encapsulation",
+    "ml-kem decapsulation",
+    "kyber encapsulate online",
+    "ml-kem shared secret",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2490,7 +2496,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is ML-KEM used for?",
         answer:
-          "A key-encapsulation mechanism lets two parties agree on a shared secret. Anyone with the public key can encapsulate a fresh 32-byte secret into a ciphertext (1,088 bytes for ML-KEM-768), and only the holder of the private key can decapsulate it; the secret then keys symmetric encryption such as AES-GCM. Browsers and servers already pair ML-KEM-768 with X25519 in TLS 1.3 to protect traffic recorded today from decryption by a future quantum computer. This tool only generates keys: it does not encapsulate or decapsulate.",
+          "A key-encapsulation mechanism lets two parties agree on a shared secret. Anyone with the public key can encapsulate a fresh 32-byte secret into a ciphertext (1,088 bytes for ML-KEM-768), and only the holder of the private key can decapsulate it; the secret then keys symmetric encryption such as AES-GCM. Browsers and servers already pair ML-KEM-768 with X25519 in TLS 1.3 to protect traffic recorded today from decryption by a future quantum computer. This tool generates keys; the ML-KEM Encapsulate & Decapsulate tool uses them.",
       },
       {
         question: "Is ML-KEM the same as Kyber?",
@@ -2531,6 +2537,49 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Why does the generation time vary?",
         answer:
           "The time covers key generation alone, measured with performance.now(). Browsers coarsen that timer to blunt timing attacks, and early runs include the JavaScript engine warming up, so later runs are usually faster and very short times show as multiples of the browser's timer step.",
+      },
+    ],
+  },
+  "/tools/pqc/ml-kem-encapsulation": {
+    about:
+      "Run both halves of an ML-KEM key exchange in your browser. Encapsulate takes a recipient's ML-KEM-512, ML-KEM-768 or ML-KEM-1024 public key and produces a ciphertext to send and a 32-byte shared secret to keep; Decapsulate takes the matching private key and that ciphertext and recovers the same secret. ML-KEM is the post-quantum key-encapsulation mechanism NIST standardised in FIPS 203. Keys and ciphertexts are accepted as hex or Base64, every key is checked as FIPS 203 requires before it is used, and each run shows how long it took. It is for testing an implementation, checking interoperability and learning how KEMs work. Everything runs locally with the open-source @noble/post-quantum library.",
+    howToUse: [
+      "Choose Encapsulate or Decapsulate and the ML-KEM parameter set.",
+      "Paste the public key, or the private key and ciphertext; Load sample key pair fills both keys with a new test pair.",
+      "Click Encapsulate or Decapsulate.",
+      "Copy the ciphertext, and click Reveal to see the shared secret.",
+    ],
+    items: [
+      {
+        question: "What do encapsulation and decapsulation do?",
+        answer:
+          "Encapsulation picks a fresh random secret, derives a 32-byte shared secret from it and the public key, and wraps it in a ciphertext only the private key can open. Decapsulation opens the ciphertext with the private key and derives the same 32-byte secret. The two sides then use that secret as a symmetric key, for example for AES-GCM. Encapsulating twice to the same key gives a different ciphertext and secret each time.",
+      },
+      {
+        question:
+          "Does a successful decapsulation mean the ciphertext is genuine?",
+        answer:
+          "No. ML-KEM uses implicit rejection: a ciphertext of the right length that was altered, or made for a different key, still decapsulates without any error, to a pseudorandom secret unrelated to the sender's. That is deliberate, so an attacker learns nothing from failures. The tool therefore never says a ciphertext is valid. The only way to know both sides agree is to compare the secrets, or to see that a message encrypted with the sender's secret decrypts.",
+      },
+      {
+        question: "Which checks are made on the inputs?",
+        answer:
+          "Each field says as you type what it holds. A public key must have its parameter set's exact length and pass the FIPS 203 modulus check (every coefficient below 3,329). A private key must have the exact length and pass the FIPS 203 hash check (its stored hash matches the public key inside it); the field then shows the start and end of that public key. A ciphertext must have the exact length. If a value is the size of another parameter set, the tool says which one to choose. Encapsulation and decapsulation are tested against NIST's ACVP vectors for all three parameter sets, including the modified-ciphertext cases.",
+      },
+      {
+        question: "Hex or Base64?",
+        answer:
+          "Either, for any input: the tool recognises which one you pasted from the length the value must have, and ignores spaces and line breaks. Output Encoding chooses how the ciphertext and shared secret are shown and copied. Values are raw FIPS 203 bytes, not PEM, SPKI or PKCS#8.",
+      },
+      {
+        question: "How large are the ciphertext and shared secret?",
+        answer:
+          "The ciphertext is 768 bytes for ML-KEM-512, 1,088 bytes for ML-KEM-768 and 1,568 bytes for ML-KEM-1024. The shared secret is always 32 bytes.",
+      },
+      {
+        question: "Are my keys and secrets safe here?",
+        answer:
+          "They stay in this tab: nothing is sent, logged or saved. Shared secrets are hidden until you click Reveal, and their bytes, and the decoded private key, are zeroed after use; the text in the fields cannot be wiped by a web page, so close the tab when done. The library is self-audited, not independently audited, and makes no constant-time guarantee, and a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
       },
     ],
   },
