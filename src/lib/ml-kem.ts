@@ -102,6 +102,8 @@ export type MlKemErrorCode =
   | "secret-key-length"
   | "secret-key-hash"
   | "key-pair-mismatch"
+  | "ciphertext-length"
+  | "message-length"
   | "encoding";
 
 export class MlKemError extends Error {
@@ -249,6 +251,148 @@ export function validateMlKemKeyPair(
   }
 }
 
+/**
+ * The public key stored inside a private key, after checking the private
+ * key. A copy, so wiping the private key leaves it intact.
+ */
+export function mlKemPublicKeyFromSecretKey(
+  params: MlKemParameterSet,
+  secretKey: Uint8Array,
+): Uint8Array {
+  validateMlKemSecretKey(params, secretKey);
+  return embeddedPublicKey(params, secretKey).slice();
+}
+
+/** Checks a ciphertext's length, the only check FIPS 203 defines for it. */
+export function validateMlKemCiphertext(
+  params: MlKemParameterSet,
+  cipherText: Uint8Array,
+): void {
+  if (cipherText.length !== params.ciphertextBytes) {
+    throw new MlKemError(
+      "ciphertext-length",
+      `An ${params.name} ciphertext is ${params.ciphertextBytes.toLocaleString("en-US")} bytes, not ${cipherText.length.toLocaleString("en-US")}.`,
+    );
+  }
+}
+
+export type MlKemValueKind = "publicKey" | "secretKey" | "ciphertext";
+
+const LENGTH_FIELD = {
+  publicKey: "publicKeyBytes",
+  secretKey: "secretKeyBytes",
+  ciphertext: "ciphertextBytes",
+} as const;
+
+/**
+ * The parameter set whose key or ciphertext has this many bytes, if any, so
+ * a value pasted under the wrong set can be named. Each length belongs to at
+ * most one set for a given kind.
+ */
+export function mlKemParameterSetForLength(
+  kind: MlKemValueKind,
+  length: number,
+): Readonly<MlKemParameterSet> | undefined {
+  return ML_KEM_PARAMETER_SETS.find(
+    (params) => params[LENGTH_FIELD[kind]] === length,
+  );
+}
+
+export interface MlKemEncapsulation {
+  cipherText: Uint8Array;
+  sharedSecret: Uint8Array;
+}
+
+export interface MlKemTimedEncapsulation extends MlKemEncapsulation {
+  /** Time spent in encapsulation itself, in milliseconds. */
+  durationMs: number;
+}
+
+/**
+ * Deterministic encapsulation with a caller-chosen 32-byte message m (FIPS
+ * 203 ML-KEM.Encaps_internal), as the NIST ACVP vectors use. Anyone who
+ * knows m can compute the shared secret, so a real m must be random; use
+ * `encapsulateMlKem` for that.
+ */
+export function mlKemEncapsulateWithMessage(
+  params: MlKemParameterSet,
+  publicKey: Uint8Array,
+  message: Uint8Array,
+): MlKemEncapsulation {
+  if (message.length !== 32) {
+    throw new MlKemError(
+      "message-length",
+      `An ML-KEM encapsulation message is 32 bytes, not ${message.length}.`,
+    );
+  }
+  validateMlKemPublicKey(params, publicKey);
+  const { cipherText, sharedSecret } = IMPLEMENTATIONS[params.name].encapsulate(
+    publicKey,
+    message,
+  );
+  return { cipherText, sharedSecret };
+}
+
+/**
+ * Encapsulates a fresh shared secret to a public key. The public key is
+ * checked first (FIPS 203 §7.2); the 32-byte message comes from
+ * `crypto.getRandomValues` and is zeroed afterwards.
+ */
+export function encapsulateMlKem(
+  params: MlKemParameterSet,
+  publicKey: Uint8Array,
+): MlKemTimedEncapsulation {
+  validateMlKemPublicKey(params, publicKey);
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.getRandomValues !== "function") {
+    throw new MlKemError(
+      "random-unavailable",
+      "This browser has no secure random number generator (crypto.getRandomValues).",
+    );
+  }
+  const message = crypto.getRandomValues(new Uint8Array(32));
+  try {
+    const started = performance.now();
+    const { cipherText, sharedSecret } = IMPLEMENTATIONS[
+      params.name
+    ].encapsulate(publicKey, message);
+    const durationMs = performance.now() - started;
+    return { cipherText, sharedSecret, durationMs };
+  } finally {
+    message.fill(0);
+  }
+}
+
+export interface MlKemDecapsulation {
+  sharedSecret: Uint8Array;
+  /** Time spent in decapsulation itself, in milliseconds. */
+  durationMs: number;
+}
+
+/**
+ * Recovers the shared secret from a ciphertext with a private key, after
+ * the FIPS 203 §7.3 checks (ciphertext length, private-key length and hash).
+ *
+ * This never says whether the ciphertext was genuine. ML-KEM uses implicit
+ * rejection: a ciphertext of the right length that was altered, or made for
+ * another key, still decapsulates, to a pseudorandom secret unrelated to the
+ * sender's. Only comparing secrets shows that both sides agree.
+ */
+export function decapsulateMlKem(
+  params: MlKemParameterSet,
+  cipherText: Uint8Array,
+  secretKey: Uint8Array,
+): MlKemDecapsulation {
+  validateMlKemCiphertext(params, cipherText);
+  validateMlKemSecretKey(params, secretKey);
+  const started = performance.now();
+  const sharedSecret = IMPLEMENTATIONS[params.name].decapsulate(
+    cipherText,
+    secretKey,
+  );
+  return { sharedSecret, durationMs: performance.now() - started };
+}
+
 // dk = dk_PKE (384·k) ‖ ek (384·k + 32) ‖ H(ek) (32) ‖ z (32)
 function embeddedPublicKey(
   params: MlKemParameterSet,
@@ -331,6 +475,143 @@ export function parseMlKemSecretKey(
   const bytes = decodeMlKemKey(text, encoding);
   validateMlKemSecretKey(params, bytes);
   return bytes;
+}
+
+/** Decodes and checks a ciphertext. Throws `MlKemError`. */
+export function parseMlKemCiphertext(
+  params: MlKemParameterSet,
+  text: string,
+  encoding: MlKemKeyEncoding,
+): Uint8Array {
+  const bytes = decodeMlKemKey(text, encoding);
+  validateMlKemCiphertext(params, bytes);
+  return bytes;
+}
+
+const KIND_NAMES: Record<MlKemValueKind, string> = {
+  publicKey: "public key",
+  secretKey: "private key",
+  ciphertext: "ciphertext",
+};
+
+const KIND_LENGTH_CODES = {
+  publicKey: "public-key-length",
+  secretKey: "secret-key-length",
+  ciphertext: "ciphertext-length",
+} as const;
+
+export interface MlKemDecodedInput {
+  bytes: Uint8Array;
+  encoding: MlKemKeyEncoding;
+}
+
+/**
+ * Pasted text to bytes, taking hex or Base64, whichever gives the length
+ * this kind of value has in this parameter set. The two cannot be confused:
+ * n bytes are 2n hex digits, and those digits read as Base64 are 1.5n bytes.
+ * Throws `MlKemError` with the length found, so the message can say what
+ * was pasted.
+ */
+export function decodeMlKemInput(
+  params: MlKemParameterSet,
+  kind: MlKemValueKind,
+  text: string,
+): MlKemDecodedInput {
+  if (text.length > MAX_KEY_TEXT) {
+    throw new MlKemError(
+      "encoding",
+      "This is longer than any ML-KEM key; check what was pasted.",
+    );
+  }
+  const expected = params[LENGTH_FIELD[kind]];
+  const attempts: MlKemDecodedInput[] = [];
+  for (const encoding of ["hex", "base64"] as const) {
+    try {
+      attempts.push({ bytes: decodeMlKemKey(text, encoding), encoding });
+    } catch {
+      // Not this encoding.
+    }
+  }
+  const match = attempts.find((a) => a.bytes.length === expected);
+  for (const other of attempts) if (other !== match) other.bytes.fill(0);
+  if (match) return match;
+  if (attempts.length === 0) {
+    throw new MlKemError(
+      "encoding",
+      `This is neither hex nor Base64. Paste the ${KIND_NAMES[kind]} as one or the other.`,
+    );
+  }
+  // Hex-only text is hex; anything else decoded only as Base64.
+  const found = attempts[0].bytes.length;
+  throw new MlKemError(
+    KIND_LENGTH_CODES[kind],
+    `An ${params.name} ${KIND_NAMES[kind]} is ${expected.toLocaleString("en-US")} bytes; this is ${found.toLocaleString("en-US")} bytes as ${attempts[0].encoding === "hex" ? "hex" : "Base64"}.`,
+  );
+}
+
+export type MlKemInputInspection =
+  | { state: "empty" }
+  | {
+      state: "valid";
+      encoding: MlKemKeyEncoding;
+      /**
+       * The value's bytes for a public key or ciphertext. For a private key,
+       * the public key inside it: the private key's own bytes are zeroed
+       * as soon as they are checked.
+       */
+      bytes: Uint8Array;
+    }
+  | {
+      state: "invalid";
+      error: MlKemError;
+      /** Another parameter set this value's length belongs to, if any. */
+      otherSet?: Readonly<MlKemParameterSet>;
+    };
+
+/** Everything a key or ciphertext field can say about its text. */
+export function inspectMlKemInput(
+  params: MlKemParameterSet,
+  kind: MlKemValueKind,
+  text: string,
+): MlKemInputInspection {
+  if (!text.trim()) return { state: "empty" };
+  let decoded: MlKemDecodedInput | undefined;
+  try {
+    decoded = decodeMlKemInput(params, kind, text);
+    if (kind === "publicKey") validateMlKemPublicKey(params, decoded.bytes);
+    if (kind === "ciphertext") validateMlKemCiphertext(params, decoded.bytes);
+    if (kind === "secretKey") {
+      const publicKey = mlKemPublicKeyFromSecretKey(params, decoded.bytes);
+      decoded.bytes.fill(0);
+      return { state: "valid", encoding: decoded.encoding, bytes: publicKey };
+    }
+    return { state: "valid", encoding: decoded.encoding, bytes: decoded.bytes };
+  } catch (e) {
+    if (kind === "secretKey") decoded?.bytes.fill(0);
+    if (!(e instanceof MlKemError)) throw e;
+    return {
+      state: "invalid",
+      error: e,
+      otherSet: otherSetFor(params, kind, text),
+    };
+  }
+}
+
+function otherSetFor(
+  params: MlKemParameterSet,
+  kind: MlKemValueKind,
+  text: string,
+): Readonly<MlKemParameterSet> | undefined {
+  for (const other of ML_KEM_PARAMETER_SETS) {
+    if (other === params) continue;
+    try {
+      decodeMlKemInput(other, kind, text).bytes.fill(0);
+      return other;
+    } catch {
+      // Not this one either.
+    }
+  }
+  return undefined;
 }
 
 /** "0.42 ms", "3.1 ms", "120 ms": enough digits to compare runs. */

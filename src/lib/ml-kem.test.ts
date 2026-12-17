@@ -5,12 +5,17 @@ import {
   ml_kem1024,
 } from "@noble/post-quantum/ml-kem.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import acvpEncapDecap from "./__fixtures__/ml-kem/acvp-encap-decap.json";
 import acvp from "./__fixtures__/ml-kem/acvp-keygen.json";
 import {
+  decapsulateMlKem,
+  decodeMlKemInput,
   decodeMlKemKey,
+  encapsulateMlKem,
   encodeMlKemKey,
   formatDurationMs,
   generateMlKem,
+  inspectMlKemInput,
   ML_KEM_512,
   ML_KEM_768,
   ML_KEM_1024,
@@ -18,10 +23,15 @@ import {
   MlKemError,
   type MlKemErrorCode,
   type MlKemParameterSet,
+  mlKemEncapsulateWithMessage,
   mlKemKeyPairFromSeed,
   mlKemParameterSet,
+  mlKemParameterSetForLength,
+  mlKemPublicKeyFromSecretKey,
+  parseMlKemCiphertext,
   parseMlKemPublicKey,
   parseMlKemSecretKey,
+  validateMlKemCiphertext,
   validateMlKemKeyPair,
   validateMlKemPublicKey,
   validateMlKemSecretKey,
@@ -488,5 +498,441 @@ describe("formatDurationMs", () => {
     [-1, "—"],
   ])("formats %d", (ms, text) => {
     expect(formatDurationMs(ms)).toBe(text);
+  });
+});
+
+function encapDecapSet(params: MlKemParameterSet) {
+  const found = acvpEncapDecap.sets.find((s) => s.parameterSet === params.name);
+  if (!found) throw new Error(`No ACVP encapDecap set for ${params.name}`);
+  return found;
+}
+
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+
+describe("NIST ACVP ML-KEM encapDecap vectors (FIPS 203)", () => {
+  it("covers every parameter set of the official file", () => {
+    expect(acvpEncapDecap.source).toMatch(
+      /^https:\/\/github\.com\/usnistgov\/ACVP-Server\/blob\/[0-9a-f]{40}\/gen-val\/json-files\/ML-KEM-encapDecap-FIPS203\//,
+    );
+    expect(acvpEncapDecap.sets.map((s) => s.parameterSet)).toEqual(
+      ML_KEM_PARAMETER_SETS.map((p) => p.name),
+    );
+  });
+
+  describe.each(ML_KEM_PARAMETER_SETS)("$name", (params) => {
+    const set = encapDecapSet(params);
+
+    it.each(set.encapsulation)(
+      "encapsulates to the official ciphertext and secret (tcId $tcId)",
+      (t) => {
+        const { cipherText, sharedSecret } = mlKemEncapsulateWithMessage(
+          params,
+          fromHex(t.ek),
+          fromHex(t.m),
+        );
+        expect(cipherText).toHaveLength(params.ciphertextBytes);
+        expect(sha256(cipherText)).toBe(t.cSha256);
+        expect(hex(sharedSecret)).toBe(t.k.toLowerCase());
+      },
+    );
+
+    it.each(set.decapsulation)(
+      "decapsulates to the official secret: $reason (tcId $tcId)",
+      (t) => {
+        // A "modified ciphertext" case is not an error: implicit rejection
+        // returns a pseudorandom secret, which the vector pins down.
+        const { sharedSecret, durationMs } = decapsulateMlKem(
+          params,
+          fromHex(t.c),
+          fromHex(t.dk),
+        );
+        expect(hex(sharedSecret)).toBe(t.k.toLowerCase());
+        expect(durationMs).toBeGreaterThanOrEqual(0);
+      },
+    );
+
+    it("has both valid and modified-ciphertext decapsulation cases", () => {
+      expect(set.decapsulation.map((t) => t.reason)).toEqual([
+        "valid decapsulation",
+        "modified ciphertext",
+        "modified ciphertext",
+      ]);
+    });
+
+    it.each(set.encapsulationKeyCheck)(
+      "agrees with the public-key check: $reason (tcId $tcId)",
+      (t) => {
+        const code = errorCode(() =>
+          validateMlKemPublicKey(params, fromHex(t.ek)),
+        );
+        expect(code).toBe(t.testPassed ? undefined : "public-key-modulus");
+      },
+    );
+
+    it.each(set.decapsulationKeyCheck)(
+      "agrees with the private-key check: $reason (tcId $tcId)",
+      (t) => {
+        const code = errorCode(() =>
+          validateMlKemSecretKey(params, fromHex(t.dk)),
+        );
+        expect(code).toBe(t.testPassed ? undefined : "secret-key-hash");
+      },
+    );
+  });
+});
+
+describe.each(ML_KEM_PARAMETER_SETS)("encapsulateMlKem($name)", (params) => {
+  it("makes a ciphertext the private key turns back into the same secret", () => {
+    const { keyPair } = generateMlKem(params);
+    const sent = encapsulateMlKem(params, keyPair.publicKey);
+    expect(sent.cipherText).toHaveLength(params.ciphertextBytes);
+    expect(sent.sharedSecret).toHaveLength(params.sharedSecretBytes);
+    expect(Number.isFinite(sent.durationMs)).toBe(true);
+    const received = decapsulateMlKem(
+      params,
+      sent.cipherText,
+      keyPair.secretKey,
+    );
+    expect(received.sharedSecret).toEqual(sent.sharedSecret);
+  });
+
+  it("gives a new ciphertext and secret every time", () => {
+    const { publicKey } = sample(params);
+    const a = encapsulateMlKem(params, publicKey);
+    const b = encapsulateMlKem(params, publicKey);
+    expect(hex(a.cipherText)).not.toBe(hex(b.cipherText));
+    expect(hex(a.sharedSecret)).not.toBe(hex(b.sharedSecret));
+  });
+
+  it("refuses another parameter set's public key", () => {
+    for (const other of ML_KEM_PARAMETER_SETS) {
+      if (other === params) continue;
+      expect(
+        errorCode(() => encapsulateMlKem(params, sample(other).publicKey)),
+      ).toBe("public-key-length");
+    }
+  });
+});
+
+describe("encapsulateMlKem", () => {
+  it("draws m from crypto.getRandomValues and zeroes it", () => {
+    const { publicKey } = sample(ML_KEM_768);
+    const messages: Uint8Array[] = [];
+    const real = crypto.getRandomValues.bind(crypto);
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      const filled = real(array as Uint8Array);
+      messages.push(filled);
+      return filled;
+    });
+    encapsulateMlKem(ML_KEM_768, publicKey);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toHaveLength(32);
+    expect(messages[0].every((byte) => byte === 0)).toBe(true);
+  });
+
+  it("refuses an out-of-range public key before encapsulating", () => {
+    const key = sample(ML_KEM_768).publicKey.slice();
+    key[0] = 0xff;
+    key[1] |= 0x0f;
+    expect(errorCode(() => encapsulateMlKem(ML_KEM_768, key))).toBe(
+      "public-key-modulus",
+    );
+  });
+
+  it("refuses to run without a secure random source", () => {
+    const { publicKey } = sample(ML_KEM_768);
+    vi.stubGlobal("crypto", undefined);
+    expect(errorCode(() => encapsulateMlKem(ML_KEM_768, publicKey))).toBe(
+      "random-unavailable",
+    );
+  });
+
+  it.each([0, 31, 33])("refuses a %i-byte message m", (length) => {
+    expect(
+      errorCode(() =>
+        mlKemEncapsulateWithMessage(
+          ML_KEM_768,
+          sample(ML_KEM_768).publicKey,
+          new Uint8Array(length),
+        ),
+      ),
+    ).toBe("message-length");
+  });
+});
+
+describe("decapsulateMlKem", () => {
+  const { publicKey, secretKey } = sample(ML_KEM_768);
+  const sent = mlKemEncapsulateWithMessage(
+    ML_KEM_768,
+    publicKey,
+    new Uint8Array(32).fill(7),
+  );
+
+  it("turns a changed ciphertext into a different secret, not an error", () => {
+    for (const at of [0, 500, 1087]) {
+      const changed = sent.cipherText.slice();
+      changed[at] ^= 0x01;
+      const { sharedSecret } = decapsulateMlKem(ML_KEM_768, changed, secretKey);
+      expect(sharedSecret).toHaveLength(32);
+      expect(hex(sharedSecret)).not.toBe(hex(sent.sharedSecret));
+    }
+  });
+
+  it("gives another key's holder a different secret, not an error", () => {
+    const other = generateMlKem(ML_KEM_768).keyPair;
+    const { sharedSecret } = decapsulateMlKem(
+      ML_KEM_768,
+      sent.cipherText,
+      other.secretKey,
+    );
+    expect(hex(sharedSecret)).not.toBe(hex(sent.sharedSecret));
+  });
+
+  it.each([0, 1087, 1089, 1568])("refuses a %i-byte ciphertext", (length) => {
+    expect(
+      errorCode(() =>
+        decapsulateMlKem(ML_KEM_768, new Uint8Array(length), secretKey),
+      ),
+    ).toBe("ciphertext-length");
+  });
+
+  it("refuses a private key that fails the hash check", () => {
+    const key = secretKey.slice();
+    key[2336] ^= 0x01;
+    expect(
+      errorCode(() => decapsulateMlKem(ML_KEM_768, sent.cipherText, key)),
+    ).toBe("secret-key-hash");
+  });
+
+  it("leaves the caller's ciphertext and key unchanged", () => {
+    const cipherText = sent.cipherText.slice();
+    const key = secretKey.slice();
+    decapsulateMlKem(ML_KEM_768, cipherText, key);
+    expect(cipherText).toEqual(sent.cipherText);
+    expect(key).toEqual(secretKey);
+  });
+});
+
+describe("mlKemPublicKeyFromSecretKey", () => {
+  it.each(ML_KEM_PARAMETER_SETS)("recovers the $name public key", (params) => {
+    const { publicKey, secretKey } = sample(params);
+    const recovered = mlKemPublicKeyFromSecretKey(params, secretKey);
+    expect(recovered).toEqual(publicKey);
+    // A copy: wiping the private key does not touch it.
+    const copy = secretKey.slice();
+    const fromCopy = mlKemPublicKeyFromSecretKey(params, copy);
+    copy.fill(0);
+    expect(fromCopy).toEqual(publicKey);
+  });
+
+  it("refuses a damaged private key", () => {
+    const key = sample(ML_KEM_768).secretKey.slice();
+    key[2336] ^= 0x01;
+    expect(errorCode(() => mlKemPublicKeyFromSecretKey(ML_KEM_768, key))).toBe(
+      "secret-key-hash",
+    );
+  });
+});
+
+describe("mlKemParameterSetForLength", () => {
+  it.each([
+    ["publicKey", 800, "ML-KEM-512"],
+    ["publicKey", 1184, "ML-KEM-768"],
+    ["publicKey", 1568, "ML-KEM-1024"],
+    ["secretKey", 1632, "ML-KEM-512"],
+    ["secretKey", 2400, "ML-KEM-768"],
+    ["secretKey", 3168, "ML-KEM-1024"],
+    ["ciphertext", 768, "ML-KEM-512"],
+    ["ciphertext", 1088, "ML-KEM-768"],
+    ["ciphertext", 1568, "ML-KEM-1024"],
+  ] as const)("names the set of a %s of %i bytes", (kind, length, name) => {
+    expect(mlKemParameterSetForLength(kind, length)?.name).toBe(name);
+  });
+
+  it.each([
+    ["publicKey", 1088],
+    ["secretKey", 1184],
+    ["ciphertext", 800],
+    ["ciphertext", 0],
+  ] as const)("names none for a %s of %i bytes", (kind, length) => {
+    expect(mlKemParameterSetForLength(kind, length)).toBeUndefined();
+  });
+});
+
+describe("ciphertext parsing", () => {
+  const sent = encapsulateMlKem(ML_KEM_768, sample(ML_KEM_768).publicKey);
+
+  it.each(["hex", "base64"] as const)("round-trips as %s", (enc) => {
+    expect(
+      parseMlKemCiphertext(
+        ML_KEM_768,
+        encodeMlKemKey(sent.cipherText, enc),
+        enc,
+      ),
+    ).toEqual(sent.cipherText);
+  });
+
+  it("refuses a ciphertext of another parameter set", () => {
+    expect(
+      errorCode(() => validateMlKemCiphertext(ML_KEM_512, sent.cipherText)),
+    ).toBe("ciphertext-length");
+  });
+});
+
+describe("decodeMlKemInput", () => {
+  const { publicKey, secretKey } = sample(ML_KEM_768);
+  const sent = encapsulateMlKem(ML_KEM_768, publicKey);
+
+  it.each([
+    ["publicKey", publicKey],
+    ["secretKey", secretKey],
+    ["ciphertext", sent.cipherText],
+  ] as const)("takes a %s as hex or Base64", (kind, bytes) => {
+    for (const encoding of ["hex", "base64"] as const) {
+      const decoded = decodeMlKemInput(
+        ML_KEM_768,
+        kind,
+        encodeMlKemKey(bytes, encoding),
+      );
+      expect(decoded.encoding).toBe(encoding);
+      expect(decoded.bytes).toEqual(bytes);
+    }
+  });
+
+  it("takes uppercase hex with line breaks", () => {
+    const text = encodeMlKemKey(publicKey, "hex")
+      .toUpperCase()
+      .replace(/(.{64})/g, "$1\n");
+    expect(decodeMlKemInput(ML_KEM_768, "publicKey", text).bytes).toEqual(
+      publicKey,
+    );
+  });
+
+  it("says how long a wrong-size value is, in the encoding it parsed as", () => {
+    const short = encodeMlKemKey(publicKey.subarray(0, 100), "hex");
+    expect(() => decodeMlKemInput(ML_KEM_768, "publicKey", short)).toThrow(
+      "An ML-KEM-768 public key is 1,184 bytes; this is 100 bytes as hex.",
+    );
+    const b64 = encodeMlKemKey(sent.cipherText.subarray(0, 99), "base64");
+    expect(() => decodeMlKemInput(ML_KEM_768, "ciphertext", b64)).toThrow(
+      "An ML-KEM-768 ciphertext is 1,088 bytes; this is 99 bytes as Base64.",
+    );
+    expect(
+      errorCode(() => decodeMlKemInput(ML_KEM_768, "secretKey", short)),
+    ).toBe("secret-key-length");
+  });
+
+  it("refuses text that is neither hex nor Base64", () => {
+    expect(
+      errorCode(() => decodeMlKemInput(ML_KEM_768, "publicKey", "not a key!")),
+    ).toBe("encoding");
+  });
+
+  it("refuses text longer than any key before decoding it", () => {
+    expect(() =>
+      decodeMlKemInput(ML_KEM_768, "publicKey", "0".repeat(20_000)),
+    ).toThrow(/longer than any ML-KEM key/);
+  });
+});
+
+describe("inspectMlKemInput", () => {
+  const { publicKey, secretKey } = sample(ML_KEM_768);
+
+  it("reports empty text as empty", () => {
+    expect(inspectMlKemInput(ML_KEM_768, "publicKey", "  \n")).toEqual({
+      state: "empty",
+    });
+  });
+
+  it("returns a valid public key's bytes and encoding", () => {
+    const result = inspectMlKemInput(
+      ML_KEM_768,
+      "publicKey",
+      encodeMlKemKey(publicKey, "base64"),
+    );
+    expect(result).toEqual({
+      state: "valid",
+      encoding: "base64",
+      bytes: publicKey,
+    });
+  });
+
+  it("returns the public key inside a private key, never the private key", () => {
+    const result = inspectMlKemInput(
+      ML_KEM_768,
+      "secretKey",
+      encodeMlKemKey(secretKey, "hex"),
+    );
+    expect(result.state).toBe("valid");
+    if (result.state === "valid") expect(result.bytes).toEqual(publicKey);
+  });
+
+  it("zeroes the private key bytes it decoded", () => {
+    const decoded: Uint8Array[] = [];
+    const real = Uint8Array.prototype.fill;
+    vi.spyOn(Uint8Array.prototype, "fill").mockImplementation(function (
+      this: Uint8Array,
+      ...args: Parameters<Uint8Array["fill"]>
+    ) {
+      if (this.length === 2400) decoded.push(this);
+      return real.apply(this, args);
+    });
+    inspectMlKemInput(
+      ML_KEM_768,
+      "secretKey",
+      encodeMlKemKey(secretKey, "hex"),
+    );
+    expect(decoded.length).toBeGreaterThan(0);
+    for (const bytes of decoded) {
+      expect(bytes.every((byte) => byte === 0)).toBe(true);
+    }
+  });
+
+  it("names the parameter set a wrong-size value belongs to", () => {
+    const other = sample(ML_KEM_1024);
+    for (const [kind, bytes] of [
+      ["publicKey", other.publicKey],
+      ["secretKey", other.secretKey],
+    ] as const) {
+      const result = inspectMlKemInput(
+        ML_KEM_768,
+        kind,
+        encodeMlKemKey(bytes, "hex"),
+      );
+      expect(result.state).toBe("invalid");
+      if (result.state === "invalid") {
+        expect(result.otherSet).toBe(ML_KEM_1024);
+      }
+    }
+  });
+
+  it("names no other set when the length fits none", () => {
+    const result = inspectMlKemInput(ML_KEM_768, "publicKey", "00ff");
+    expect(result.state).toBe("invalid");
+    if (result.state === "invalid") expect(result.otherSet).toBeUndefined();
+  });
+
+  it("reports the FIPS 203 checks", () => {
+    const badKey = publicKey.slice();
+    badKey[0] = 0xff;
+    badKey[1] |= 0x0f;
+    const bad = inspectMlKemInput(
+      ML_KEM_768,
+      "publicKey",
+      encodeMlKemKey(badKey, "hex"),
+    );
+    expect(bad.state === "invalid" && bad.error.code).toBe(
+      "public-key-modulus",
+    );
+    const damaged = secretKey.slice();
+    damaged[2336] ^= 1;
+    const hashFail = inspectMlKemInput(
+      ML_KEM_768,
+      "secretKey",
+      encodeMlKemKey(damaged, "hex"),
+    );
+    expect(hashFail.state === "invalid" && hashFail.error.code).toBe(
+      "secret-key-hash",
+    );
   });
 });
