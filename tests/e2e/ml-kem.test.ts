@@ -15,7 +15,7 @@ const ROUTE = "/tools/pqc/ml-kem-keygen";
  * Node), the private key stays off the page until Reveal, and no key reaches
  * the network, the URL or storage.
  */
-describe("ML-KEM-768 key generator", () => {
+describe("ML-KEM key generator", () => {
   let server: RunningServer;
   let browser: Browser;
   let page: Page;

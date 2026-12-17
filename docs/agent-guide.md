@@ -277,10 +277,25 @@ In the same change:
 ### 3.10 Validate
 
 ```bash
-pnpm lint && pnpm test:run && pnpm typecheck && pnpm build && pnpm test:e2e
+pnpm lint && pnpm test:run && pnpm typecheck && pnpm build
+pnpm test:e2e tests/e2e/<tool>.test.ts tests/e2e/filled-state-*.test.ts \
+  tests/e2e/toolbar-overflow.test.ts -t "ml-kem|ML-KEM"
 ```
 
-All five must pass; `test:e2e` needs the build from the step before it.
+The first four always run and must pass. Locally, run only the browser
+tests the change affects: the tool's dedicated file (if it has one) and the
+shared filled-state and toolbar suites, filtered by `-t` to a pattern that
+matches both the tool's route (the shared suites name tests by route) and
+its dedicated file's test names (`-t` filters every file listed). The
+example is the ML-KEM key generator's. That takes seconds; the whole suite
+takes over ten minutes.
+`test:e2e` needs the build from the step before it.
+
+Run the full `pnpm test:e2e` when the change reaches shared code (scaffold,
+field components, hooks, `globals.css`, the registry's shape, layout or
+navigation), or when asked. CI runs the full suite on every push to
+`preview`, so it must be green there before the change is done. Say in the
+report which browser tests ran locally and which were left to CI.
 
 ---
 
@@ -591,4 +606,6 @@ A change is done when all of these hold:
 - [ ] e2e fixture (or dedicated test) drives it to a real result
 - [ ] `last-modified.ts` bumped where visible content changed
 - [ ] Docs updated: tool-catalog, architecture rule lists, privacy if relevant
-- [ ] `pnpm lint && pnpm test:run && pnpm typecheck && pnpm build && pnpm test:e2e` green
+- [ ] `pnpm lint && pnpm test:run && pnpm typecheck && pnpm build` green, the
+      affected browser tests green locally (§3.10), and the full e2e suite
+      green in CI
