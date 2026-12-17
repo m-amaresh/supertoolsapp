@@ -152,7 +152,7 @@ export default function QrCodeGenerator() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-4">
+        <ToolBody>
           <section>
             <ToolFieldHeader label="Text or URL" htmlFor="qr-input">
               <InputActions

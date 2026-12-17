@@ -126,7 +126,7 @@ export function ToolStatusStack({ children, className }: ToolStatusStackProps) {
   return (
     <div
       data-slot="tool-status-stack"
-      className={cn("peer mx-4 mt-4 space-y-2 empty:hidden", className)}
+      className={cn("mx-4 mt-4 space-y-2 empty:hidden", className)}
     >
       {children}
     </div>
@@ -139,7 +139,9 @@ export function ToolBody({ children, className }: ToolBodyProps) {
   return (
     <div
       className={cn(
-        "space-y-4 p-4 [&.grid]:space-y-0 peer-[[data-slot=tool-status-stack]:not(:empty)]:pt-0",
+        // The status stack hides itself when empty, so the body keeps its
+        // own top padding: an alert never touches the first field or button.
+        "space-y-4 p-4 [&.grid]:space-y-0",
         className,
       )}
     >

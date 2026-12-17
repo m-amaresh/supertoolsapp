@@ -163,7 +163,7 @@ export default function CidrCalculator() {
           )}
         </ToolStatusStack>
 
-        <ToolBody className="pt-4">
+        <ToolBody>
           <section>
             <ToolFieldHeader
               label={mode === "split" ? "Parent CIDR" : "CIDR or IP Address"}
