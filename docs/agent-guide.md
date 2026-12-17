@@ -146,7 +146,7 @@ Fix the code, not the check. Adding an allowlist entry is a core change.
 - **Split or stacked?** (Rule 2.) Split (`ToolSplitBody` + two `ToolPane`s)
   when one text becomes another text. Stacked when the output is a set of
   values the user picks from.
-- **Which category?** One of the eight `SidebarToolCategory` values. Adding a
+- **Which category?** One of the nine `SidebarToolCategory` values. Adding a
   category is an architecture change (new hub page, sitemap entry, lastmod,
   search) — ask first.
 - **What are the limits?** Input size cap, file size cap, count ranges, and
@@ -179,7 +179,7 @@ Add one `ToolDefinition` in its category block:
 | `href`            | `/tools/<folder>/<slug>`, kebab-case slug.                                                                                                            |
 | `available`       | `true` only when the page is complete; `false` hides it from sitemap, search, nav.                                                                    |
 | `featured`        | Whether it appears in featured lists.                                                                                                                 |
-| `sidebarCategory` | One of the eight categories.                                                                                                                          |
+| `sidebarCategory` | One of the nine categories.                                                                                                                           |
 | `sidebarLabel`    | Short label for the sidebar ("JSON", "Password Remover").                                                                                             |
 | `sidebarOrder`    | Next integer in that category; do not reshuffle others without reason.                                                                                |
 | `icon`            | A `ToolIconKey`. A new key also needs an entry in `iconByKey` in `ToolIcon.tsx`, imported per-icon from `@fortawesome/free-solid-svg-icons/<faName>`. |
@@ -523,7 +523,12 @@ pass, you have broken the site — fix the page instead.
 - No logging of payloads, secrets or file contents (console or analytics).
 - Crypto uses Web Crypto or audited libraries already in the tree
   (`@noble/hashes`); random values come from `crypto.getRandomValues`, never
-  `Math.random`.
+  `Math.random`. One owner-approved exception: `@noble/post-quantum`, pinned
+  to an exact version, for ML-KEM until browsers ship it in Web Crypto. It is
+  self-audited only, so every tool using it says so in its footnote and FAQ,
+  keeps its logic in `src/lib/ml-kem.ts`, and tests against NIST ACVP
+  vectors. Review its release notes on every bump (Dependabot proposes
+  them with the production group); never widen the pin to a range.
 - Parsers of untrusted input bound their work (entity expansion, recursion
   depth, regex time via worker, input size).
 - Claims in UI and FAQ about encryption, signatures and verification must
