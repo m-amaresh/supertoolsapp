@@ -2,6 +2,7 @@ import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { faAlignLeft } from "@fortawesome/free-solid-svg-icons/faAlignLeft";
 import { faArrowDownAZ } from "@fortawesome/free-solid-svg-icons/faArrowDownAZ";
 import { faAsterisk } from "@fortawesome/free-solid-svg-icons/faAsterisk";
+import { faAtom } from "@fortawesome/free-solid-svg-icons/faAtom";
 import { faCalculator } from "@fortawesome/free-solid-svg-icons/faCalculator";
 import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays";
 import { faCalendarWeek } from "@fortawesome/free-solid-svg-icons/faCalendarWeek";
@@ -89,6 +90,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   mobileScreen: faMobileScreenButton,
   earthAmericas: faEarthAmericas,
   calendarWeek: faCalendarWeek,
+  atom: faAtom,
 };
 
 export function ToolIcon({

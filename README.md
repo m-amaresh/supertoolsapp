@@ -14,7 +14,7 @@
 
 A fast, privacy-first suite of developer utilities that run entirely in your browser. Tool inputs and files stay on your device.
 
-- **52 tools** across generators, encoding, crypto, PDF, data, text, network and time — see the [Tool Catalog](docs/tool-catalog.md)
+- **53 tools** across generators, encoding, crypto, post-quantum crypto, PDF, data, text, network and time — see the [Tool Catalog](docs/tool-catalog.md)
 - **Client-side processing** — text, files, tokens and secrets are transformed locally, never sent to a server ([how](docs/privacy.md))
 - **One consistent UI** — every tool follows the same layout and interaction rules
 

@@ -70,6 +70,16 @@ const ALIASES: Record<string, string[]> = {
     "one time password",
     "otpauth",
   ],
+  "/tools/pqc/ml-kem-keygen": [
+    "kyber",
+    "crystals kyber",
+    "mlkem",
+    "fips 203",
+    "pqc",
+    "post quantum",
+    "quantum safe",
+    "kem",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

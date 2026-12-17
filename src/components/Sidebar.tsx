@@ -129,7 +129,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
             {sidebarToolGroups.map((category) => (
               <div key={category.name}>
                 {/* Not a heading: these caption a navigation list, and as <h3>
-                    they put eight entries ahead of the page's <h1> in every
+                    they put nine entries ahead of the page's <h1> in every
                     screen reader's heading outline. */}
                 <div
                   id={`nav-group-${category.slug}`}

@@ -2,6 +2,7 @@ export type SidebarToolCategory =
   | "Generators"
   | "Encode / Decode"
   | "Crypto"
+  | "Post-Quantum Crypto"
   | "PDF"
   | "Data"
   | "Text"
@@ -51,7 +52,8 @@ export type ToolIconKey =
   | "droplet"
   | "mobileScreen"
   | "earthAmericas"
-  | "calendarWeek";
+  | "calendarWeek"
+  | "atom";
 
 export interface ToolDefinition {
   name: string;
@@ -279,6 +281,19 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "TOTP / 2FA",
     sidebarOrder: 7,
     icon: "mobileScreen",
+  },
+
+  // ── Post-Quantum Crypto ──
+  {
+    name: "ML-KEM-768 Key Generator",
+    description: "Generate post-quantum ML-KEM (Kyber) key pairs",
+    href: "/tools/pqc/ml-kem-keygen",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "ML-KEM-768 Keys",
+    sidebarOrder: 1,
+    icon: "atom",
   },
 
   // ── PDF ──
@@ -691,6 +706,13 @@ export const toolCategories: ToolCategoryPage[] = [
     heading: "Crypto Tools",
     description:
       "Hash and checksum data, encrypt with AES-GCM, sign and verify with RSA and JWT, inspect TLS certificates and generate TOTP 2FA codes, all in your browser.",
+  },
+  {
+    name: "Post-Quantum Crypto",
+    slug: "post-quantum",
+    heading: "Post-Quantum Cryptography Tools",
+    description:
+      "Generate ML-KEM-768 (FIPS 203, formerly Kyber) key pairs for quantum-resistant key exchange, entirely in your browser with nothing uploaded.",
   },
   {
     name: "PDF",

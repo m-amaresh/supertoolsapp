@@ -50,6 +50,9 @@ describe("searchTools", () => {
     ["json", "/tools/data/json"],
     ["merge pdf", "/tools/pdf/merge"],
     ["x509", "/tools/encode/tls-cert"],
+    ["kyber", "/tools/pqc/ml-kem-keygen"],
+    ["post-quantum key", "/tools/pqc/ml-kem-keygen"],
+    ["ml-kem", "/tools/pqc/ml-kem-keygen"],
   ])("ranks %s to %s first", (query, href) => {
     expect(top(query)).toBe(href);
   });

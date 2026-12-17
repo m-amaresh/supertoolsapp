@@ -13,6 +13,7 @@ Examples include:
 - JSON, YAML, CSV, and diff input
 - tokens, secrets, ciphertext, and passphrases, including TOTP (2FA) secrets
 - generated passwords, passphrases, UUIDs and Nano IDs (the passphrase wordlist is a script chunk served from this origin, fetched when Passphrase mode is first chosen; which words you get is never sent anywhere)
+- generated ML-KEM-768 key pairs: the private key is not rendered until Reveal, has no Copy button, leaves the page only through an explicit Download, and its bytes are zeroed on Clear both, a new Generate or leaving the tool (text copies the browser makes cannot be wiped)
 - PDF files, the passwords used to unlock or protect them, and the documents merged or split
 
 ## What This Promise Does Mean

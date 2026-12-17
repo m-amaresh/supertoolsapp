@@ -86,6 +86,7 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/ids/uuid", action: "Generate" },
   { route: "/tools/ids/password", action: "Generate" },
   { route: "/tools/text/lorem", action: "Generate" },
+  { route: "/tools/pqc/ml-kem-keygen", action: "Generate" },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

@@ -327,6 +327,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "authenticator code online",
     "otpauth",
   ],
+  "/tools/pqc/ml-kem-keygen": [
+    "ml-kem key generator",
+    "kyber key pair generator",
+    "post-quantum key generator",
+    "ml-kem-768 public key",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2467,6 +2473,59 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Why is my secret key refused?",
         answer:
           "A secret key is Base32: the letters A to Z and the digits 2 to 7, with spaces, hyphens, padding and lowercase allowed. Any other character is refused, and so is a key with a length no Base32 encoder produces, which usually means a character was missed when copying it. If the last character carries bits past the key's final byte, they are ignored, as authenticator apps do, and the tool says so. Input over 2,048 characters is not read.",
+      },
+    ],
+  },
+  "/tools/pqc/ml-kem-keygen": {
+    about:
+      "Generate an ML-KEM-768 key pair in your browser. ML-KEM, the Module-Lattice-Based Key-Encapsulation Mechanism, is the post-quantum algorithm NIST standardised in FIPS 203 (August 2024) from CRYSTALS-Kyber, for agreeing a shared secret that a future quantum computer cannot recover. ML-KEM-768 is the middle parameter set, NIST security category 3, and the one hybrid TLS key exchange (X25519MLKEM768) uses. The tool creates the 1,184-byte public (encapsulation) key and the 2,400-byte private (decapsulation) key as raw FIPS 203 bytes in hex or Base64, checks both, and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
+    howToUse: [
+      "Choose Hex or Base64 for the key encoding.",
+      "Click Generate to create a key pair; click it again for a new one.",
+      "Click Copy to copy the public key.",
+      "Click Reveal to see the private key, or Download to save it as a file.",
+      "Click Clear both to discard the keys when you are done.",
+    ],
+    items: [
+      {
+        question: "What is ML-KEM-768 used for?",
+        answer:
+          "A key-encapsulation mechanism lets two parties agree on a shared secret. Anyone with the public key can encapsulate a fresh 32-byte secret into a 1,088-byte ciphertext, and only the holder of the private key can decapsulate it; the secret then keys symmetric encryption such as AES-GCM. Browsers and servers already pair ML-KEM-768 with X25519 in TLS 1.3 to protect traffic recorded today from decryption by a future quantum computer. This tool only generates keys: it does not encapsulate or decapsulate.",
+      },
+      {
+        question: "Is ML-KEM the same as Kyber?",
+        answer:
+          "ML-KEM is the standardised form of CRYSTALS-Kyber, but not identical to it. FIPS 203 changed key generation and how the shared secret is derived, so keys and ciphertexts from Kyber round 3 code do not interoperate with ML-KEM. Use ML-KEM for anything new.",
+      },
+      {
+        question: "What is in the 2,400-byte private key?",
+        answer:
+          "It is the FIPS 203 expanded decapsulation key: the 1,152-byte encoded secret vector, a copy of the 1,184-byte public key, the 32-byte SHA3-256 hash of that public key, and a 32-byte secret value z used when a ciphertext is rejected. The public key can therefore always be recovered from the private key. Some formats store only the 64-byte seed the pair was derived from instead; this tool does not show that seed and zeroes it once the keys exist.",
+      },
+      {
+        question: "Which formats can I export?",
+        answer:
+          "Raw FIPS 203 key bytes, as lowercase hex or as standard Base64 with padding (RFC 4648). They are not wrapped in PEM, SPKI, PKCS#8 or JWK. Copy puts the public key on the clipboard; Download saves the private key as a text file in the encoding you chose.",
+      },
+      {
+        question: "How are the keys checked?",
+        answer:
+          "Before a key pair is shown, the public key must be exactly 1,184 bytes and the private key exactly 2,400 bytes; every coefficient of the public key must be below the modulus 3,329 (the FIPS 203 modulus check); the hash stored in the private key must match the public key inside it (the FIPS 203 hash check); and that embedded public key must equal the one shown. The key generation is tested against all 25 ML-KEM-768 key-generation vectors from NIST's ACVP server.",
+      },
+      {
+        question: "Can I use these keys in production?",
+        answer:
+          "Treat them as test keys. @noble/post-quantum is MIT-licensed and passes NIST's test vectors, but by its own account it has been self-audited, not independently audited, and as pure JavaScript it makes no constant-time guarantee. It is not a FIPS 140-3 validated module. A web page also cannot protect a key from browser extensions, malware or anyone who can see your screen. Generate production keys inside the system that will use them, with a vetted implementation or a hardware security module.",
+      },
+      {
+        question: "Are the keys sent or stored anywhere?",
+        answer:
+          "No. Keys are generated in this tab and are never sent, logged or saved, and generating them makes no network request. The private key is not put on the page until you click Reveal, and it has no Copy button, so it does not land in clipboard history by accident. Analytics, where enabled, record page visits and which tool was used, never key material. Clear both, a new Generate or leaving the tool zeroes the private key bytes, but a web page cannot wipe the text copies the browser makes, so close the tab when you are done.",
+      },
+      {
+        question: "Why does the generation time vary?",
+        answer:
+          "The time covers key generation alone, measured with performance.now(). Browsers coarsen that timer to blunt timing attacks, and early runs include the JavaScript engine warming up, so later runs are usually faster and very short times show as multiples of the browser's timer step.",
       },
     ],
   },

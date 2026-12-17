@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-52 public tools
+53 public tools
 
 ## Routes by Category
 
@@ -48,6 +48,10 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/encode/jwt-verify`
 - `/tools/encode/tls-cert`
 - `/tools/encode/totp`
+
+### Post-Quantum Crypto (`/tools/category/post-quantum`)
+
+- `/tools/pqc/ml-kem-keygen`
 
 ### PDF (`/tools/category/pdf`)
 
