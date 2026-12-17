@@ -17,6 +17,7 @@ import {
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
+  ToolOutdatedNote,
 } from "@/components/tool/ToolFields";
 import {
   ToolBody,
@@ -36,10 +37,13 @@ import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import {
   encodeMlKemKey,
   formatDurationMs,
-  generateMlKem768,
-  ML_KEM_768,
+  generateMlKem,
+  ML_KEM_PARAMETER_SETS,
   type MlKemKeyEncoding,
   type MlKemKeyPair,
+  type MlKemParameterSet,
+  type MlKemParameterSetName,
+  mlKemParameterSet,
   wipeMlKemKeyPair,
 } from "@/lib/ml-kem";
 import { toolName } from "@/lib/tools";
@@ -51,13 +55,29 @@ const ENCODING_LABELS: Record<MlKemKeyEncoding, string> = {
   base64: "Base64",
 };
 
+const PARAMETER_SET_OPTIONS = ML_KEM_PARAMETER_SETS.map(({ name }) => ({
+  value: name,
+  // "512" rather than "ML-KEM-512": three full names do not fit at 375px,
+  // and the group label already says ML-KEM.
+  label: name.slice("ML-KEM-".length),
+}));
+
 const bytes = (n: number) => `${n.toLocaleString("en-US")} bytes`;
+
+interface Generated {
+  params: Readonly<MlKemParameterSet>;
+  keyPair: MlKemKeyPair;
+  durationMs: number;
+}
 
 export default function MlKemKeyGenerator() {
   const [announcement, announce] = useAnnouncer();
+  const [paramsName, setParamsName] =
+    useState<MlKemParameterSetName>("ML-KEM-768");
   const [encoding, setEncoding] = useState<MlKemKeyEncoding>("hex");
-  const [keyPair, setKeyPair] = useState<MlKemKeyPair | null>(null);
-  const [durationMs, setDurationMs] = useState(0);
+  // The pair on screen keeps the parameter set it was made with, so picking
+  // another set afterwards cannot relabel keys it did not make.
+  const [generated, setGenerated] = useState<Generated | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultRef, focusResultOnNextRender] =
@@ -65,6 +85,11 @@ export default function MlKemKeyGenerator() {
   const generateRef = useRef<HTMLButtonElement>(null);
   // Blob URLs holding an exported private key, until they are revoked.
   const downloads = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const selected = mlKemParameterSet(paramsName);
+  const keyPair = generated?.keyPair ?? null;
+  const shown = generated?.params ?? selected;
+  const outdated = generated !== null && generated.params !== selected;
 
   // A replaced, cleared or abandoned private key is zeroed. Text copies the
   // browser made (the encoded string, the revealed field) cannot be, which
@@ -100,27 +125,26 @@ export default function MlKemKeyGenerator() {
   const generate = useCallback(() => {
     setError(null);
     try {
-      const generation = generateMlKem768();
-      setKeyPair(generation.keyPair);
-      setDurationMs(generation.durationMs);
+      const generation = generateMlKem(selected);
+      setGenerated({ params: selected, ...generation });
       setRevealed(false);
       focusResultOnNextRender();
       announce(
-        `ML-KEM-768 key pair generated in ${formatDurationMs(generation.durationMs)}.`,
+        `${selected.name} key pair generated in ${formatDurationMs(generation.durationMs)}.`,
       );
     } catch (e) {
-      setKeyPair(null);
+      setGenerated(null);
       announce("");
       setError(
         e instanceof Error ? e.message : "Failed to generate a key pair.",
       );
     }
-  }, [announce, focusResultOnNextRender]);
+  }, [announce, focusResultOnNextRender, selected]);
 
   useRunShortcut(generate);
 
   const clear = useCallback(() => {
-    setKeyPair(null);
+    setGenerated(null);
     setRevealed(false);
     setError(null);
     announce("");
@@ -129,12 +153,12 @@ export default function MlKemKeyGenerator() {
   }, [announce]);
 
   const downloadSecretKey = useCallback(() => {
-    if (!keyPair) return;
-    const text = `${encodeMlKemKey(keyPair.secretKey, encoding)}\n`;
+    if (!generated) return;
+    const text = `${encodeMlKemKey(generated.keyPair.secretKey, encoding)}\n`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `ml-kem-768-private-key-${encoding}.txt`;
+    link.download = `${generated.params.name.toLowerCase()}-private-key-${encoding}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -146,31 +170,40 @@ export default function MlKemKeyGenerator() {
         pending.delete(url);
       }, 1000),
     );
-  }, [encoding, keyPair]);
+  }, [encoding, generated]);
 
   return (
     <ToolPage>
       <ToolHeader
         title={toolName(TOOL_PATH)}
-        description="Generate an ML-KEM-768 (FIPS 203) post-quantum key pair in your browser"
+        description="Generate an ML-KEM-512, ML-KEM-768 or ML-KEM-1024 (FIPS 203) post-quantum key pair in your browser"
       />
 
       <ToolCard>
         <ToolOptionsBar
           primary={
-            <ToolbarGroup label="Key Encoding">
+            <ToolbarGroup label="ML-KEM">
               <SegmentedControl
-                value={encoding}
-                onChange={setEncoding}
-                ariaLabel="Key encoding"
-                options={[
-                  { value: "hex", label: ENCODING_LABELS.hex },
-                  { value: "base64", label: ENCODING_LABELS.base64 },
-                ]}
+                value={paramsName}
+                onChange={setParamsName}
+                ariaLabel="ML-KEM parameter set"
+                options={PARAMETER_SET_OPTIONS}
               />
             </ToolbarGroup>
           }
-        />
+        >
+          <ToolbarGroup label="Key Encoding">
+            <SegmentedControl
+              value={encoding}
+              onChange={setEncoding}
+              ariaLabel="Key encoding"
+              options={[
+                { value: "hex", label: ENCODING_LABELS.hex },
+                { value: "base64", label: ENCODING_LABELS.base64 },
+              ]}
+            />
+          </ToolbarGroup>
+        </ToolOptionsBar>
 
         <ToolStatusStack>
           {error && (
@@ -178,19 +211,22 @@ export default function MlKemKeyGenerator() {
               <span>{error}</span>
             </AlertBox>
           )}
-          {keyPair && (
+          {generated && (
             <AlertBox variant="success" role="presentation">
               <span>
-                Key pair generated in {formatDurationMs(durationMs)}. Sizes
-                checked: {bytes(ML_KEM_768.publicKeyBytes)} public,{" "}
-                {bytes(ML_KEM_768.secretKeyBytes)} private.
+                {generated.params.name} key pair generated in{" "}
+                {formatDurationMs(generated.durationMs)}. Sizes checked:{" "}
+                {bytes(generated.params.publicKeyBytes)} public,{" "}
+                {bytes(generated.params.secretKeyBytes)} private.
               </span>
             </AlertBox>
           )}
         </ToolStatusStack>
 
         <ToolBody>
-          <ToolActions hint="Each pair starts from 64 fresh random bytes from crypto.getRandomValues">
+          <ToolActions
+            hint={`NIST security category ${selected.securityCategory}. Each pair starts from 64 fresh random bytes from crypto.getRandomValues.`}
+          >
             <Button
               ref={generateRef}
               type="button"
@@ -205,7 +241,7 @@ export default function MlKemKeyGenerator() {
               Generate
               <RunShortcutHint />
             </Button>
-            {keyPair && (
+            {generated && (
               <ToolAction icon={faXmark} onClick={clear}>
                 Clear both
               </ToolAction>
@@ -215,12 +251,21 @@ export default function MlKemKeyGenerator() {
           {keyPair ? (
             <>
               <section>
-                <ToolFieldHeader label="Public Key" htmlFor="ml-kem-public-key">
+                <ToolFieldHeader
+                  label={`${shown.name} Public Key`}
+                  htmlFor="ml-kem-public-key"
+                >
                   <ToolMeta>
                     Encapsulation key · {bytes(keyPair.publicKey.length)}
                   </ToolMeta>
                   <CopyButton text={publicKeyText} />
                 </ToolFieldHeader>
+                {outdated && (
+                  <ToolOutdatedNote>
+                    The parameter set changed after this pair was generated.
+                    Generate again to make an {selected.name} pair.
+                  </ToolOutdatedNote>
+                )}
                 <Textarea
                   id="ml-kem-public-key"
                   ref={resultRef}
@@ -235,7 +280,7 @@ export default function MlKemKeyGenerator() {
 
               <section>
                 <ToolFieldHeader
-                  label="Private Key"
+                  label={`${shown.name} Private Key`}
                   htmlFor={revealed ? "ml-kem-private-key" : undefined}
                 >
                   <ToolMeta>
@@ -271,7 +316,7 @@ export default function MlKemKeyGenerator() {
             </>
           ) : (
             <ToolEmptyState icon={faAtom}>
-              Click Generate to create an ML-KEM-768 key pair
+              Click Generate to create an {selected.name} key pair
             </ToolEmptyState>
           )}
         </ToolBody>

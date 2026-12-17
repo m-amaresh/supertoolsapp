@@ -1,21 +1,30 @@
 import { createHash } from "node:crypto";
-import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import {
+  ml_kem512,
+  ml_kem768,
+  ml_kem1024,
+} from "@noble/post-quantum/ml-kem.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import acvp from "./__fixtures__/ml-kem/acvp-keygen-768.json";
+import acvp from "./__fixtures__/ml-kem/acvp-keygen.json";
 import {
   decodeMlKemKey,
   encodeMlKemKey,
   formatDurationMs,
-  generateMlKem768,
+  generateMlKem,
+  ML_KEM_512,
   ML_KEM_768,
+  ML_KEM_1024,
+  ML_KEM_PARAMETER_SETS,
   MlKemError,
   type MlKemErrorCode,
-  mlKem768KeyPairFromSeed,
-  parseMlKem768PublicKey,
-  parseMlKem768SecretKey,
-  validateMlKem768KeyPair,
-  validateMlKem768PublicKey,
-  validateMlKem768SecretKey,
+  type MlKemParameterSet,
+  mlKemKeyPairFromSeed,
+  mlKemParameterSet,
+  parseMlKemPublicKey,
+  parseMlKemSecretKey,
+  validateMlKemKeyPair,
+  validateMlKemPublicKey,
+  validateMlKemSecretKey,
   wipeMlKemKeyPair,
 } from "./ml-kem";
 
@@ -33,80 +42,131 @@ function errorCode(run: () => unknown): MlKemErrorCode | undefined {
   return undefined;
 }
 
-// One fixed key pair for the structural tests: ACVP tcId 26.
-const SAMPLE = mlKem768KeyPairFromSeed(
-  fromHex(acvp.full[0].d + acvp.full[0].z),
-);
+const LIBRARY = {
+  "ML-KEM-512": ml_kem512,
+  "ML-KEM-768": ml_kem768,
+  "ML-KEM-1024": ml_kem1024,
+} as const;
+
+function group(params: MlKemParameterSet) {
+  const found = acvp.groups.find((g) => g.parameterSet === params.name);
+  if (!found) throw new Error(`No ACVP group for ${params.name}`);
+  return found;
+}
+
+/** One fixed key pair per parameter set: the first ACVP case. */
+function sample(params: MlKemParameterSet) {
+  const t = group(params).full[0];
+  return mlKemKeyPairFromSeed(params, fromHex(t.d + t.z));
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe("parameter set", () => {
-  it("matches FIPS 203 Table 3 and the library", () => {
-    expect(ML_KEM_768.publicKeyBytes).toBe(384 * ML_KEM_768.k + 32);
-    expect(ML_KEM_768.secretKeyBytes).toBe(768 * ML_KEM_768.k + 96);
-    expect(ML_KEM_768).toMatchObject({
-      publicKeyBytes: 1184,
-      secretKeyBytes: 2400,
-      seedBytes: 64,
-    });
-    expect(ml_kem768.lengths.publicKey).toBe(ML_KEM_768.publicKeyBytes);
-    expect(ml_kem768.lengths.secretKey).toBe(ML_KEM_768.secretKeyBytes);
-    expect(ml_kem768.lengths.seed).toBe(ML_KEM_768.seedBytes);
+describe("parameter sets", () => {
+  it.each([
+    [ML_KEM_512, 2, 1, 800, 1632, 768],
+    [ML_KEM_768, 3, 3, 1184, 2400, 1088],
+    [ML_KEM_1024, 4, 5, 1568, 3168, 1568],
+  ])(
+    "$name matches FIPS 203 Tables 2 and 3",
+    (params, k, category, ek, dk, ct) => {
+      expect(params).toMatchObject({
+        k,
+        securityCategory: category,
+        publicKeyBytes: ek,
+        secretKeyBytes: dk,
+        ciphertextBytes: ct,
+        sharedSecretBytes: 32,
+        seedBytes: 64,
+      });
+      expect(params.publicKeyBytes).toBe(384 * params.k + 32);
+      expect(params.secretKeyBytes).toBe(768 * params.k + 96);
+    },
+  );
+
+  it.each(ML_KEM_PARAMETER_SETS)("$name matches the library", (params) => {
+    const { lengths } = LIBRARY[params.name];
+    expect(lengths.publicKey).toBe(params.publicKeyBytes);
+    expect(lengths.secretKey).toBe(params.secretKeyBytes);
+    expect(lengths.cipherText).toBe(params.ciphertextBytes);
+    expect(lengths.seed).toBe(params.seedBytes);
+  });
+
+  it("lists the sets smallest first and looks them up by name", () => {
+    expect(ML_KEM_PARAMETER_SETS.map((p) => p.name)).toEqual([
+      "ML-KEM-512",
+      "ML-KEM-768",
+      "ML-KEM-1024",
+    ]);
+    expect(mlKemParameterSet("ML-KEM-1024")).toBe(ML_KEM_1024);
+    expect(() =>
+      mlKemParameterSet("ML-KEM-2048" as MlKemParameterSet["name"]),
+    ).toThrow();
   });
 });
 
 describe("NIST ACVP ML-KEM keyGen vectors (FIPS 203)", () => {
-  it("uses the ML-KEM-768 group of the official file", () => {
+  it("covers every parameter set of the official file", () => {
     expect(acvp.source).toMatch(
       /^https:\/\/github\.com\/usnistgov\/ACVP-Server\/blob\/[0-9a-f]{40}\/gen-val\/json-files\/ML-KEM-keyGen-FIPS203\//,
     );
-    expect(acvp.parameterSet).toBe("ML-KEM-768");
-    expect(acvp.digests).toHaveLength(25);
+    expect(acvp.groups.map((g) => [g.parameterSet, g.digests.length])).toEqual([
+      ["ML-KEM-512", 25],
+      ["ML-KEM-768", 25],
+      ["ML-KEM-1024", 25],
+    ]);
   });
 
-  it.each(acvp.full)("reproduces ek and dk byte for byte (tcId $tcId)", (t) => {
-    const { publicKey, secretKey } = mlKem768KeyPairFromSeed(
-      fromHex(t.d + t.z),
+  describe.each(ML_KEM_PARAMETER_SETS)("$name", (params) => {
+    it.each(group(params).full)(
+      "reproduces ek and dk byte for byte (tcId $tcId)",
+      (t) => {
+        const { publicKey, secretKey } = mlKemKeyPairFromSeed(
+          params,
+          fromHex(t.d + t.z),
+        );
+        expect(Buffer.from(publicKey).toString("hex")).toBe(t.ek.toLowerCase());
+        expect(Buffer.from(secretKey).toString("hex")).toBe(t.dk.toLowerCase());
+      },
     );
-    expect(Buffer.from(publicKey).toString("hex")).toBe(t.ek.toLowerCase());
-    expect(Buffer.from(secretKey).toString("hex")).toBe(t.dk.toLowerCase());
-  });
 
-  it.each(acvp.digests)("reproduces ek and dk (tcId $tcId)", (t) => {
-    const { publicKey, secretKey } = mlKem768KeyPairFromSeed(
-      fromHex(t.d + t.z),
-    );
-    expect(publicKey).toHaveLength(1184);
-    expect(secretKey).toHaveLength(2400);
-    expect(sha256(publicKey)).toBe(t.ekSha256);
-    expect(sha256(secretKey)).toBe(t.dkSha256);
-  });
+    it.each(group(params).digests)("reproduces ek and dk (tcId $tcId)", (t) => {
+      const { publicKey, secretKey } = mlKemKeyPairFromSeed(
+        params,
+        fromHex(t.d + t.z),
+      );
+      expect(publicKey).toHaveLength(params.publicKeyBytes);
+      expect(secretKey).toHaveLength(params.secretKeyBytes);
+      expect(sha256(publicKey)).toBe(t.ekSha256);
+      expect(sha256(secretKey)).toBe(t.dkSha256);
+    });
 
-  it("keeps the full cases consistent with their digests", () => {
-    for (const t of acvp.full) {
-      const digest = acvp.digests.find((d) => d.tcId === t.tcId);
-      expect(digest?.ekSha256).toBe(sha256(fromHex(t.ek)));
-      expect(digest?.dkSha256).toBe(sha256(fromHex(t.dk)));
-    }
+    it("keeps the full cases consistent with their digests", () => {
+      for (const t of group(params).full) {
+        const digest = group(params).digests.find((d) => d.tcId === t.tcId);
+        expect(digest?.ekSha256).toBe(sha256(fromHex(t.ek)));
+        expect(digest?.dkSha256).toBe(sha256(fromHex(t.dk)));
+      }
+    });
   });
 });
 
-describe("generateMlKem768", () => {
-  it("returns a checked 1,184 / 2,400-byte key pair and a duration", () => {
-    const { keyPair, durationMs } = generateMlKem768();
-    expect(keyPair.publicKey).toHaveLength(1184);
-    expect(keyPair.secretKey).toHaveLength(2400);
-    expect(() => validateMlKem768KeyPair(keyPair)).not.toThrow();
+describe.each(ML_KEM_PARAMETER_SETS)("generateMlKem($name)", (params) => {
+  it("returns a checked key pair of the right sizes and a duration", () => {
+    const { keyPair, durationMs } = generateMlKem(params);
+    expect(keyPair.publicKey).toHaveLength(params.publicKeyBytes);
+    expect(keyPair.secretKey).toHaveLength(params.secretKeyBytes);
+    expect(() => validateMlKemKeyPair(params, keyPair)).not.toThrow();
     expect(Number.isFinite(durationMs)).toBe(true);
     expect(durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it("makes a different key pair every time", () => {
-    const a = generateMlKem768().keyPair;
-    const b = generateMlKem768().keyPair;
+    const a = generateMlKem(params).keyPair;
+    const b = generateMlKem(params).keyPair;
     expect(sha256(a.publicKey)).not.toBe(sha256(b.publicKey));
     expect(sha256(a.secretKey)).not.toBe(sha256(b.secretKey));
   });
@@ -114,16 +174,18 @@ describe("generateMlKem768", () => {
   it("produces keys that agree on a shared secret", () => {
     // Encapsulation is not offered by the tool; this only proves the keys
     // work together, which size checks alone cannot.
-    const { keyPair } = generateMlKem768();
-    const { cipherText, sharedSecret } = ml_kem768.encapsulate(
-      keyPair.publicKey,
-    );
-    expect(cipherText).toHaveLength(1088);
-    expect(ml_kem768.decapsulate(cipherText, keyPair.secretKey)).toEqual(
+    const { keyPair } = generateMlKem(params);
+    const kem = LIBRARY[params.name];
+    const { cipherText, sharedSecret } = kem.encapsulate(keyPair.publicKey);
+    expect(cipherText).toHaveLength(params.ciphertextBytes);
+    expect(sharedSecret).toHaveLength(params.sharedSecretBytes);
+    expect(kem.decapsulate(cipherText, keyPair.secretKey)).toEqual(
       sharedSecret,
     );
   });
+});
 
+describe("generateMlKem", () => {
   it("draws the seed from crypto.getRandomValues and zeroes it", () => {
     const seeds: Uint8Array[] = [];
     const real = crypto.getRandomValues.bind(crypto);
@@ -132,7 +194,7 @@ describe("generateMlKem768", () => {
       seeds.push(filled);
       return filled;
     });
-    generateMlKem768();
+    generateMlKem(ML_KEM_768);
     expect(seeds).toHaveLength(1);
     expect(seeds[0]).toHaveLength(64);
     expect(seeds[0].every((byte) => byte === 0)).toBe(true);
@@ -140,103 +202,141 @@ describe("generateMlKem768", () => {
 
   it("refuses to run without a secure random source", () => {
     vi.stubGlobal("crypto", undefined);
-    expect(errorCode(() => generateMlKem768())).toBe("random-unavailable");
+    expect(errorCode(() => generateMlKem(ML_KEM_768))).toBe(
+      "random-unavailable",
+    );
   });
 });
 
-describe("mlKem768KeyPairFromSeed", () => {
+describe("mlKemKeyPairFromSeed", () => {
   it.each([0, 32, 63, 65])("refuses a %i-byte seed", (length) => {
     expect(
-      errorCode(() => mlKem768KeyPairFromSeed(new Uint8Array(length))),
+      errorCode(() => mlKemKeyPairFromSeed(ML_KEM_768, new Uint8Array(length))),
     ).toBe("seed-length");
   });
 
   it("does not change the caller's seed", () => {
-    const seed = fromHex(acvp.full[0].d + acvp.full[0].z);
+    const t = group(ML_KEM_768).full[0];
+    const seed = fromHex(t.d + t.z);
     const copy = seed.slice();
-    mlKem768KeyPairFromSeed(seed);
+    mlKemKeyPairFromSeed(ML_KEM_768, seed);
     expect(seed).toEqual(copy);
   });
-});
 
-describe("validateMlKem768PublicKey", () => {
-  it("accepts a generated key", () => {
-    expect(() => validateMlKem768PublicKey(SAMPLE.publicKey)).not.toThrow();
-  });
-
-  it.each([0, 800, 1183, 1185, 1568, 2400])("refuses %i bytes", (length) => {
-    expect(
-      errorCode(() => validateMlKem768PublicKey(new Uint8Array(length))),
-    ).toBe("public-key-length");
-  });
-
-  it("refuses a coefficient of q or more (FIPS 203 modulus check)", () => {
-    // Low coefficient of the first pair: 0xD01 = 3329 = q.
-    const low = SAMPLE.publicKey.slice();
-    low[0] = 0x01;
-    low[1] = (low[1] & 0xf0) | 0x0d;
-    expect(errorCode(() => validateMlKem768PublicKey(low))).toBe(
-      "public-key-modulus",
+  it("gives each parameter set different keys from the same seed", () => {
+    const t = group(ML_KEM_768).full[0];
+    const seed = fromHex(t.d + t.z);
+    const sizes = ML_KEM_PARAMETER_SETS.map(
+      (params) => mlKemKeyPairFromSeed(params, seed).publicKey.length,
     );
-    // High coefficient of the last pair before ρ: 0xFFF.
-    const high = SAMPLE.publicKey.slice();
-    high[1150] |= 0xf0;
-    high[1151] = 0xff;
-    expect(errorCode(() => validateMlKem768PublicKey(high))).toBe(
-      "public-key-modulus",
-    );
-  });
-
-  it("does not range-check ρ, the trailing 32-byte seed", () => {
-    const key = SAMPLE.publicKey.slice();
-    key.fill(0xff, 1152);
-    expect(() => validateMlKem768PublicKey(key)).not.toThrow();
+    expect(sizes).toEqual([800, 1184, 1568]);
   });
 });
 
-describe("validateMlKem768SecretKey", () => {
-  it("accepts a generated key", () => {
-    expect(() => validateMlKem768SecretKey(SAMPLE.secretKey)).not.toThrow();
-  });
+describe.each(ML_KEM_PARAMETER_SETS)(
+  "validateMlKemPublicKey($name)",
+  (params) => {
+    const { publicKey } = sample(params);
+    const end = 384 * params.k; // where ρ starts
 
-  it.each([0, 64, 1184, 1632, 2399, 2401, 3168])(
-    "refuses %i bytes",
-    (length) => {
+    it("accepts a generated key", () => {
+      expect(() => validateMlKemPublicKey(params, publicKey)).not.toThrow();
+    });
+
+    it.each([0, -1, 1, 384])("refuses a key off by %i bytes", (delta) => {
+      const length = delta === 0 ? 0 : params.publicKeyBytes + delta;
       expect(
-        errorCode(() => validateMlKem768SecretKey(new Uint8Array(length))),
+        errorCode(() => validateMlKemPublicKey(params, new Uint8Array(length))),
+      ).toBe("public-key-length");
+    });
+
+    it("refuses another parameter set's public key", () => {
+      for (const other of ML_KEM_PARAMETER_SETS) {
+        if (other === params) continue;
+        expect(
+          errorCode(() =>
+            validateMlKemPublicKey(params, sample(other).publicKey),
+          ),
+        ).toBe("public-key-length");
+      }
+    });
+
+    it("refuses a coefficient of q or more (FIPS 203 modulus check)", () => {
+      // Low coefficient of the first pair: 0xD01 = 3329 = q.
+      const low = publicKey.slice();
+      low[0] = 0x01;
+      low[1] = (low[1] & 0xf0) | 0x0d;
+      expect(errorCode(() => validateMlKemPublicKey(params, low))).toBe(
+        "public-key-modulus",
+      );
+      // High coefficient of the last pair before ρ: 0xFFF.
+      const high = publicKey.slice();
+      high[end - 2] |= 0xf0;
+      high[end - 1] = 0xff;
+      expect(errorCode(() => validateMlKemPublicKey(params, high))).toBe(
+        "public-key-modulus",
+      );
+    });
+
+    it("does not range-check ρ, the trailing 32-byte seed", () => {
+      const key = publicKey.slice();
+      key.fill(0xff, end);
+      expect(() => validateMlKemPublicKey(params, key)).not.toThrow();
+    });
+  },
+);
+
+describe.each(ML_KEM_PARAMETER_SETS)(
+  "validateMlKemSecretKey($name)",
+  (params) => {
+    const { secretKey } = sample(params);
+    const hashAt = 768 * params.k + 32;
+
+    it("accepts a generated key", () => {
+      expect(() => validateMlKemSecretKey(params, secretKey)).not.toThrow();
+    });
+
+    it.each([0, -1, 1, 768])("refuses a key off by %i bytes", (delta) => {
+      const length = delta === 0 ? 0 : params.secretKeyBytes + delta;
+      expect(
+        errorCode(() => validateMlKemSecretKey(params, new Uint8Array(length))),
       ).toBe("secret-key-length");
-    },
-  );
+    });
 
-  it("refuses a key whose stored H(ek) does not match (FIPS 203 hash check)", () => {
-    const key = SAMPLE.secretKey.slice();
-    key[2336] ^= 0x01;
-    expect(errorCode(() => validateMlKem768SecretKey(key))).toBe(
-      "secret-key-hash",
-    );
-  });
+    it("refuses a key whose stored H(ek) does not match (FIPS 203 hash check)", () => {
+      const key = secretKey.slice();
+      key[hashAt] ^= 0x01;
+      expect(errorCode(() => validateMlKemSecretKey(params, key))).toBe(
+        "secret-key-hash",
+      );
+    });
 
-  it("refuses a key whose embedded public key was altered", () => {
-    const key = SAMPLE.secretKey.slice();
-    key[1152 + 1183] ^= 0x01; // last byte of ρ: valid range, wrong hash
-    expect(errorCode(() => validateMlKem768SecretKey(key))).toBe(
-      "secret-key-hash",
-    );
-  });
+    it("refuses a key whose embedded public key was altered", () => {
+      const key = secretKey.slice();
+      key[hashAt - 1] ^= 0x01; // last byte of the embedded ρ
+      expect(errorCode(() => validateMlKemSecretKey(params, key))).toBe(
+        "secret-key-hash",
+      );
+    });
 
-  it("refuses an all-zero key of the right length", () => {
-    expect(
-      errorCode(() => validateMlKem768SecretKey(new Uint8Array(2400))),
-    ).toBe("secret-key-hash");
-  });
-});
+    it("refuses an all-zero key of the right length", () => {
+      expect(
+        errorCode(() =>
+          validateMlKemSecretKey(params, new Uint8Array(params.secretKeyBytes)),
+        ),
+      ).toBe("secret-key-hash");
+    });
+  },
+);
 
-describe("validateMlKem768KeyPair", () => {
+describe("validateMlKemKeyPair", () => {
+  const SAMPLE = sample(ML_KEM_768);
+
   it("refuses keys from two different pairs", () => {
-    const other = generateMlKem768().keyPair;
+    const other = generateMlKem(ML_KEM_768).keyPair;
     expect(
       errorCode(() =>
-        validateMlKem768KeyPair({
+        validateMlKemKeyPair(ML_KEM_768, {
           publicKey: other.publicKey,
           secretKey: SAMPLE.secretKey,
         }),
@@ -247,18 +347,24 @@ describe("validateMlKem768KeyPair", () => {
   it("refuses a truncated private key before comparing", () => {
     expect(
       errorCode(() =>
-        validateMlKem768KeyPair({
+        validateMlKemKeyPair(ML_KEM_768, {
           publicKey: SAMPLE.publicKey,
           secretKey: SAMPLE.secretKey.subarray(0, 2399),
         }),
       ),
     ).toBe("secret-key-length");
   });
+
+  it("refuses a valid pair checked against the wrong parameter set", () => {
+    expect(errorCode(() => validateMlKemKeyPair(ML_KEM_512, SAMPLE))).toBe(
+      "public-key-length",
+    );
+  });
 });
 
 describe("wipeMlKemKeyPair", () => {
   it("zeroes the private key and leaves the public key", () => {
-    const { keyPair } = generateMlKem768();
+    const { keyPair } = generateMlKem(ML_KEM_768);
     const publicKey = keyPair.publicKey.slice();
     wipeMlKemKeyPair(keyPair);
     expect(keyPair.secretKey.every((byte) => byte === 0)).toBe(true);
@@ -268,41 +374,67 @@ describe("wipeMlKemKeyPair", () => {
 
 describe("encoding", () => {
   const bytes = Uint8Array.from([0x00, 0x0f, 0xf0, 0xfb, 0xff]);
+  const SAMPLE = sample(ML_KEM_768);
 
   it("encodes lowercase hex and padded Base64", () => {
     expect(encodeMlKemKey(bytes, "hex")).toBe("000ff0fbff");
     expect(encodeMlKemKey(bytes, "base64")).toBe("AA/w+/8=");
   });
 
-  it("gives the expected lengths for both keys", () => {
-    expect(encodeMlKemKey(SAMPLE.publicKey, "hex")).toHaveLength(2368);
-    expect(encodeMlKemKey(SAMPLE.secretKey, "hex")).toHaveLength(4800);
-    expect(encodeMlKemKey(SAMPLE.publicKey, "base64")).toHaveLength(1580);
-    expect(encodeMlKemKey(SAMPLE.secretKey, "base64")).toHaveLength(3200);
-  });
+  it.each(ML_KEM_PARAMETER_SETS)(
+    "gives the expected lengths for $name",
+    (params) => {
+      const { publicKey, secretKey } = sample(params);
+      const b64 = (n: number) => Math.ceil(n / 3) * 4;
+      expect(encodeMlKemKey(publicKey, "hex")).toHaveLength(
+        params.publicKeyBytes * 2,
+      );
+      expect(encodeMlKemKey(secretKey, "hex")).toHaveLength(
+        params.secretKeyBytes * 2,
+      );
+      expect(encodeMlKemKey(publicKey, "base64")).toHaveLength(
+        b64(params.publicKeyBytes),
+      );
+      expect(encodeMlKemKey(secretKey, "base64")).toHaveLength(
+        b64(params.secretKeyBytes),
+      );
+    },
+  );
 
-  it.each(["hex", "base64"] as const)("round-trips both keys as %s", (enc) => {
+  it.each(
+    ML_KEM_PARAMETER_SETS.flatMap(({ name }) =>
+      (["hex", "base64"] as const).map((enc) => [name, enc] as const),
+    ),
+  )("round-trips both %s keys as %s", (name, enc) => {
+    const params = mlKemParameterSet(name);
+    const { publicKey, secretKey } = sample(params);
     expect(
-      parseMlKem768PublicKey(encodeMlKemKey(SAMPLE.publicKey, enc), enc),
-    ).toEqual(SAMPLE.publicKey);
+      parseMlKemPublicKey(params, encodeMlKemKey(publicKey, enc), enc),
+    ).toEqual(publicKey);
     expect(
-      parseMlKem768SecretKey(encodeMlKemKey(SAMPLE.secretKey, enc), enc),
-    ).toEqual(SAMPLE.secretKey);
+      parseMlKemSecretKey(params, encodeMlKemKey(secretKey, enc), enc),
+    ).toEqual(secretKey);
   });
 
   it("matches the official hex for the ACVP key", () => {
     expect(encodeMlKemKey(SAMPLE.publicKey, "hex")).toBe(
-      acvp.full[0].ek.toLowerCase(),
+      group(ML_KEM_768).full[0].ek.toLowerCase(),
     );
   });
 
   it("ignores whitespace and accepts uppercase hex", () => {
     const hex = encodeMlKemKey(SAMPLE.publicKey, "hex").toUpperCase();
     const wrapped = hex.replace(/(.{64})/g, "$1\n");
-    expect(parseMlKem768PublicKey(wrapped, "hex")).toEqual(SAMPLE.publicKey);
+    expect(parseMlKemPublicKey(ML_KEM_768, wrapped, "hex")).toEqual(
+      SAMPLE.publicKey,
+    );
     const b64 = encodeMlKemKey(SAMPLE.publicKey, "base64");
     expect(
-      parseMlKem768PublicKey(b64.replace(/(.{76})/g, "$1\r\n"), "base64"),
+      parseMlKemPublicKey(
+        ML_KEM_768,
+        b64.replace(/(.{76})/g, "$1\r\n"),
+        "base64",
+      ),
     ).toEqual(SAMPLE.publicKey);
   });
 
@@ -323,16 +455,25 @@ describe("encoding", () => {
     ).toBe("encoding");
   });
 
+  it("decodes the largest key in either encoding", () => {
+    const { secretKey } = sample(ML_KEM_1024);
+    for (const enc of ["hex", "base64"] as const) {
+      expect(decodeMlKemKey(encodeMlKemKey(secretKey, enc), enc)).toEqual(
+        secretKey,
+      );
+    }
+  });
+
   it("refuses well-encoded text of the wrong size", () => {
     const short = encodeMlKemKey(SAMPLE.publicKey.subarray(0, 1183), "base64");
-    expect(errorCode(() => parseMlKem768PublicKey(short, "base64"))).toBe(
-      "public-key-length",
-    );
+    expect(
+      errorCode(() => parseMlKemPublicKey(ML_KEM_768, short, "base64")),
+    ).toBe("public-key-length");
     // A public key is not a private key, whatever its encoding.
     const publicHex = encodeMlKemKey(SAMPLE.publicKey, "hex");
-    expect(errorCode(() => parseMlKem768SecretKey(publicHex, "hex"))).toBe(
-      "secret-key-length",
-    );
+    expect(
+      errorCode(() => parseMlKemSecretKey(ML_KEM_768, publicHex, "hex")),
+    ).toBe("secret-key-length");
   });
 });
 

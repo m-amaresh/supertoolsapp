@@ -4,9 +4,10 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "ML-KEM-768 Key Generator — Post-Quantum Kyber Keys | SuperTools",
+  title:
+    "ML-KEM Key Generator — ML-KEM-512, 768 & 1024 (Kyber) Keys | SuperTools",
   description:
-    "Generate ML-KEM-768 (FIPS 203, Kyber) public and private keys in hex or Base64. Free, checked against NIST vectors, and fully client-side — keys never leave your browser.",
+    "Generate ML-KEM-512, 768 or 1024 (FIPS 203, Kyber) key pairs in hex or Base64. Free, checked against NIST vectors, and fully client-side — keys never leave your browser.",
   path: "/tools/pqc/ml-kem-keygen",
 });
 

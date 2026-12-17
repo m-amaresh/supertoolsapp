@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import { ml_kem768, ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import type { Browser, Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -150,6 +150,49 @@ describe("ML-KEM-768 key generator", () => {
     await expect.poll(() => publicKey().inputValue()).not.toBe(before);
     expect(await privateKey().count()).toBe(0);
     expect(await page.getByRole("button", { name: "Reveal" }).count()).toBe(1);
+  });
+
+  it("switches parameter set without relabelling the pair on screen", async () => {
+    await page.getByRole("radio", { name: "1024" }).click();
+    // The ML-KEM-768 pair stays, labelled as what it is.
+    await expect
+      .poll(() => page.getByText(/parameter set changed/).count())
+      .toBe(1);
+    expect(await page.getByText("ML-KEM-768 Public Key").count()).toBe(1);
+
+    await generate().click();
+    await expect
+      .poll(() => page.getByText("ML-KEM-1024 Public Key").count())
+      .toBe(1);
+    expect(await page.getByText(/parameter set changed/).count()).toBe(0);
+    expect(
+      await page
+        .getByText(/Sizes checked: 1,568 bytes public, 3,168 bytes private/)
+        .count(),
+    ).toBe(1);
+
+    const publicHex = await publicKey().inputValue();
+    expect(publicHex).toMatch(/^[0-9a-f]{3136}$/);
+    await page.getByRole("button", { name: "Reveal" }).click();
+    const secretHex = await privateKey().inputValue();
+    expect(secretHex).toMatch(/^[0-9a-f]{6336}$/);
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(
+      Uint8Array.from(Buffer.from(publicHex, "hex")),
+    );
+    expect(cipherText).toHaveLength(1568);
+    expect(
+      ml_kem1024.decapsulate(
+        cipherText,
+        Uint8Array.from(Buffer.from(secretHex, "hex")),
+      ),
+    ).toEqual(sharedSecret);
+
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download" }).click(),
+    ]);
+    expect(file.suggestedFilename()).toBe("ml-kem-1024-private-key-hex.txt");
+    await page.getByRole("radio", { name: "768" }).click();
   });
 
   it("clears both keys and returns focus to Generate", async () => {

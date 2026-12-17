@@ -285,13 +285,13 @@ export const toolDefinitions: ToolDefinition[] = [
 
   // ── Post-Quantum Crypto ──
   {
-    name: "ML-KEM-768 Key Generator",
+    name: "ML-KEM Key Generator",
     description: "Generate post-quantum ML-KEM (Kyber) key pairs",
     href: "/tools/pqc/ml-kem-keygen",
     available: true,
     featured: false,
     sidebarCategory: "Post-Quantum Crypto",
-    sidebarLabel: "ML-KEM-768 Keys",
+    sidebarLabel: "ML-KEM Keys",
     sidebarOrder: 1,
     icon: "atom",
   },
@@ -712,7 +712,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "post-quantum",
     heading: "Post-Quantum Cryptography Tools",
     description:
-      "Generate ML-KEM-768 (FIPS 203, formerly Kyber) key pairs for quantum-resistant key exchange, entirely in your browser with nothing uploaded.",
+      "Generate ML-KEM-512, ML-KEM-768 and ML-KEM-1024 (FIPS 203, formerly Kyber) key pairs for quantum-resistant key exchange, entirely in your browser.",
   },
   {
     name: "PDF",

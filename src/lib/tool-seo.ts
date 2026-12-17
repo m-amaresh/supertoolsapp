@@ -331,7 +331,7 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "ml-kem key generator",
     "kyber key pair generator",
     "post-quantum key generator",
-    "ml-kem-768 public key",
+    "ml-kem-768 key pair",
   ],
   "/tools/time/timezone": [
     "time zone converter",
@@ -2478,9 +2478,9 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pqc/ml-kem-keygen": {
     about:
-      "Generate an ML-KEM-768 key pair in your browser. ML-KEM, the Module-Lattice-Based Key-Encapsulation Mechanism, is the post-quantum algorithm NIST standardised in FIPS 203 (August 2024) from CRYSTALS-Kyber, for agreeing a shared secret that a future quantum computer cannot recover. ML-KEM-768 is the middle parameter set, NIST security category 3, and the one hybrid TLS key exchange (X25519MLKEM768) uses. The tool creates the 1,184-byte public (encapsulation) key and the 2,400-byte private (decapsulation) key as raw FIPS 203 bytes in hex or Base64, checks both, and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
+      "Generate an ML-KEM-512, ML-KEM-768 or ML-KEM-1024 key pair in your browser. ML-KEM, the Module-Lattice-Based Key-Encapsulation Mechanism, is the post-quantum algorithm NIST standardised in FIPS 203 (August 2024) from CRYSTALS-Kyber, for agreeing a shared secret that a future quantum computer cannot recover. ML-KEM-768 is the default and the parameter set hybrid TLS key exchange (X25519MLKEM768) uses. The tool creates the public (encapsulation) key and the private (decapsulation) key as raw FIPS 203 bytes in hex or Base64, checks both, and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
     howToUse: [
-      "Choose Hex or Base64 for the key encoding.",
+      "Choose ML-KEM-512, 768 or 1024, and Hex or Base64 for the keys.",
       "Click Generate to create a key pair; click it again for a new one.",
       "Click Copy to copy the public key.",
       "Click Reveal to see the private key, or Download to save it as a file.",
@@ -2488,9 +2488,9 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
     ],
     items: [
       {
-        question: "What is ML-KEM-768 used for?",
+        question: "What is ML-KEM used for?",
         answer:
-          "A key-encapsulation mechanism lets two parties agree on a shared secret. Anyone with the public key can encapsulate a fresh 32-byte secret into a 1,088-byte ciphertext, and only the holder of the private key can decapsulate it; the secret then keys symmetric encryption such as AES-GCM. Browsers and servers already pair ML-KEM-768 with X25519 in TLS 1.3 to protect traffic recorded today from decryption by a future quantum computer. This tool only generates keys: it does not encapsulate or decapsulate.",
+          "A key-encapsulation mechanism lets two parties agree on a shared secret. Anyone with the public key can encapsulate a fresh 32-byte secret into a ciphertext (1,088 bytes for ML-KEM-768), and only the holder of the private key can decapsulate it; the secret then keys symmetric encryption such as AES-GCM. Browsers and servers already pair ML-KEM-768 with X25519 in TLS 1.3 to protect traffic recorded today from decryption by a future quantum computer. This tool only generates keys: it does not encapsulate or decapsulate.",
       },
       {
         question: "Is ML-KEM the same as Kyber?",
@@ -2498,9 +2498,14 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "ML-KEM is the standardised form of CRYSTALS-Kyber, but not identical to it. FIPS 203 changed key generation and how the shared secret is derived, so keys and ciphertexts from Kyber round 3 code do not interoperate with ML-KEM. Use ML-KEM for anything new.",
       },
       {
-        question: "What is in the 2,400-byte private key?",
+        question: "Which parameter set should I choose?",
         answer:
-          "It is the FIPS 203 expanded decapsulation key: the 1,152-byte encoded secret vector, a copy of the 1,184-byte public key, the 32-byte SHA3-256 hash of that public key, and a 32-byte secret value z used when a ciphertext is rejected. The public key can therefore always be recovered from the private key. Some formats store only the 64-byte seed the pair was derived from instead; this tool does not show that seed and zeroes it once the keys exist.",
+          "ML-KEM-768 unless something tells you otherwise: it is NIST security category 3 and the set TLS key exchange uses. ML-KEM-512 (category 1) is smaller and faster; ML-KEM-1024 (category 5) is for policies that require the highest level, such as CNSA 2.0. Sizes in bytes, public key / private key / ciphertext: ML-KEM-512 800 / 1,632 / 768; ML-KEM-768 1,184 / 2,400 / 1,088; ML-KEM-1024 1,568 / 3,168 / 1,568. The shared secret is always 32 bytes. Both parties must use the same parameter set.",
+      },
+      {
+        question: "What is in the private key?",
+        answer:
+          "It is the FIPS 203 expanded decapsulation key: the encoded secret vector (1,152 bytes for ML-KEM-768), a copy of the public key, the 32-byte SHA3-256 hash of that public key, and a 32-byte secret value z used when a ciphertext is rejected. The public key can therefore always be recovered from the private key. Some formats store only the 64-byte seed the pair was derived from instead; this tool does not show that seed and zeroes it once the keys exist.",
       },
       {
         question: "Which formats can I export?",
@@ -2510,7 +2515,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How are the keys checked?",
         answer:
-          "Before a key pair is shown, the public key must be exactly 1,184 bytes and the private key exactly 2,400 bytes; every coefficient of the public key must be below the modulus 3,329 (the FIPS 203 modulus check); the hash stored in the private key must match the public key inside it (the FIPS 203 hash check); and that embedded public key must equal the one shown. The key generation is tested against all 25 ML-KEM-768 key-generation vectors from NIST's ACVP server.",
+          "Before a key pair is shown, both keys must have exactly the size their parameter set defines; every coefficient of the public key must be below the modulus 3,329 (the FIPS 203 modulus check); the hash stored in the private key must match the public key inside it (the FIPS 203 hash check); and that embedded public key must equal the one shown. The key generation is tested against all 75 key-generation vectors (25 per parameter set) from NIST's ACVP server.",
       },
       {
         question: "Can I use these keys in production?",
