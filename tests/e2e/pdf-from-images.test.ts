@@ -288,8 +288,10 @@ describe("pdf from images", () => {
       }
 
       // Scaled to the budget: about 2828 × 5656. Chromium and Firefox apply
-      // the PNG's eXIf rotation, so the page is portrait; WebKit ignores
-      // eXIf in PNGs (as Safari shows the image), so it stays landscape.
+      // the PNG's eXIf rotation, so the page is portrait. Playwright's WebKit
+      // (the Linux GTK/WPE port, with its own image decoders) ignores eXIf
+      // in PNGs, so it stays landscape there; whether Safari on macOS and
+      // iOS, which decodes with ImageIO, does the same is not yet checked.
       const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
       const size = /\/Width (\d+) \/Height (\d+)/.exec(pdf.toString("latin1"));
       const [width, height] = [Number(size?.[1]), Number(size?.[2])];

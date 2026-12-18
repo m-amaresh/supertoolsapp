@@ -62,6 +62,13 @@ async function consentCalls(page: Page): Promise<ConsentCall[]> {
   });
 }
 
+/**
+ * Why a test is skipped in a build without a GA4 ID. Reported as skipped,
+ * not passed: CI builds with one (see ci.yml), so the tests run there.
+ */
+const NO_ANALYTICS =
+  "built without NEXT_PUBLIC_GA_MEASUREMENT_ID, so there is no consent banner";
+
 /** True when the build under test actually has a measurement ID compiled in. */
 async function analyticsEnabled(page: Page): Promise<boolean> {
   return page.evaluate(() =>
@@ -149,10 +156,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("shows the banner and hides the floating icon", async () => {
+  it("shows the banner and hides the floating icon", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
 
       await expect(page.locator(BANNER).isVisible()).resolves.toBe(true);
       // The icon is created unconditionally by the vendored banner; the footer
@@ -166,10 +173,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("grants analytics only after the visitor accepts", async () => {
+  it("grants analytics only after the visitor accepts", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
 
       const before = await consentCalls(page);
       expect(
@@ -193,10 +200,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("keeps analytics denied when the visitor rejects", async () => {
+  it("keeps analytics denied when the visitor rejects", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
 
       await page.locator(REJECT).click();
       await page.waitForTimeout(400);
@@ -214,10 +221,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("remembers the choice and lets it be changed from the footer", async () => {
+  it("remembers the choice and lets it be changed from the footer", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
 
       await page.locator(ACCEPT).click();
       await page.waitForTimeout(400);
@@ -250,10 +257,10 @@ describe("cookie consent", () => {
       await context.close();
     }
   }, 120_000);
-  it("withdraws consent across tabs and deletes existing GA cookies", async () => {
+  it("withdraws consent across tabs and deletes existing GA cookies", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       await page.locator(ACCEPT).click();
       const other = await context.newPage();
       await other.goto(server.baseUrl, { waitUntil: "networkidle" });
@@ -295,10 +302,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("restores accepted consent before a delayed banner loads", async () => {
+  it("restores accepted consent before a delayed banner loads", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       await page.locator(ACCEPT).click();
       await context.route("**/consent/silktide-consent-manager.js", (route) =>
         route.abort(),
@@ -337,7 +344,7 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("explains when the preference manager cannot load", async () => {
+  it("explains when the preference manager cannot load", async (ctx) => {
     let blocked = 0;
     const { context, page } = await freshVisit((context) =>
       context.route("**/consent/silktide-consent-manager.js", (route) => {
@@ -346,7 +353,7 @@ describe("cookie consent", () => {
       }),
     );
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       expect(blocked).toBeGreaterThan(0);
       const button = page.getByRole("button", {
         name: "Cookie preferences",
@@ -372,10 +379,10 @@ describe("cookie consent", () => {
     );
   }
 
-  it("leaves focus at the top of the page when the banner appears", async () => {
+  it("leaves focus at the top of the page when the banner appears", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       expect(await page.locator(BANNER).isVisible()).toBe(true);
       expect(
         await focusInside(page, BANNER),
@@ -386,10 +393,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("styles declining exactly like accepting", async () => {
+  it("styles declining exactly like accepting", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       const look = (selector: string) =>
         page.locator(selector).evaluate((el) => {
           const s = getComputedStyle(el);
@@ -405,10 +412,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("lets keyboard users Tab out of the banner in both directions", async () => {
+  it("lets keyboard users Tab out of the banner in both directions", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       // The banner blocks nothing, so it must not hold focus until answered.
       // Silktide's own trap wraps last → first and first → last.
       // Visible only: the Silktide logo link stays in the markup, hidden.
@@ -436,10 +443,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("exposes preferences as a named, modal dialog with named controls", async () => {
+  it("exposes preferences as a named, modal dialog with named controls", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       await page.locator(REJECT).click();
       const opener = page.getByRole("button", {
         name: "Cookie preferences",
@@ -481,10 +488,10 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("brings the banner back when preferences close unanswered", async () => {
+  it("brings the banner back when preferences close unanswered", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       await page.locator(`${BANNER} .stcm-preferences-button`).click();
       await expect.poll(() => page.locator(MODAL).isVisible()).toBe(true);
       expect(await page.locator(BANNER).count()).toBe(0);
@@ -504,7 +511,7 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("keeps preferences usable and reports unavailable storage", async () => {
+  it("keeps preferences usable and reports unavailable storage", async (ctx) => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
     });
@@ -529,7 +536,7 @@ describe("cookie consent", () => {
       });
       await page.goto(`${server.baseUrl}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(600);
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
 
       await page.locator(REJECT).click();
       await page.waitForTimeout(400);
@@ -547,7 +554,7 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it("removes an earlier grant when a full quota blocks new writes", async () => {
+  it("removes an earlier grant when a full quota blocks new writes", async (ctx) => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
     });
@@ -578,7 +585,7 @@ describe("cookie consent", () => {
       const page = await context.newPage();
       await page.goto(`${server.baseUrl}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(600);
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       expect(
         (await consentCalls(page))[0]?.payload.analytics_storage,
         "precondition: the earlier grant is replayed",
@@ -608,12 +615,12 @@ describe("cookie consent", () => {
     }
   }, 120_000);
 
-  it.each([true, false])(
+  it.for([true, false])(
     "expires an open tab without extending a saved choice (grant %s)",
-    async (granted) => {
+    async (granted, ctx) => {
       const { context, page } = await freshVisit();
       try {
-        if (!(await analyticsEnabled(page))) return;
+        if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
         await page.clock.install();
         const raw = await page.evaluate(
           ({ key, version, granted, lifetime }) => {
@@ -651,10 +658,10 @@ describe("cookie consent", () => {
     },
   );
 
-  it("ignores obsolete grants and partial Silktide writes", async () => {
+  it("ignores obsolete grants and partial Silktide writes", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       await page.evaluate(
         ({ key, version }) => {
           localStorage.setItem(
@@ -692,10 +699,10 @@ describe("cookie consent", () => {
     }
   });
 
-  it("queues exactly one sanitized destination per navigation, including Back and Forward", async () => {
+  it("queues exactly one sanitized destination per navigation, including Back and Forward", async (ctx) => {
     const { context, page } = await freshVisit();
     try {
-      if (!(await analyticsEnabled(page))) return;
+      if (!(await analyticsEnabled(page))) ctx.skip(NO_ANALYTICS);
       const views = () =>
         page.evaluate(() => {
           const { dataLayer } = window as unknown as {

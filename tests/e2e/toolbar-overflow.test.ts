@@ -39,6 +39,15 @@ async function openOptions(page: Page, baseUrl: string, route: string) {
   for (let i = 0; i < (await toggles.count()); i += 1) {
     await toggles.nth(i).click();
   }
+  // So do disclosures such as PDF Encrypt's owner password; open them too,
+  // or the controls inside are skipped as not visible.
+  await page.evaluate(() => {
+    for (const details of document.querySelectorAll<HTMLDetailsElement>(
+      '[data-slot="card"] details',
+    )) {
+      details.open = true;
+    }
+  });
 }
 
 function findClippedControls(page: Page) {

@@ -64,6 +64,11 @@ describe("time tools", () => {
     for (const alias of ["GMT", "Etc"]) {
       await page.locator("#tz-source").click();
       await page.getByRole("listbox").waitFor();
+      // Park the pointer away from the list. Resting where the list opened,
+      // it moves the highlight to the option under it whenever the list
+      // scrolls beneath it (Firefox sends a mouse move then), which can pull
+      // focus off the option the typed alias matched.
+      await page.mouse.move(0, 0);
       await page.keyboard.press("Home");
       // The list opens on the selected option; wait for Home to move off it.
       await expect
