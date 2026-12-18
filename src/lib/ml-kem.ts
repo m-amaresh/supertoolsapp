@@ -4,7 +4,15 @@ import {
   ml_kem768,
   ml_kem1024,
 } from "@noble/post-quantum/ml-kem.js";
-import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from "./bytes";
+import {
+  byteCount,
+  decodePqcBytes,
+  decodePqcForLength,
+  encodePqcBytes,
+  PqcEncodingError,
+} from "./pqc-encoding";
+
+export { byteCount, formatDurationMs } from "./pqc-encoding";
 
 /**
  * ML-KEM (FIPS 203) key generation, encapsulation, decapsulation and input
@@ -457,7 +465,7 @@ export function encodeMlKemKey(
   bytes: Uint8Array,
   encoding: MlKemKeyEncoding,
 ): string {
-  return encoding === "hex" ? bytesToHex(bytes) : bytesToBase64(bytes);
+  return encodePqcBytes(bytes, encoding);
 }
 
 /**
@@ -482,34 +490,13 @@ export function decodeMlKemKey(
       "This is longer than any ML-KEM key; check what was pasted.",
     );
   }
-  const compact = text.replace(/\s+/g, "");
-  if (encoding === "hex") {
-    try {
-      return hexToBytes(compact);
-    } catch (e) {
-      throw new MlKemError(
-        "encoding",
-        e instanceof Error ? e.message : "Invalid hex",
-      );
-    }
+  try {
+    return decodePqcBytes(text, encoding);
+  } catch (e) {
+    if (e instanceof PqcEncodingError)
+      throw new MlKemError("encoding", e.message);
+    throw e;
   }
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(compact) || compact.length % 4 !== 0) {
-    throw new MlKemError(
-      "encoding",
-      "Base64 input must use A–Z, a–z, 0–9, + and / with = padding.",
-    );
-  }
-  const bytes = base64ToBytes(compact);
-  // Strict (RFC 4648 §3.5): refuse non-zero bits in the final character's
-  // unused padding, which atob ignores, so one value has one spelling.
-  if (bytesToBase64(bytes) !== compact) {
-    bytes.fill(0);
-    throw new MlKemError(
-      "encoding",
-      "This Base64 is not canonical: its last character has stray bits.",
-    );
-  }
-  return bytes;
 }
 
 const KIND_NAMES: Record<MlKemValueKind, string> = {
@@ -555,33 +542,20 @@ export function decodeMlKemInput(
     );
   }
   const expected = params[LENGTH_FIELD[kind]];
-  const attempts: MlKemDecodedInput[] = [];
-  for (const encoding of ["hex", "base64"] as const) {
-    try {
-      const bytes = decodeMlKemKey(text, encoding);
-      attempts.push({ bytes, encoding, ambiguous: false });
-    } catch {
-      // Not this encoding.
-    }
+  const decoded = decodePqcForLength(text, expected);
+  if (decoded.state === "match") {
+    const { bytes, encoding, ambiguous } = decoded;
+    return { bytes, encoding, ambiguous };
   }
-  const hexOnly = /^[0-9a-fA-F]*$/.test(text.replace(/\s+/g, ""));
-  const match = attempts.find((a) => a.bytes.length === expected);
-  for (const other of attempts) if (other !== match) other.bytes.fill(0);
-  if (match) {
-    match.ambiguous = hexOnly && match.encoding === "base64";
-    return match;
-  }
-  if (attempts.length === 0) {
+  if (decoded.state === "neither") {
     throw new MlKemError(
       "encoding",
       `This is neither hex nor Base64. Paste the ${KIND_NAMES[kind]} as one or the other.`,
     );
   }
-  // Hex-only text is hex; anything else decoded only as Base64.
-  const found = attempts[0].bytes.length;
   throw new MlKemError(
     KIND_LENGTH_CODES[kind],
-    `An ${params.name} ${KIND_NAMES[kind]} is ${byteCount(expected)}; this is ${byteCount(found)} as ${attempts[0].encoding === "hex" ? "hex" : "Base64"}.`,
+    `An ${params.name} ${KIND_NAMES[kind]} is ${byteCount(expected)}; this is ${byteCount(decoded.found)} as ${decoded.encoding === "hex" ? "hex" : "Base64"}.`,
   );
 }
 
@@ -690,17 +664,4 @@ function otherSetFor(
     }
   }
   return undefined;
-}
-
-/** "1 byte", "1,184 bytes". */
-export function byteCount(n: number): string {
-  return `${n.toLocaleString("en-US")} ${n === 1 ? "byte" : "bytes"}`;
-}
-
-/** "0.42 ms", "3.1 ms", "120 ms": enough digits to compare runs. */
-export function formatDurationMs(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "—";
-  if (ms < 1) return `${ms.toFixed(2)} ms`;
-  if (ms < 100) return `${ms.toFixed(1)} ms`;
-  return `${Math.round(ms)} ms`;
 }
