@@ -253,7 +253,10 @@ category hub, which lists it: bump that category's date in
 
 Add a `ToolFixture` that drives the tool to a **real result**: `fill`, a
 different `refill` producing a same-shaped result, `action` (button name) for
-manual tools, `prefill`/`selector` where needed. If it genuinely cannot be
+manual tools, `prefill`/`selector` where needed. A tool with several modes
+gets one fixture per mode worth guarding, each naming its radio in `mode`;
+a result kept hidden until Reveal names the button that takes focus in
+`focusTarget`. If it genuinely cannot be
 driven generically, set `cannotDrive` with the reason **and** write a
 dedicated test. `toolbar-overflow.test.ts` picks up the route from the
 registry automatically.

@@ -16,8 +16,14 @@ import { type RunningServer, startProductionServer } from "./server";
  * into three files only so they can run in parallel.
  */
 
-/** Fixtures these suites can drive. Anything excluded says why, in fixtures.ts. */
-export const DRIVABLE = TOOL_FIXTURES.filter((f) => !f.cannotDrive);
+/**
+ * Fixtures these suites can drive. Anything excluded says why, in fixtures.ts.
+ * `name` is the route, plus the mode for a tool driven in more than one, so
+ * each test is named by its route (filter with `-t "<route>"`).
+ */
+export const DRIVABLE = TOOL_FIXTURES.filter((f) => !f.cannotDrive).map(
+  (f) => ({ ...f, name: f.mode ? `${f.route} (${f.mode})` : f.route }),
+);
 
 const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 1000 } },
@@ -29,7 +35,16 @@ const VIEWPORTS = {
   },
 } as const;
 
+/** Choose the fixture's mode, if it has one. */
+export async function chooseMode(
+  page: Page,
+  f: (typeof TOOL_FIXTURES)[number],
+) {
+  if (f.mode) await page.getByRole("radio", { name: f.mode }).click();
+}
+
 export async function fill(page: Page, f: (typeof TOOL_FIXTURES)[number]) {
+  await chooseMode(page, f);
   for (const pre of f.prefill ?? []) {
     await page.locator(pre.selector).fill(pre.value);
   }

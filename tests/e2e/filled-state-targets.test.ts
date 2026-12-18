@@ -14,7 +14,7 @@ describe("filled-state guards (24px targets)", () => {
 
   // --- every interactive target clears 24px -----------------------------
   it.each(DRIVABLE)(
-    "$route has no target under 24px",
+    "$name has no target under 24px",
     async (f) => {
       await s.page().goto(`${s.baseUrl()}${f.route}`, {
         waitUntil: "networkidle",
@@ -56,7 +56,7 @@ describe("filled-state guards (24px targets)", () => {
         }
         return out;
       });
-      expect(small, `${f.route}: targets under 24x24 (WCAG 2.5.8)`).toEqual([]);
+      expect(small, `${f.name}: targets under 24x24 (WCAG 2.5.8)`).toEqual([]);
     },
     45_000,
   );

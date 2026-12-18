@@ -13,7 +13,7 @@ describe("filled-state guards (phone widths)", () => {
   const s = useFilledState("mobile");
 
   it.each(DRIVABLE)(
-    "$route fits narrow phones when filled",
+    "$name fits narrow phones when filled",
     async (f) => {
       await s.page().setViewportSize({ width: 375, height: 812 });
       await s.page().goto(`${s.baseUrl()}${f.route}`, {
@@ -47,7 +47,7 @@ describe("filled-state guards (phone widths)", () => {
         });
         expect(
           overflow,
-          `${f.route} at ${width}px: content wider than its container`,
+          `${f.name} at ${width}px: content wider than its container`,
         ).toEqual([]);
       }
     },

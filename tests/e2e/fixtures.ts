@@ -1,10 +1,18 @@
 import acvpEncapDecap from "../../src/lib/__fixtures__/ml-kem/acvp-encap-decap.json";
 
+const ML_KEM_768 = acvpEncapDecap.sets.find(
+  (set) => set.parameterSet === "ML-KEM-768",
+);
+
 /** Two official ML-KEM-768 public keys from NIST ACVP, to encapsulate to. */
-const ML_KEM_768_PUBLIC_KEYS = (
-  acvpEncapDecap.sets.find((set) => set.parameterSet === "ML-KEM-768")
-    ?.encapsulation ?? []
-).map((t) => t.ek);
+const ML_KEM_768_PUBLIC_KEYS = (ML_KEM_768?.encapsulation ?? []).map(
+  (t) => t.ek,
+);
+
+/** An official ML-KEM-768 private key and a ciphertext made for it. */
+const ML_KEM_768_DECAPSULATION = ML_KEM_768?.decapsulation.find(
+  (t) => t.reason === "valid decapsulation",
+);
 
 const TEST_CERTIFICATE = `-----BEGIN CERTIFICATE-----
 MIIDFTCCAf2gAwIBAgIUeNC73z9u0sgi1sPhs1ptH6br35kwDQYJKoZIhvcNAQEL
@@ -47,6 +55,16 @@ export interface ToolFixture {
   action?: string;
   /** Fields that must be set before `fill` produces anything. */
   prefill?: { selector: string; value: string }[];
+  /**
+   * Tools with several modes: the radio (accessible name) chosen before
+   * anything is filled. Each mode worth guarding gets its own fixture.
+   */
+  mode?: string;
+  /**
+   * Manual tools whose result is hidden until revealed: the accessible name
+   * of the button that takes focus after the run, instead of the result.
+   */
+  focusTarget?: string;
   /**
    * Why this tool is not driven to a result here. Anything listed must have a
    * dedicated test instead — a fixture that silently does nothing is how the
@@ -101,6 +119,24 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     fill: ML_KEM_768_PUBLIC_KEYS[0],
     refill: ML_KEM_768_PUBLIC_KEYS[1],
     action: "Encapsulate",
+  },
+  {
+    route: "/tools/pqc/ml-kem-encapsulation",
+    mode: "Decapsulate",
+    prefill: [
+      {
+        selector: "#ml-kem-private-key-input",
+        value: ML_KEM_768_DECAPSULATION?.dk ?? "",
+      },
+    ],
+    selector: "#ml-kem-ciphertext-input",
+    fill: ML_KEM_768_DECAPSULATION?.c,
+    // Another ciphertext of the same size: implicit rejection still
+    // decapsulates it, to another secret.
+    refill: `${ML_KEM_768_DECAPSULATION?.c.startsWith("0") ? "1" : "0"}${ML_KEM_768_DECAPSULATION?.c.slice(1)}`,
+    action: "Decapsulate",
+    // The shared secret is hidden; focus goes to the button that shows it.
+    focusTarget: "Reveal shared secret",
   },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
