@@ -1,6 +1,7 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import acvpEncapDecap from "../../src/lib/__fixtures__/ml-kem/acvp-encap-decap.json";
 import acvpMlDsa from "../../src/lib/__fixtures__/pq-signature/acvp-ml-dsa.json";
+import xWingVectors from "../../src/lib/__fixtures__/x-wing/draft-11-vectors.json";
 
 const ML_KEM_768 = acvpEncapDecap.sets.find(
   (set) => set.parameterSet === "ML-KEM-768",
@@ -176,6 +177,28 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     fill: "abc",
     refill: "abd",
     action: "Verify",
+  },
+  {
+    route: "/tools/pqc/x-wing",
+    selector: "#xwing-public-key-input",
+    fill: xWingVectors.vectors[0].pk,
+    refill: xWingVectors.vectors[1].pk,
+    action: "Encapsulate",
+  },
+  {
+    route: "/tools/pqc/x-wing",
+    mode: "Decapsulate",
+    prefill: [
+      {
+        selector: "#xwing-private-key-input",
+        value: xWingVectors.vectors[0].sk,
+      },
+    ],
+    selector: "#xwing-ciphertext-input",
+    fill: xWingVectors.vectors[0].ct,
+    refill: xWingVectors.vectors[1].ct,
+    action: "Decapsulate",
+    focusTarget: "Reveal shared secret",
   },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {

@@ -118,6 +118,14 @@ const ALIASES: Record<string, string[]> = {
     "verify signature",
     "sign file",
   ],
+  "/tools/pqc/x-wing": [
+    "xwing",
+    "hybrid kem",
+    "x25519 ml-kem",
+    "x25519mlkem768",
+    "hybrid post-quantum",
+    "x25519 kyber",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

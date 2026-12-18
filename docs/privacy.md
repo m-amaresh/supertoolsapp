@@ -17,6 +17,7 @@ Examples include:
 - the ML-KEM key exchange simulator's throwaway keys and secrets: both shared secrets are shown so they can be compared, Alice's private key stays hidden until Reveal and has no Copy button, and starting over, changing the parameter set or leaving the page zeroes the key and secret bytes the tool holds
 - generated ML-DSA and SLH-DSA key pairs, handled like ML-KEM key pairs: the private key is not rendered until Reveal, has no Copy button, leaves the page only through an explicit Download, and is zeroed on Clear both, a new Generate or leaving the page. Keys are made in a Web Worker in the same tab, and their bytes are moved to the page rather than copied
 - messages, files, keys and signatures in PQC Sign & Verify: a pasted private key is decoded only to sign, transferred to the signing worker and zeroed there once the signature exists; the private key from Load sample key pair stays hidden until Reveal, and leaving the page clears the private key field
+- X-Wing keys and secrets, handled as in ML-KEM Encapsulate & Decapsulate: shared secrets and a sample private key are hidden until Reveal, secret bytes are zeroed after use, and leaving the page drops the private key, the results, and a private key pasted into the wrong field
 - PDF files, the passwords used to unlock or protect them, and the documents merged or split
 
 ## What This Promise Does Mean

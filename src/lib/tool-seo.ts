@@ -357,6 +357,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "slh-dsa verify signature",
     "dilithium sign file",
   ],
+  "/tools/pqc/x-wing": [
+    "x-wing kem",
+    "hybrid post-quantum kem",
+    "ml-kem-768 x25519 hybrid",
+    "xwing encapsulate decapsulate",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2730,6 +2736,49 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Are my keys and messages safe here?",
         answer:
           "They stay in this tab: nothing is sent, logged or saved. A private key is decoded only to sign, handed to the worker and zeroed there right after. The private key from Load sample key pair stays hidden until you click Reveal. Leaving the page clears the private key field. Text in the fields cannot be wiped by a web page, so close the tab when done, and use test keys rather than production keys. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
+      },
+    ],
+  },
+  "/tools/pqc/x-wing": {
+    about:
+      "Run X-Wing in your browser: a hybrid key-encapsulation mechanism that combines ML-KEM-768 (FIPS 203, post-quantum) with X25519 (classical elliptic-curve Diffie-Hellman), so the shared secret stays safe as long as either one holds. Encapsulate takes a recipient's 1,216-byte public key and makes a 1,120-byte ciphertext and a 32-byte shared secret; Decapsulate takes the 32-byte private key and the ciphertext and recovers the same secret. X-Wing is an IETF draft (draft-connolly-cfrg-xwing-kem) and this tool matches its test vectors. It runs locally with the open-source @noble/post-quantum library.",
+    howToUse: [
+      "Choose Encapsulate or Decapsulate.",
+      "Paste the public key, or the private key and ciphertext; Load sample key pair fills both keys with a new test pair, its private key hidden until Reveal.",
+      "Click Encapsulate or Decapsulate.",
+      "Click Reveal to see the shared secret; after Encapsulate, Copy the ciphertext to send.",
+    ],
+    items: [
+      {
+        question: "Why combine ML-KEM with X25519?",
+        answer:
+          "As a hedge. ML-KEM is designed to resist quantum computers but is young; X25519 is well studied but breakable by a large quantum computer. X-Wing derives its secret from both, so an attacker has to break both. The same idea protects most TLS traffic today, as X25519MLKEM768.",
+      },
+      {
+        question: "Is X-Wing the same as TLS's X25519MLKEM768?",
+        answer:
+          "No. Both pair ML-KEM-768 with X25519, but TLS's X25519MLKEM768 concatenates the two shared secrets inside the TLS key schedule, while X-Wing is a self-contained KEM that hashes both secrets with parts of the ciphertext and public key into one 32-byte secret. Their keys and outputs are not interchangeable.",
+      },
+      {
+        question: "What is in the keys and the ciphertext?",
+        answer:
+          "The public key is the ML-KEM-768 public key (1,184 bytes) followed by an X25519 public key (32 bytes). The ciphertext is the ML-KEM-768 ciphertext (1,088 bytes) followed by an X25519 ephemeral public key (32 bytes). The private key is a single 32-byte seed from which both component private keys are derived.",
+      },
+      {
+        question: "Is X-Wing a standard?",
+        answer:
+          "Not yet. It is an IETF draft, close to final, already used in some products. This tool implements revision 11 and is tested against that draft's test vectors, since NIST publishes none for X-Wing. If a later revision changes the construction, keys and secrets from this tool may not match it.",
+      },
+      {
+        question:
+          "Does a successful decapsulation mean the ciphertext is genuine?",
+        answer:
+          "No. A changed ciphertext still decapsulates, to an unrelated secret, with no error: ML-KEM's implicit rejection, and X25519 never fails either. When testing, compare the two secrets on your own screen. In a real protocol, rely on key confirmation or authenticated encryption failing; never send the secret to compare it.",
+      },
+      {
+        question: "Are my keys and secrets safe here?",
+        answer:
+          "They stay in this tab: nothing is sent, logged or saved. Shared secrets, and the private key Load sample key pair makes, are hidden until you click Reveal. A private key pasted into the public key or ciphertext field is named as one, and that field is emptied when you leave the page. Secret bytes are zeroed after use; text in the fields cannot be wiped by a web page. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
       },
     ],
   },

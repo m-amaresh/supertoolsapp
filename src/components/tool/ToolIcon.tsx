@@ -10,6 +10,7 @@ import { faCalendarWeek } from "@fortawesome/free-solid-svg-icons/faCalendarWeek
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
 import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons/faCodeCompare";
+import { faCodeMerge } from "@fortawesome/free-solid-svg-icons/faCodeMerge";
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
 import { faDatabase } from "@fortawesome/free-solid-svg-icons/faDatabase";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
@@ -99,6 +100,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   handshake: faHandshake,
   penNib: faPenNib,
   fileSignature: faFileSignature,
+  codeMerge: faCodeMerge,
 };
 
 export function ToolIcon({

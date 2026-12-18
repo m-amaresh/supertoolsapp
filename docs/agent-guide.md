@@ -552,10 +552,12 @@ pass, you have broken the site — fix the page instead.
   `Math.random`. One owner-approved exception: `@noble/post-quantum`, pinned
   to an exact version, for the post-quantum algorithms until browsers ship
   them in Web Crypto. It is self-audited only, so every tool using it says so
-  in its footnote and FAQ, keeps its logic in `src/lib/ml-kem.ts` (ML-KEM) or
-  `src/lib/pq-signature.ts` (ML-DSA, SLH-DSA), with shared hex and Base64
-  handling in `src/lib/pqc-encoding.ts`, and tests against NIST ACVP
-  vectors. Slow operations (SLH-DSA key generation and signing) run in a Web
+  in its footnote and FAQ, keeps its logic in `src/lib/ml-kem.ts` (ML-KEM),
+  `src/lib/pq-signature.ts` (ML-DSA, SLH-DSA) or `src/lib/x-wing.ts`
+  (X-Wing), with shared hex and Base64 handling in `src/lib/pqc-encoding.ts`,
+  and tests against NIST ACVP vectors. X-Wing is an IETF draft with no NIST
+  vectors: it is tested against the draft's own test vectors and labelled a
+  draft on its page. Slow operations (SLH-DSA key generation and signing) run in a Web
   Worker beside the page. Review its release notes on every bump (Dependabot proposes
   them with the production group); never widen the pin to a range.
 - Parsers of untrusted input bound their work (entity expansion, recursion

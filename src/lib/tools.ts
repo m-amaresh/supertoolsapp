@@ -57,7 +57,8 @@ export type ToolIconKey =
   | "boxOpen"
   | "handshake"
   | "penNib"
-  | "fileSignature";
+  | "fileSignature"
+  | "codeMerge";
 
 export interface ToolDefinition {
   name: string;
@@ -344,6 +345,18 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "PQC Sign & Verify",
     sidebarOrder: 5,
     icon: "fileSignature",
+  },
+  {
+    name: "X-Wing Hybrid KEM",
+    description:
+      "Encapsulate and decapsulate with ML-KEM-768 combined with X25519",
+    href: "/tools/pqc/x-wing",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "X-Wing Hybrid KEM",
+    sidebarOrder: 6,
+    icon: "codeMerge",
   },
 
   // ── PDF ──

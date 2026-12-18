@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-57 public tools
+58 public tools
 
 ## Routes by Category
 
@@ -56,6 +56,7 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/pqc/ml-kem-key-exchange`
 - `/tools/pqc/ml-dsa-keygen`
 - `/tools/pqc/sign-verify`
+- `/tools/pqc/x-wing`
 
 ### PDF (`/tools/category/pdf`)
 
