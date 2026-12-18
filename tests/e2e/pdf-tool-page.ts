@@ -1,8 +1,6 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { blobsOfType, recordBlobs } from "./pdf-helpers";
 import { type RunningServer, startProductionServer } from "./server";
 
@@ -25,7 +23,7 @@ export function pdfToolPage() {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
       acceptDownloads: true,

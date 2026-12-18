@@ -1,6 +1,7 @@
 import { crc32 } from "node:zlib";
 import type { Page } from "playwright-core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ENGINE } from "./browser";
 import { blobsOfType, runQpdf } from "./pdf-helpers";
 import { pdfToolPage, RUN_TIMEOUT } from "./pdf-tool-page";
 
@@ -286,12 +287,16 @@ describe("pdf from images", () => {
         expect(width * height).toBeLessThanOrEqual(16_000_000 * 1.01);
       }
 
-      // Portrait, and scaled to the budget: about 2828 × 5656.
+      // Scaled to the budget: about 2828 × 5656. Chromium and Firefox apply
+      // the PNG's eXIf rotation, so the page is portrait; WebKit ignores
+      // eXIf in PNGs (as Safari shows the image), so it stays landscape.
       const [pdf] = (await blobsOfType(page, "application/pdf")).slice(-1);
       const size = /\/Width (\d+) \/Height (\d+)/.exec(pdf.toString("latin1"));
       const [width, height] = [Number(size?.[1]), Number(size?.[2])];
-      expect(height).toBeGreaterThan(width);
-      expect(width).toBeGreaterThanOrEqual(2820);
+      const [short, long] =
+        ENGINE === "webkit" ? [height, width] : [width, height];
+      expect(long).toBeGreaterThan(short);
+      expect(short).toBeGreaterThanOrEqual(2820);
       expect(width * height).toBeLessThanOrEqual(16_000_000 * 1.01);
     },
     RUN_TIMEOUT,

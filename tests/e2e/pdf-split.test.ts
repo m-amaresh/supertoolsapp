@@ -1,8 +1,6 @@
 import type { Browser, BrowserContext, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { makePdf } from "./make-pdf";
 import { readPageLabels } from "./read-pdf";
 import { type RunningServer, startProductionServer } from "./server";
@@ -89,7 +87,7 @@ describe("pdf split", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
       acceptDownloads: true,

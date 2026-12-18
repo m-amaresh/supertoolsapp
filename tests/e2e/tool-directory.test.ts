@@ -1,15 +1,11 @@
-import { chromium } from "playwright-core";
 import { expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { startProductionServer } from "./server";
 
 it("combines search with category filters and restores the directory when cleared", async () => {
   const server = await startProductionServer();
   try {
-    const browser = await chromium.launch({
-      executablePath: resolveChromiumPath(),
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({
         viewport: { width: 375, height: 812 },
@@ -57,9 +53,7 @@ it("combines search with category filters and restores the directory when cleare
 it("opens a lone result with Enter and restores the search on Back", async () => {
   const server = await startProductionServer();
   try {
-    const browser = await chromium.launch({
-      executablePath: resolveChromiumPath(),
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage();
       await page.route("**/*.googletagmanager.com/**", (route) =>
@@ -92,9 +86,7 @@ it("opens a lone result with Enter and restores the search on Back", async () =>
 it("follows same-page URL changes and drops an unknown category", async () => {
   const server = await startProductionServer();
   try {
-    const browser = await chromium.launch({
-      executablePath: resolveChromiumPath(),
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({
         viewport: { width: 1280, height: 900 },

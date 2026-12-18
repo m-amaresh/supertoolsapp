@@ -1,9 +1,8 @@
 import { ml_kem768, ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { resolveChromiumPath } from "./chromium";
+import { CLIPBOARD_PERMISSIONS, launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 const ROUTE = "/tools/pqc/ml-kem-encapsulation";
@@ -26,11 +25,11 @@ describe("ML-KEM encapsulate and decapsulate", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
     });
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await context.grantPermissions(CLIPBOARD_PERMISSIONS);
     page = await context.newPage();
     page.on("pageerror", (e) => pageErrors.push(e.message));
     page.on("request", (request) =>

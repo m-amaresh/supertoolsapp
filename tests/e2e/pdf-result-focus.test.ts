@@ -1,8 +1,6 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { makeFormPdf, makePdf, makeTaggedPdf } from "./make-pdf";
 import { encryptPdf } from "./pdf-helpers";
 import { type RunningServer, startProductionServer } from "./server";
@@ -178,7 +176,7 @@ describe("pdf result focus", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
     });

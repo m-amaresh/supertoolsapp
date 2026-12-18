@@ -218,5 +218,6 @@ Browser tests in [`tests/e2e`](../tests/e2e) cover what unit tests cannot:
 control clipping at 320, 375, 768, 1024 and 1280 px, colour contrast in both themes, live-region
 announcements, focus, consent ordering, reduced motion, and the PDF tools end
 to end — including comparisons of the page-selection parser against real qpdf
-output. They drive Chromium through `playwright-core` against the production
-build.
+output. They drive Chromium, Firefox or WebKit (`E2E_BROWSER`) through
+`playwright-core` against the production build; `tests/e2e/browser.ts`
+holds the per-engine differences.

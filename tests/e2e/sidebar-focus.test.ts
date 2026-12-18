@@ -1,7 +1,5 @@
-import { chromium } from "playwright-core";
 import { expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { startProductionServer } from "./server";
 
 /**
@@ -12,9 +10,7 @@ import { startProductionServer } from "./server";
 it("keeps keyboard focus inside the open mobile drawer", async () => {
   const server = await startProductionServer();
   try {
-    const browser = await chromium.launch({
-      executablePath: resolveChromiumPath(),
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({
         viewport: { width: 375, height: 812 },

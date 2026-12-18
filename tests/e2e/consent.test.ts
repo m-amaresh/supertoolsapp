@@ -1,5 +1,4 @@
 import type { Browser, BrowserContext, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +6,7 @@ import {
   CONSENT_LIFETIME,
   CONSENT_VERSION,
 } from "../../src/lib/consent-record";
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
@@ -76,7 +75,7 @@ describe("cookie consent", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
   }, 120_000);
 
   afterAll(async () => {
@@ -84,8 +83,14 @@ describe("cookie consent", () => {
     await server?.stop();
   });
 
-  /** A fresh visitor: no stored choice, and no calls to Google. */
-  async function freshVisit(): Promise<{
+  /**
+   * A fresh visitor: no stored choice, and no calls to Google. `before`
+   * runs on the new context before the first request, for routes that must
+   * see it (WebKit serves a reload from its cache, past a later route).
+   */
+  async function freshVisit(
+    before?: (context: BrowserContext) => Promise<unknown>,
+  ): Promise<{
     context: BrowserContext;
     page: Page;
   }> {
@@ -95,6 +100,7 @@ describe("cookie consent", () => {
     await context.route("**://*.googletagmanager.com/**", (route) =>
       route.abort(),
     );
+    await before?.(context);
     const page = await context.newPage();
     await page.goto(`${server.baseUrl}/`, { waitUntil: "networkidle" });
     await page.waitForTimeout(600);
@@ -332,13 +338,16 @@ describe("cookie consent", () => {
   }, 120_000);
 
   it("explains when the preference manager cannot load", async () => {
-    const { context, page } = await freshVisit();
+    let blocked = 0;
+    const { context, page } = await freshVisit((context) =>
+      context.route("**/consent/silktide-consent-manager.js", (route) => {
+        blocked += 1;
+        return route.abort();
+      }),
+    );
     try {
       if (!(await analyticsEnabled(page))) return;
-      await context.route("**/consent/silktide-consent-manager.js", (route) =>
-        route.abort(),
-      );
-      await page.reload({ waitUntil: "networkidle" });
+      expect(blocked).toBeGreaterThan(0);
       const button = page.getByRole("button", {
         name: "Cookie preferences",
         exact: true,

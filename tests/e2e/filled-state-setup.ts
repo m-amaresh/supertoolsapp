@@ -1,8 +1,6 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { contextOptions, launchBrowser } from "./browser";
 import { TOOL_FIXTURES } from "./fixtures";
 import { type RunningServer, startProductionServer } from "./server";
 
@@ -58,8 +56,10 @@ export function useFilledState(kind: keyof typeof VIEWPORTS) {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
-    page = await (await browser.newContext(VIEWPORTS[kind])).newPage();
+    browser = await launchBrowser();
+    page = await (
+      await browser.newContext(contextOptions(VIEWPORTS[kind]))
+    ).newPage();
 
     // CI builds with an analytics ID, so the consent banner shows and, at
     // 375px, covers action buttons that now sit in the first screen. Decline

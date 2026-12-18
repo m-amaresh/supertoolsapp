@@ -82,9 +82,18 @@ jobs:
           path: test-results/vitest.xml
           if-no-files-found: ignore
 
+  # One job per browser engine, in parallel: Chromium (also Edge, Opera,
+  # Brave), Firefox (Gecko) and WebKit (Safari and every iOS browser). Each
+  # builds and runs the whole browser suite in its engine.
   build:
+    name: build (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
 
     env:
       NEXT_PUBLIC_SITE_URL: https://www.supertoolsapp.com
@@ -121,29 +130,31 @@ jobs:
         id: playwright
         run: echo "version=$(pnpm exec playwright-core --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Chromium
-        id: chromium-cache
+      - name: Cache ${{ matrix.browser }}
+        id: browser-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
 
-      - name: Install Chromium
-        if: steps.chromium-cache.outputs.cache-hit != 'true'
-        run: pnpm -s exec playwright-core install --with-deps chromium
+      - name: Install ${{ matrix.browser }}
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: pnpm -s exec playwright-core install --with-deps ${{ matrix.browser }}
 
       # The browser is cached, but its system libraries live outside the cache.
-      - name: Install Chromium system dependencies
-        if: steps.chromium-cache.outputs.cache-hit == 'true'
-        run: pnpm -s exec playwright-core install-deps chromium
+      - name: Install ${{ matrix.browser }} system dependencies
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: pnpm -s exec playwright-core install-deps ${{ matrix.browser }}
 
       - name: Layout and behaviour tests
         run: pnpm -s test:e2e
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
 
       - name: Upload browser test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: vitest-e2e-results
+          name: vitest-e2e-results-${{ matrix.browser }}
           path: test-results/vitest-e2e.xml
           if-no-files-found: ignore

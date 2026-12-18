@@ -1,9 +1,8 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { toolDefinitions } from "../../src/lib/tools";
-import { resolveChromiumPath } from "./chromium";
+import { contextOptions, launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
@@ -54,6 +53,10 @@ function findClippedControls(page: Page) {
       for (const el of card.querySelectorAll<HTMLElement>(
         "button, select, input:not([type=hidden]):not([type=file]), textarea, label, a[href], [role=radio]",
       )) {
+        // Content the user cannot see, such as a closed <details>, is not
+        // clipped for them. Firefox keeps its stale layout box from an
+        // earlier width, where Chromium reports a zero-width box.
+        if (!el.checkVisibility()) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.right <= cardRight + 0.5) continue;
         const name = (
@@ -78,13 +81,15 @@ describe("tool cards across breakpoints", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
-    const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: 2,
-      isMobile: true,
-      hasTouch: true,
-    });
+    browser = await launchBrowser();
+    const context = await browser.newContext(
+      contextOptions({
+        viewport: VIEWPORT,
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+      }),
+    );
     page = await context.newPage();
   }, 120_000);
 

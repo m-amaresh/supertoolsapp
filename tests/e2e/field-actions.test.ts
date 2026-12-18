@@ -1,8 +1,6 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { CLIPBOARD_PERMISSIONS, launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
@@ -21,11 +19,11 @@ describe("field actions", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await context.grantPermissions(CLIPBOARD_PERMISSIONS);
     page = await context.newPage();
   }, 120_000);
 

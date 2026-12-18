@@ -291,6 +291,12 @@ example is the ML-KEM key generator's. That takes seconds; the whole suite
 takes over ten minutes.
 `test:e2e` needs the build from the step before it.
 
+Locally the affected tests run in Chromium; add `E2E_BROWSER=firefox` or
+`webkit` when a change touches browser APIs, layout or input handling that
+engines treat differently. Launch browsers through `tests/e2e/browser.ts`
+(`launchBrowser`, `CLIPBOARD_PERMISSIONS`, `contextOptions`), never
+`chromium.launch` directly.
+
 Run the full `pnpm test:e2e` when the change reaches shared code (scaffold,
 field components, hooks, `globals.css`, the registry's shape, layout or
 navigation), or when asked. CI runs the full suite on every push to

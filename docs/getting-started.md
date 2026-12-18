@@ -25,20 +25,30 @@ engine and the pdf.js worker into `public/` (see
 
 ## Commands
 
-| Command          | Purpose                                  |
-| ---------------- | ---------------------------------------- |
-| `pnpm dev`       | Start dev server on port 3100            |
-| `pnpm build`     | Production build                         |
-| `pnpm start`     | Serve production build                   |
-| `pnpm lint`      | Lint and format check (Biome)            |
-| `pnpm format`    | Auto-format (Biome)                      |
-| `pnpm test:run`  | Unit tests (`src/lib`)                   |
-| `pnpm test:e2e`  | Browser tests (needs `pnpm build` first) |
-| `pnpm typecheck` | Type-check without emitting              |
+| Command                 | Purpose                                  |
+| ----------------------- | ---------------------------------------- |
+| `pnpm dev`              | Start dev server on port 3100            |
+| `pnpm build`            | Production build                         |
+| `pnpm start`            | Serve production build                   |
+| `pnpm lint`             | Lint and format check (Biome)            |
+| `pnpm format`           | Auto-format (Biome)                      |
+| `pnpm test:run`         | Unit tests (`src/lib`)                   |
+| `pnpm test:e2e`         | Browser tests (needs `pnpm build` first) |
+| `pnpm test:e2e:firefox` | Browser tests in Firefox                 |
+| `pnpm test:e2e:webkit`  | Browser tests in WebKit (Safari)         |
+| `pnpm browsers:install` | Download Firefox and WebKit              |
+| `pnpm typecheck`        | Type-check without emitting              |
 
 `test:e2e` refuses to run against `next dev`: the layout defects it guards are
-properties of the built CSS. Install Chromium locally with
-`pnpm exec playwright-core install chromium` if needed.
+properties of the built CSS. It runs in Chromium unless `E2E_BROWSER` says
+`firefox` or `webkit`; those three engines cover Chrome, Edge, Firefox,
+Safari and every iOS browser. Install Chromium with
+`pnpm exec playwright-core install chromium`, and the other two with
+`pnpm browsers:install` (WebKit on Linux may also need
+`sudo pnpm exec playwright-core install-deps webkit`). The real-touch sidebar
+test needs the Chrome DevTools Protocol and runs in Chromium only. In WebKit
+the tests drop `upgrade-insecure-requests` from responses, because WebKit,
+unlike the others, upgrades plain `http://localhost` to HTTPS.
 
 ## Required Validation
 
@@ -68,7 +78,7 @@ layout, focus or announcements.
 | PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews, rendering and text                         |
 | SQL           | sql-formatter (MIT), dialects imported individually                                                          |
 | Lint & Format | Biome                                                                                                        |
-| Tests         | Vitest (unit); Vitest + playwright-core with Chromium (browser)                                              |
+| Tests         | Vitest (unit); Vitest + playwright-core in Chromium, Firefox and WebKit (browser)                            |
 | Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                             |
 | Consent       | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/` |
 
@@ -106,6 +116,7 @@ skip it; manual dispatch is available.
 
 - **Quality job:** Biome, TypeScript, unit tests.
 - **Build job:** sets the canonical origin and a placeholder GA4 ID, builds,
-  and runs the Chromium suite against `next start`. Without a GA4 ID the
+  and runs the browser suite against `next start`, once per engine (Chromium,
+  Firefox, WebKit) in parallel jobs. Without a GA4 ID the
   browser suite skips GA-specific assertions, so use a test ID for local
   consent checks.

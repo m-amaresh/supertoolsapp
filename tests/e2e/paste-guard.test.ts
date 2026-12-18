@@ -1,10 +1,9 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { decryptPayloadAesGcm, parseAesPayload } from "../../src/lib/aes";
 import { toolDefinitions } from "../../src/lib/tools";
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
@@ -66,7 +65,7 @@ describe("paste guard", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });

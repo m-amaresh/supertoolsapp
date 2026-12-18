@@ -1,8 +1,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 describe("JWT mixed-key sets", () => {
@@ -12,7 +11,7 @@ describe("JWT mixed-key sets", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     page = await browser.newPage();
   });
 

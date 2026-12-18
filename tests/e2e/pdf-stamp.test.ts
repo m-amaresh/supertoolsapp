@@ -1,9 +1,8 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildStampUpdate, parseStampPages } from "../../src/lib/pdf-stamp";
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { makeBoxedPdf, makeMixedPdf, makePdf } from "./make-pdf";
 import {
   blobsOfType,
@@ -37,7 +36,7 @@ describe("pdf stamping", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 1000 },
       acceptDownloads: true,

@@ -1,8 +1,6 @@
 import type { Browser, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { resolveChromiumPath } from "./chromium";
+import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
@@ -20,7 +18,7 @@ describe("xml tool validation", () => {
 
   beforeAll(async () => {
     server = await startProductionServer();
-    browser = await chromium.launch({ executablePath: resolveChromiumPath() });
+    browser = await launchBrowser();
     page = await (
       await browser.newContext({ viewport: { width: 1280, height: 900 } })
     ).newPage();
