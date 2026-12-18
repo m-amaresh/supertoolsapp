@@ -58,7 +58,8 @@ export type ToolIconKey =
   | "handshake"
   | "penNib"
   | "fileSignature"
-  | "codeMerge";
+  | "codeMerge"
+  | "sitemap";
 
 export interface ToolDefinition {
   name: string;
@@ -207,6 +208,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "JWT Decoder",
     sidebarOrder: 8,
     icon: "ticket",
+  },
+  {
+    name: "ASN.1 / DER Decoder",
+    description: "Decode certificates, keys and other DER structures",
+    href: "/tools/encode/asn1",
+    available: true,
+    featured: false,
+    sidebarCategory: "Encode / Decode",
+    sidebarLabel: "ASN.1 Decoder",
+    sidebarOrder: 9,
+    icon: "sitemap",
   },
 
   // ── Crypto ──

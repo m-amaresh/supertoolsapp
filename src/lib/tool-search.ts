@@ -126,6 +126,18 @@ const ALIASES: Record<string, string[]> = {
     "hybrid post-quantum",
     "x25519 kyber",
   ],
+  "/tools/encode/asn1": [
+    "asn1",
+    "asn.1",
+    "der",
+    "der decoder",
+    "pem decoder",
+    "asn1parse",
+    "x509 parse",
+    "pkcs8",
+    "spki",
+    "oid",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

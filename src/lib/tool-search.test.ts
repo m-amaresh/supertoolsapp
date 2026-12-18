@@ -64,6 +64,8 @@ describe("searchTools", () => {
     ["dilithium signature", "/tools/pqc/sign-verify"],
     ["xwing", "/tools/pqc/x-wing"],
     ["hybrid kem", "/tools/pqc/x-wing"],
+    ["asn1", "/tools/encode/asn1"],
+    ["der decoder", "/tools/encode/asn1"],
   ])("ranks %s to %s first", (query, href) => {
     expect(top(query)).toBe(href);
   });

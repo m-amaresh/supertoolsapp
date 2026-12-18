@@ -114,6 +114,12 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   { route: "/tools/encode/hash", fill: "abc", refill: "abd" },
   { route: "/tools/encode/hex", fill: "abc", refill: "abd" },
   {
+    route: "/tools/encode/asn1",
+    selector: "#asn1-input",
+    fill: "30 0b 06 09 60 86 48 01 65 03 04 03 11",
+    refill: "30 0b 06 09 60 86 48 01 65 03 04 03 12",
+  },
+  {
     route: "/tools/encode/jwt",
     fill: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sig",
     refill: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIn0.sig",

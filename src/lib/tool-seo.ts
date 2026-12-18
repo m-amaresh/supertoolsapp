@@ -363,6 +363,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "ml-kem-768 x25519 hybrid",
     "xwing encapsulate decapsulate",
   ],
+  "/tools/encode/asn1": [
+    "asn.1 decoder online",
+    "der decoder",
+    "decode pem certificate",
+    "asn1 parser",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2779,6 +2785,42 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Are my keys and secrets safe here?",
         answer:
           "They stay in this tab: nothing is sent, logged or saved. Shared secrets, and the private key Load sample key pair makes, are hidden until you click Reveal. A private key pasted into the public key or ciphertext field is named as one, and that field is emptied when you leave the page. Secret bytes are zeroed after use; text in the fields cannot be wiped by a web page. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
+      },
+    ],
+  },
+  "/tools/encode/asn1": {
+    about:
+      "Decode ASN.1 DER into a readable tree in your browser. Paste a PEM block (certificate, public key, private key, CSR, signature), Base64 or hex, or upload a DER or PEM file, and see every element with its tag, offset and length, and a readable value: integers, object identifiers with their names, strings, times and bit strings. DER nested inside BIT STRING and OCTET STRING values, as in public keys, private keys and certificate extensions, is decoded too. It names common X.509, RSA, EC and hash identifiers and the post-quantum ones: ML-KEM, ML-DSA, SLH-DSA and X-Wing.",
+    howToUse: [
+      "Paste PEM, Base64 or hex into the field, or Upload a DER or PEM file.",
+      "Read the tree as it appears; fold any SEQUENCE or SET open and shut.",
+      "Click Copy for the whole structure as text, like openssl asn1parse.",
+    ],
+    items: [
+      {
+        question: "What is ASN.1 DER?",
+        answer:
+          "ASN.1 describes data structures and DER (Distinguished Encoding Rules) is one exact way to write them as bytes. X.509 certificates, public and private keys (SPKI and PKCS#8), certificate requests and many signatures use it. PEM is the same DER bytes in Base64 between BEGIN and END lines.",
+      },
+      {
+        question: "How do I recognise a post-quantum key or certificate?",
+        answer:
+          "By its algorithm identifier. ML-DSA keys and signatures use 2.16.840.1.101.3.4.3.17 to .19, SLH-DSA 2.16.840.1.101.3.4.3.20 to .31, ML-KEM 2.16.840.1.101.3.4.4.1 to .3, and X-Wing 1.3.6.1.4.1.62253.25722. The decoder names them and marks them post-quantum. Load sample shows an ML-DSA-44 public key.",
+      },
+      {
+        question: "Why is a BIT STRING or OCTET STRING sometimes opened?",
+        answer:
+          "Many formats wrap DER inside these strings: an RSA public key inside a certificate's BIT STRING, each extension's value inside an OCTET STRING, a private key inside PKCS#8. When the whole content decodes as DER and starts like a structure, the decoder shows it as a subtree marked contains DER. Raw bytes, such as an ML-DSA public key, stay bytes.",
+      },
+      {
+        question: "What does the tool not accept?",
+        answer:
+          "BER's indefinite lengths, which DER forbids, and inputs over 512 KB of DER, deeper than 64 levels or with more than 10,000 elements, so a malformed or hostile input cannot hang the tab. A length written in more bytes than needed still decodes, with a warning that it is not strict DER.",
+      },
+      {
+        question: "Is it safe to paste a private key?",
+        answer:
+          "Decoding happens entirely in your browser: nothing is sent, logged or stored. But a decoded private key is shown in full on the screen, so use test keys where you can, and close the tab when done.",
       },
     ],
   },

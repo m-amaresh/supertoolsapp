@@ -15,7 +15,7 @@ The rough product goals are:
 
 ## Current Tool Count
 
-58 public tools
+59 public tools
 
 ## Routes by Category
 
@@ -38,6 +38,7 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/encode/url-parser`
 - `/tools/encode/escape`
 - `/tools/encode/jwt`
+- `/tools/encode/asn1`
 
 ### Crypto (`/tools/category/crypto`)
 

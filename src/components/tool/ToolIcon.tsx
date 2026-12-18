@@ -45,6 +45,7 @@ import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
 import { faShield } from "@fortawesome/free-solid-svg-icons/faShield";
 import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
+import { faSitemap } from "@fortawesome/free-solid-svg-icons/faSitemap";
 import { faStamp } from "@fortawesome/free-solid-svg-icons/faStamp";
 import { faTableCellsLarge } from "@fortawesome/free-solid-svg-icons/faTableCellsLarge";
 import { faTicket } from "@fortawesome/free-solid-svg-icons/faTicket";
@@ -101,6 +102,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   penNib: faPenNib,
   fileSignature: faFileSignature,
   codeMerge: faCodeMerge,
+  sitemap: faSitemap,
 };
 
 export function ToolIcon({
