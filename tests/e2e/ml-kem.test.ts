@@ -1,18 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { ml_kem768, ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import type { Browser, Page } from "playwright-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CLIPBOARD_PERMISSIONS, launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 const ROUTE = "/tools/pqc/ml-kem-keygen";
 
 /**
- * The ML-KEM-768 key generator, beyond what the generic fixture checks: the
- * keys made in the browser work (checked here with the same library in
- * Node), the private key stays off the page until Reveal, and no key reaches
- * the network, the URL or storage.
+ * The ML-KEM key generator, beyond what the generic fixture checks: the
+ * keys made in the browser work (checked with the same library in Node),
+ * the private key stays off the page until Reveal, leaving the page drops
+ * it, and no key reaches the network, the URL or storage. Every test starts
+ * from a freshly loaded page.
  */
 describe("ML-KEM key generator", () => {
   let server: RunningServer;
@@ -34,7 +34,6 @@ describe("ML-KEM key generator", () => {
     page.on("request", (request) =>
       requests.push(`${request.url()}\n${request.postData() ?? ""}`),
     );
-    await page.goto(`${server.baseUrl}${ROUTE}`, { waitUntil: "networkidle" });
   }, 120_000);
 
   afterAll(async () => {
@@ -42,9 +41,15 @@ describe("ML-KEM key generator", () => {
     await server?.stop();
   });
 
+  beforeEach(async () => {
+    await page.goto(`${server.baseUrl}${ROUTE}`, { waitUntil: "networkidle" });
+  });
+
   const publicKey = () => page.locator("#ml-kem-public-key");
   const privateKey = () => page.locator("#ml-kem-private-key");
   const generate = () => page.getByRole("button", { name: /^Generate/ });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
 
   /** Did any part of this key show up somewhere it should not? */
   function leaked(haystack: string, key: string) {
@@ -52,6 +57,17 @@ describe("ML-KEM key generator", () => {
     return [0, 600, key.length - 64].some((at) =>
       lower.includes(key.slice(at, at + 64).toLowerCase()),
     );
+  }
+
+  /** Generate, reveal and hide again; returns both keys as hex. */
+  async function generatePair() {
+    await generate().click();
+    await expect.poll(() => publicKey().count()).toBe(1);
+    const publicHex = await publicKey().inputValue();
+    await button("Reveal").click();
+    const secretHex = await privateKey().inputValue();
+    await button("Hide").click();
+    return { publicHex, secretHex };
   }
 
   it("generates a working key pair and keeps the private key hidden", async () => {
@@ -69,11 +85,14 @@ describe("ML-KEM key generator", () => {
         .getByText(/Sizes checked: 1,184 bytes public, 2,400 bytes private/)
         .count(),
     ).toBe(1);
+    // Before Reveal, nothing of the private key is anywhere in the page.
+    const before = await page.content();
     expect(await privateKey().count()).toBe(0);
 
-    await page.getByRole("button", { name: "Reveal" }).click();
+    await button("Reveal").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{4800}$/);
+    expect(leaked(before, secretHex)).toBe(false);
     // dk embeds ek at byte 1,152.
     expect(secretHex.slice(2304, 2304 + 2368)).toBe(publicHex);
 
@@ -83,7 +102,7 @@ describe("ML-KEM key generator", () => {
     const { cipherText, sharedSecret } = ml_kem768.encapsulate(pk);
     expect(ml_kem768.decapsulate(cipherText, sk)).toEqual(sharedSecret);
 
-    await page.getByRole("button", { name: "Hide" }).click();
+    await button("Hide").click();
     expect(await privateKey().count()).toBe(0);
     expect(leaked(await page.content(), secretHex)).toBe(false);
 
@@ -98,7 +117,7 @@ describe("ML-KEM key generator", () => {
     // Download exports the private key explicitly, in the chosen encoding.
     const [file] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download" }).click(),
+      button("Download").click(),
     ]);
     expect(file.suggestedFilename()).toBe("ml-kem-768-private-key-hex.txt");
     expect((await readFile(await file.path())).toString()).toBe(
@@ -121,8 +140,22 @@ describe("ML-KEM key generator", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  it("keeps a gap between the result alert and the Generate button", async () => {
+    await generate().click();
+    const alert = page.locator('[data-slot="tool-status-stack"]');
+    await expect.poll(() => alert.count()).toBe(1);
+    const alertBox = await alert.boundingBox();
+    const buttonBox = await generate().boundingBox();
+    expect(alertBox && buttonBox).toBeTruthy();
+    if (alertBox && buttonBox) {
+      expect(
+        buttonBox.y - (alertBox.y + alertBox.height),
+      ).toBeGreaterThanOrEqual(12);
+    }
+  });
+
   it("re-encodes the same keys as Base64", async () => {
-    const publicHex = await publicKey().inputValue();
+    const { publicHex } = await generatePair();
     await page.getByRole("radio", { name: "Base64" }).click();
     const publicB64 = await publicKey().inputValue();
     expect(publicB64).toHaveLength(1580);
@@ -131,7 +164,7 @@ describe("ML-KEM key generator", () => {
 
     const [file] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download" }).click(),
+      button("Download").click(),
     ]);
     expect(file.suggestedFilename()).toBe("ml-kem-768-private-key-base64.txt");
     const secretB64 = (await readFile(await file.path())).toString().trim();
@@ -139,19 +172,19 @@ describe("ML-KEM key generator", () => {
     expect(
       Buffer.from(secretB64, "base64").subarray(1152, 1152 + 1184),
     ).toEqual(Buffer.from(publicB64, "base64"));
-    await page.getByRole("radio", { name: "Hex" }).click();
   });
 
   it("regenerates a different pair and hides the new private key", async () => {
-    const before = await publicKey().inputValue();
-    await page.getByRole("button", { name: "Reveal" }).click();
+    const { publicHex } = await generatePair();
+    await button("Reveal").click();
     await generate().click();
-    await expect.poll(() => publicKey().inputValue()).not.toBe(before);
+    await expect.poll(() => publicKey().inputValue()).not.toBe(publicHex);
     expect(await privateKey().count()).toBe(0);
-    expect(await page.getByRole("button", { name: "Reveal" }).count()).toBe(1);
+    expect(await button("Reveal").count()).toBe(1);
   });
 
   it("switches parameter set without relabelling the pair on screen", async () => {
+    await generatePair();
     await page.getByRole("radio", { name: "1024" }).click();
     // The ML-KEM-768 pair stays, labelled as what it is.
     await expect
@@ -172,7 +205,7 @@ describe("ML-KEM key generator", () => {
 
     const publicHex = await publicKey().inputValue();
     expect(publicHex).toMatch(/^[0-9a-f]{3136}$/);
-    await page.getByRole("button", { name: "Reveal" }).click();
+    await button("Reveal").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{6336}$/);
     const { cipherText, sharedSecret } = ml_kem1024.encapsulate(
@@ -188,14 +221,51 @@ describe("ML-KEM key generator", () => {
 
     const [file] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download" }).click(),
+      button("Download").click(),
     ]);
     expect(file.suggestedFilename()).toBe("ml-kem-1024-private-key-hex.txt");
-    await page.getByRole("radio", { name: "768" }).click();
   });
 
-  it("clears both keys and returns focus to Generate", async () => {
-    await page.getByRole("button", { name: "Clear both" }).click();
+  it("clears both keys from the public key's header and revokes downloads", async () => {
+    await generatePair();
+    // Record Blob URLs as they are made and revoked.
+    await page.evaluate(() => {
+      const log = { made: [] as string[], revoked: [] as string[] };
+      Object.assign(window, { blobLog: log });
+      const make = URL.createObjectURL.bind(URL);
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = (blob: Blob | MediaSource) => {
+        const url = make(blob);
+        log.made.push(url);
+        return url;
+      };
+      URL.revokeObjectURL = (url: string) => {
+        log.revoked.push(url);
+        revoke(url);
+      };
+    });
+    await Promise.all([
+      page.waitForEvent("download"),
+      button("Download").click(),
+    ]);
+
+    // Clear both sits beside Copy on the public key, not in the run row.
+    const header = page.locator('[data-slot="field-header"]', {
+      hasText: "Public Key",
+    });
+    await header.getByRole("button", { name: "Clear both" }).click();
+    const log = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            blobLog: { made: string[]; revoked: string[] };
+          }
+        ).blobLog,
+    );
+    expect(log.made).toHaveLength(1);
+    // Revoked at once, not a second later.
+    expect(log.revoked).toContain(log.made[0]);
+
     await expect.poll(() => publicKey().count()).toBe(0);
     expect(
       await page
@@ -205,6 +275,29 @@ describe("ML-KEM key generator", () => {
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent))
       .toMatch(/^Generate/);
+    expect(pageErrors).toEqual([]);
+  });
+
+  it("drops the keys when the page is hidden for the back/forward cache", async () => {
+    const { secretHex } = await generatePair();
+    await button("Reveal").click();
+    // What a browser does before freezing the page for Back.
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    expect(await publicKey().count()).toBe(0);
+    expect(await privateKey().count()).toBe(0);
+    expect(leaked(await page.content(), secretHex)).toBe(false);
+
+    // And a real round trip through another document and Back.
+    await generatePair();
+    await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+    expect(new URL(page.url()).pathname).toBe(ROUTE);
+    expect(await publicKey().count()).toBe(0);
+    expect(await button("Reveal").count()).toBe(0);
     expect(pageErrors).toEqual([]);
   });
 });

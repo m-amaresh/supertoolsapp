@@ -2484,7 +2484,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/pqc/ml-kem-keygen": {
     about:
-      "Generate an ML-KEM-512, ML-KEM-768 or ML-KEM-1024 key pair in your browser. ML-KEM, the Module-Lattice-Based Key-Encapsulation Mechanism, is the post-quantum algorithm NIST standardised in FIPS 203 (August 2024) from CRYSTALS-Kyber, for agreeing a shared secret that a future quantum computer cannot recover. ML-KEM-768 is the default and the parameter set hybrid TLS key exchange (X25519MLKEM768) uses. The tool creates the public (encapsulation) key and the private (decapsulation) key as raw FIPS 203 bytes in hex or Base64, checks both, and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
+      "Generate an ML-KEM-512, ML-KEM-768 or ML-KEM-1024 key pair in your browser. ML-KEM, the Module-Lattice-Based Key-Encapsulation Mechanism, is the post-quantum algorithm NIST standardised in FIPS 203 (August 2024) from CRYSTALS-Kyber, for agreeing a shared secret, designed to resist attacks by quantum computers as well as classical ones. ML-KEM-768 is the default, and the set the X25519MLKEM768 hybrid key exchange in TLS uses. The tool creates the public (encapsulation) key and the private (decapsulation) key as raw FIPS 203 bytes in hex or Base64, checks both, and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
     howToUse: [
       "Choose ML-KEM-512, 768 or 1024, and Hex or Base64 for the keys.",
       "Click Generate to create a key pair; click it again for a new one.",
@@ -2506,7 +2506,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which parameter set should I choose?",
         answer:
-          "ML-KEM-768 unless something tells you otherwise: it is NIST security category 3 and the set TLS key exchange uses. ML-KEM-512 (category 1) is smaller and faster; ML-KEM-1024 (category 5) is for policies that require the highest level, such as CNSA 2.0. Sizes in bytes, public key / private key / ciphertext: ML-KEM-512 800 / 1,632 / 768; ML-KEM-768 1,184 / 2,400 / 1,088; ML-KEM-1024 1,568 / 3,168 / 1,568. The shared secret is always 32 bytes. Both parties must use the same parameter set.",
+          "ML-KEM-768 unless something tells you otherwise: it is NIST security category 3 and the set the X25519MLKEM768 hybrid key exchange in TLS uses. ML-KEM-512 (category 1) is smaller and faster; ML-KEM-1024 (category 5) is for policies that require the highest level, such as CNSA 2.0. Sizes in bytes, public key / private key / ciphertext: ML-KEM-512 800 / 1,632 / 768; ML-KEM-768 1,184 / 2,400 / 1,088; ML-KEM-1024 1,568 / 3,168 / 1,568. The shared secret is always 32 bytes. Both parties must use the same parameter set.",
       },
       {
         question: "What is in the private key?",
@@ -2526,12 +2526,12 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I use these keys in production?",
         answer:
-          "Treat them as test keys. @noble/post-quantum is MIT-licensed and passes NIST's test vectors, but by its own account it has been self-audited, not independently audited, and as pure JavaScript it makes no constant-time guarantee. It is not a FIPS 140-3 validated module. A web page also cannot protect a key from browser extensions, malware or anyone who can see your screen. Generate production keys inside the system that will use them, with a vetted implementation or a hardware security module.",
+          "Treat them as test keys. @noble/post-quantum is MIT-licensed and passes NIST's test vectors, but its authors report only a self-audit (of version 0.6.1), not an independent audit, and as pure JavaScript it makes no constant-time guarantee. It is not a FIPS 140-3 validated module. A web page also cannot protect a key from browser extensions, malware or anyone who can see your screen. Generate production keys inside the system that will use them, with a vetted implementation or a hardware security module.",
       },
       {
         question: "Are the keys sent or stored anywhere?",
         answer:
-          "No. Keys are generated in this tab and are never sent, logged or saved, and generating them makes no network request. The private key is not put on the page until you click Reveal, and it has no Copy button, so it does not land in clipboard history by accident. Analytics, where enabled, record page visits and which tool was used, never key material. Clear both, a new Generate or leaving the tool zeroes the private key bytes, but a web page cannot wipe the text copies the browser makes, so close the tab when you are done.",
+          "No. Keys are generated in this tab and are never sent, logged or saved, and generating them makes no network request. The private key is not put on the page until you click Reveal, and it has no Copy button, so it does not land in clipboard history by accident. Analytics, where enabled, record page visits and which tool was used, never key material. Clear both, a new Generate or leaving the page zeroes the private key bytes the tool holds and drops the keys, including when the browser keeps the page for the Back button. Text copies of a revealed key (the field, strings JavaScript makes, a downloaded file) cannot be wiped by a web page, so close the tab when you are done.",
       },
       {
         question: "Why does the generation time vary?",
@@ -2547,7 +2547,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       "Choose Encapsulate or Decapsulate and the ML-KEM parameter set.",
       "Paste the public key, or the private key and ciphertext; Load sample key pair fills both keys with a new test pair.",
       "Click Encapsulate or Decapsulate.",
-      "Copy the ciphertext, and click Reveal to see the shared secret.",
+      "Click Reveal to see the shared secret; after Encapsulate, Copy the ciphertext to send.",
     ],
     items: [
       {
@@ -2559,7 +2559,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question:
           "Does a successful decapsulation mean the ciphertext is genuine?",
         answer:
-          "No. ML-KEM uses implicit rejection: a ciphertext of the right length that was altered, or made for a different key, still decapsulates without any error, to a pseudorandom secret unrelated to the sender's. That is deliberate, so an attacker learns nothing from failures. The tool therefore never says a ciphertext is valid. The only way to know both sides agree is to compare the secrets, or to see that a message encrypted with the sender's secret decrypts.",
+          "No. ML-KEM uses implicit rejection: a ciphertext of the right length that was altered, or made for a different key, still decapsulates without any error, to a pseudorandom secret unrelated to the sender's. That is deliberate, so an attacker learns nothing from failures. The tool therefore never says a ciphertext is valid. When testing, compare the two secrets on your own screen. In a real protocol, never send a secret to compare it: rely on a key-confirmation step or on authenticated encryption (such as AES-GCM) failing when the secrets differ.",
       },
       {
         question: "Which checks are made on the inputs?",
@@ -2569,7 +2569,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Hex or Base64?",
         answer:
-          "Either, for any input: the tool recognises which one you pasted from the length the value must have, and ignores spaces and line breaks. Output Encoding chooses how the ciphertext and shared secret are shown and copied. Values are raw FIPS 203 bytes, not PEM, SPKI or PKCS#8.",
+          "Either, for any input: the tool recognises which one you pasted from the length the value must have, and ignores spaces and line breaks. A complete value cannot be read the wrong way, but hex that is too short can also be valid Base64; when that happens the field says it was read as Base64. Base64 must be standard and canonical, with = padding. Each field takes up to 16 KB of text, far more than any ML-KEM value. Output Encoding chooses how the ciphertext and shared secret are shown and copied. Values are raw FIPS 203 bytes, not PEM, SPKI or PKCS#8.",
       },
       {
         question: "How large are the ciphertext and shared secret?",
@@ -2579,7 +2579,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Are my keys and secrets safe here?",
         answer:
-          "They stay in this tab: nothing is sent, logged or saved. Shared secrets are hidden until you click Reveal, and their bytes, and the decoded private key, are zeroed after use; the text in the fields cannot be wiped by a web page, so close the tab when done. The library is self-audited, not independently audited, and makes no constant-time guarantee, and a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
+          "They stay in this tab: nothing is sent, logged or saved. Shared secrets are hidden until you click Reveal. The secret bytes and the decoded private key are zeroed after use, and leaving the page drops the private key and results, including when the browser keeps the page for the Back button. Text a web page cannot wipe: what is in the fields, strings JavaScript makes, and copies the browser keeps, so close the tab when done. The library reports a self-audit (of version 0.6.1) and no independent audit, and makes no constant-time guarantee; a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
       },
     ],
   },

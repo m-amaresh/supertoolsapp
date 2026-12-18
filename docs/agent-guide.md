@@ -104,9 +104,9 @@ locked. A change that adds tools touches **only** these files:
 
 | What                       | Where                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------ |
-| The tool's logic and tests | `src/lib/<tool>.ts`, `src/lib/<tool>.test.ts`                                              |
+| The tool's logic and tests | `src/lib/<tool>.ts`, `src/lib/<tool>.test.ts`, its test vectors in `src/lib/__fixtures__/` |
 | The tool's routes          | `src/app/tools/<folder>/<slug>/layout.tsx`, `page.tsx` (and a worker beside it, if any)    |
-| One entry in each list     | `tools.ts`, `tool-search.ts` (`ALIASES`), `tool-seo.ts`, `ToolIcon.tsx` (`iconByKey`)      |
+| One entry in each list     | `tools.ts`, `tool-search.ts` (`ALIASES`) and its test, `tool-seo.ts`, `ToolIcon.tsx`       |
 | Dates                      | `last-modified.ts`: the category hub that lists the tool                                   |
 | Browser tests              | `tests/e2e/fixtures.ts`, plus a dedicated `tests/e2e/<tool>.test.ts` when §3.8 requires it |
 | Docs                       | `tool-catalog.md`, `architecture.md` rule lists, `privacy.md` if relevant, README count    |
@@ -300,7 +300,8 @@ engines treat differently. Launch browsers through `tests/e2e/browser.ts`
 Run the full `pnpm test:e2e` when the change reaches shared code (scaffold,
 field components, hooks, `globals.css`, the registry's shape, layout or
 navigation), or when asked. CI runs the full suite on every push to
-`preview`, so it must be green there before the change is done. Say in the
+`preview` that touches code, tests or build config (docs-only pushes skip
+it), so it must be green there before the change is done. Say in the
 report which browser tests ran locally and which were left to CI.
 
 ---
@@ -366,8 +367,9 @@ Reference implementations to copy from:
 3. **Where field actions go.** In the label row of the field they act on, and
    on that field only. `Clear` empties its own field and what was computed
    from it — never a key, passphrase or other neighbour — and returns focus to
-   the field. A multi-field reset says so (`Clear both`) and sits in the run
-   row. A sample that fills several fields belongs in that row too. JWT
+   the field. A reset of several inputs says so (`Clear both`) and sits in
+   the run row; a generator's reset of its own output sits in that output's
+   header, beside `Copy`. A sample that fills several fields belongs in that row too. JWT
    Verify labels this action `Load sample token and key` and JWT Sign uses
    `Load all sample inputs`. Paste goes through the same update path as typing. Several copyable
    regions → each row owns its own `Copy`; "copy all" sits in the results

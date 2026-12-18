@@ -8,6 +8,7 @@ import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -99,18 +100,39 @@ export default function MlKemKeyGenerator() {
     return () => wipeMlKemKeyPair(keyPair);
   }, [keyPair]);
 
-  // A Download link is revoked shortly after the click; leaving revokes the
-  // rest so no Blob URL with a private key outlives the page.
-  useEffect(() => {
+  // A Download link is revoked shortly after the click, and at once on
+  // Clear both, a new pair or leaving, so no Blob URL holding a private key
+  // outlives the key on screen.
+  const revokeDownloads = useCallback(() => {
     const pending = downloads.current;
-    return () => {
-      for (const [url, timer] of pending) {
-        clearTimeout(timer);
-        URL.revokeObjectURL(url);
-      }
-      pending.clear();
-    };
+    for (const [url, timer] of pending) {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+    }
+    pending.clear();
   }, []);
+  useEffect(() => revokeDownloads, [revokeDownloads]);
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe and drop the keys before the page
+  // is frozen, synchronously, so Back shows an empty tool.
+  const generatedRef = useRef(generated);
+  useEffect(() => {
+    generatedRef.current = generated;
+  }, [generated]);
+  useEffect(() => {
+    const onPageHide = () => {
+      const current = generatedRef.current;
+      if (current) wipeMlKemKeyPair(current.keyPair);
+      revokeDownloads();
+      flushSync(() => {
+        setGenerated(null);
+        setRevealed(false);
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [revokeDownloads]);
 
   const publicKeyText = useMemo(
     () => (keyPair ? encodeMlKemKey(keyPair.publicKey, encoding) : ""),
@@ -124,6 +146,7 @@ export default function MlKemKeyGenerator() {
 
   const generate = useCallback(() => {
     setError(null);
+    revokeDownloads();
     try {
       const generation = generateMlKem(selected);
       setGenerated({ params: selected, ...generation });
@@ -139,18 +162,19 @@ export default function MlKemKeyGenerator() {
         e instanceof Error ? e.message : "Failed to generate a key pair.",
       );
     }
-  }, [announce, focusResultOnNextRender, selected]);
+  }, [announce, focusResultOnNextRender, revokeDownloads, selected]);
 
   useRunShortcut(generate);
 
   const clear = useCallback(() => {
+    revokeDownloads();
     setGenerated(null);
     setRevealed(false);
     setError(null);
     announce("");
     // The button goes with the keys; continue where a new pair starts.
     requestAnimationFrame(() => generateRef.current?.focus());
-  }, [announce]);
+  }, [announce, revokeDownloads]);
 
   const downloadSecretKey = useCallback(() => {
     if (!generated) return;
@@ -241,11 +265,6 @@ export default function MlKemKeyGenerator() {
               Generate
               <RunShortcutHint />
             </Button>
-            {generated && (
-              <ToolAction icon={faXmark} onClick={clear}>
-                Clear both
-              </ToolAction>
-            )}
           </ToolActions>
 
           {keyPair ? (
@@ -258,6 +277,9 @@ export default function MlKemKeyGenerator() {
                   <ToolMeta>
                     Encapsulation key · {bytes(keyPair.publicKey.length)}
                   </ToolMeta>
+                  <ToolAction icon={faXmark} onClick={clear}>
+                    Clear both
+                  </ToolAction>
                   <CopyButton text={publicKeyText} />
                 </ToolFieldHeader>
                 {outdated && (
@@ -325,12 +347,12 @@ export default function MlKemKeyGenerator() {
 
       <ToolFootnote>
         For testing and learning. Keys are raw FIPS 203 bytes from{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0, which is
-        self-audited rather than independently audited and does not claim
-        constant-time execution. Nothing leaves your browser, but a web page
-        cannot protect keys from extensions or malware: generate production keys
-        where they will be used, with a vetted implementation or hardware
-        module.
+        <code className="font-mono">@noble/post-quantum</code> 0.8.0. Its
+        authors report a self-audit (of version 0.6.1) and no independent audit,
+        and make no constant-time guarantee. Nothing leaves your browser, but a
+        web page cannot protect keys from extensions or malware: generate
+        production keys where they will be used, with a vetted implementation or
+        hardware module.
       </ToolFootnote>
     </ToolPage>
   );

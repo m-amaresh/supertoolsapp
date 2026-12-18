@@ -7,7 +7,9 @@ import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
 import { faLockOpen } from "@fortawesome/free-solid-svg-icons/faLockOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type * as React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -38,6 +40,7 @@ import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import {
+  byteCount,
   decapsulateMlKem,
   decodeMlKemInput,
   encapsulateMlKem,
@@ -45,9 +48,11 @@ import {
   formatDurationMs,
   generateMlKem,
   inspectMlKemInput,
+  MAX_ML_KEM_INPUT_CHARS,
   ML_KEM_PARAMETER_SETS,
   type MlKemInputInspection,
   type MlKemKeyEncoding,
+  type MlKemKeyPair,
   type MlKemParameterSet,
   type MlKemParameterSetName,
   type MlKemValueKind,
@@ -76,12 +81,14 @@ const KIND_LABELS: Record<MlKemValueKind, string> = {
   ciphertext: "ciphertext",
 };
 
-const bytes = (n: number) => `${n.toLocaleString("en-US")} bytes`;
-
 const IMPLICIT_REJECTION =
-  "ML-KEM never reports a wrong ciphertext: one that was changed, or made for another key, still decapsulates, to an unrelated secret. Only comparing secrets with the sender shows that you agree.";
+  "ML-KEM never reports a wrong ciphertext: one that was changed, or made for another key, still decapsulates, to an unrelated secret. When testing, compare the two secrets here; in a real protocol, rely on key confirmation or authenticated decryption, never on sending the secret.";
+
+const INPUT_LIMIT = `${(MAX_ML_KEM_INPUT_CHARS / 1024).toFixed(0)} KB`;
 
 interface Encapsulated {
+  /** Counts encapsulations, so a prefilled ciphertext has a stable identity. */
+  id: number;
   params: Readonly<MlKemParameterSet>;
   /** The inputs it was computed from, to tell when it has gone stale. */
   inputKey: string;
@@ -113,7 +120,7 @@ function InputStatus({
     return (
       <ToolHint id={id}>
         An {params.name} {KIND_LABELS[kind]}:{" "}
-        {bytes(
+        {byteCount(
           kind === "publicKey"
             ? params.publicKeyBytes
             : kind === "secretKey"
@@ -134,11 +141,15 @@ function InputStatus({
     );
   }
   const fingerprint = encodeMlKemKey(inspection.bytes, "hex");
+  const ambiguity = inspection.ambiguous
+    ? " Read as Base64; if you meant hex, it is too short."
+    : "";
   return (
     <ToolHint id={id}>
       {kind === "secretKey"
         ? `${params.name} private key (${ENCODING_LABELS[inspection.encoding]}), checks passed. Its public key starts ${fingerprint.slice(0, 16)}… and ends …${fingerprint.slice(-16)}.`
-        : `${params.name} ${KIND_LABELS[kind]} (${ENCODING_LABELS[inspection.encoding]}), ${bytes(inspection.bytes.length)}${kind === "publicKey" ? ", checks passed" : ""}.`}
+        : `${params.name} ${KIND_LABELS[kind]} (${ENCODING_LABELS[inspection.encoding]}), ${byteCount(inspection.bytes.length)}${kind === "publicKey" ? ", checks passed" : ""}.`}
+      {ambiguity}
     </ToolHint>
   );
 }
@@ -153,6 +164,9 @@ export default function MlKemEncapsulationPage() {
   const [secretKeyText, setSecretKeyText] = useState("");
   // Until edited, Decapsulate offers the latest encapsulated ciphertext.
   const [cipherTextInput, setCipherTextInput] = useState<string | null>(null);
+  // Edit counters identify what a result was computed from. They stand in
+  // for the field text, so no extra copy of a private key is kept in state.
+  const [revisions, setRevisions] = useState({ pk: 0, sk: 0, ct: 0 });
   const [encapsulated, setEncapsulated] = useState<Encapsulated | null>(null);
   const [decapsulated, setDecapsulated] = useState<Decapsulated | null>(null);
   const [revealSent, setRevealSent] = useState(false);
@@ -161,7 +175,11 @@ export default function MlKemEncapsulationPage() {
     inputKey: string;
     message: string;
   } | null>(null);
-  const [resultRef, focusResultOnNextRender] = useFocusResult<HTMLElement>();
+  const [limitError, setLimitError] = useState<MlKemValueKind | null>(null);
+  const [cipherTextRef, focusCipherText] =
+    useFocusResult<HTMLTextAreaElement>();
+  const [revealRef, focusReveal] = useFocusResult<HTMLButtonElement>();
+  const encapsulationCount = useRef(0);
 
   const params = mlKemParameterSet(paramsName);
   const isEncapsulate = mode === "encapsulate";
@@ -170,12 +188,12 @@ export default function MlKemEncapsulationPage() {
     cipherTextInput ??
     (encapsulated ? encodeMlKemKey(encapsulated.cipherText, encoding) : "");
 
-  const encapsulateKey = JSON.stringify([paramsName, publicKeyText]);
-  const decapsulateKey = JSON.stringify([
-    paramsName,
-    secretKeyText,
-    cipherTextText,
-  ]);
+  const encapsulateKey = `${paramsName}|pk${revisions.pk}`;
+  const decapsulateKey = `${paramsName}|sk${revisions.sk}|${
+    cipherTextInput === null && encapsulated
+      ? `encapsulation${encapsulated.id}`
+      : `ct${revisions.ct}`
+  }`;
   const inputKey = isEncapsulate ? encapsulateKey : decapsulateKey;
 
   // Secrets are zeroed when replaced, cleared or left behind.
@@ -191,6 +209,30 @@ export default function MlKemEncapsulationPage() {
       decapsulated.sharedSecret.fill(0);
     };
   }, [decapsulated]);
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe the secrets and drop them, and the
+  // private key text, before the page is frozen, so Back shows none of them.
+  const secretsRef = useRef({ encapsulated, decapsulated });
+  useEffect(() => {
+    secretsRef.current = { encapsulated, decapsulated };
+  }, [encapsulated, decapsulated]);
+  useEffect(() => {
+    const onPageHide = () => {
+      secretsRef.current.encapsulated?.sharedSecret.fill(0);
+      secretsRef.current.decapsulated?.sharedSecret.fill(0);
+      flushSync(() => {
+        setSecretKeyText("");
+        setEncapsulated(null);
+        setDecapsulated(null);
+        setRevealSent(false);
+        setRevealReceived(false);
+        setRunError(null);
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
 
   const publicKeyStatus = useMemo(
     () => inspectMlKemInput(params, "publicKey", publicKeyText),
@@ -220,6 +262,26 @@ export default function MlKemEncapsulationPage() {
     [decapsulated, revealReceived, encoding],
   );
 
+  // Every edit, typed or pasted, goes through here. Text over the limit is
+  // refused whole, never truncated, and never stored.
+  const edit = useCallback(
+    (kind: MlKemValueKind, text: string) => {
+      if (text.length > MAX_ML_KEM_INPUT_CHARS) {
+        setLimitError(kind);
+        return;
+      }
+      setLimitError(null);
+      if (kind === "publicKey") setPublicKeyText(text);
+      if (kind === "secretKey") setSecretKeyText(text);
+      if (kind === "ciphertext") setCipherTextInput(text);
+      const field =
+        kind === "publicKey" ? "pk" : kind === "secretKey" ? "sk" : "ct";
+      setRevisions((current) => ({ ...current, [field]: current[field] + 1 }));
+      announce("");
+    },
+    [announce],
+  );
+
   const fail = useCallback(
     (key: string, e: unknown) => {
       announce("");
@@ -241,23 +303,22 @@ export default function MlKemEncapsulationPage() {
         publicKeyText,
       );
       const result = encapsulateMlKem(params, publicKey);
-      setEncapsulated({ params, inputKey: encapsulateKey, ...result });
+      encapsulationCount.current += 1;
+      setEncapsulated({
+        id: encapsulationCount.current,
+        params,
+        inputKey: encapsulateKey,
+        ...result,
+      });
       setRevealSent(false);
-      focusResultOnNextRender();
+      focusCipherText();
       announce(
-        `Encapsulated in ${formatDurationMs(result.durationMs)}: ${bytes(result.cipherText.length)} of ciphertext.`,
+        `Encapsulated in ${formatDurationMs(result.durationMs)}: ${byteCount(result.cipherText.length)} of ciphertext.`,
       );
     } catch (e) {
       fail(encapsulateKey, e);
     }
-  }, [
-    announce,
-    encapsulateKey,
-    fail,
-    focusResultOnNextRender,
-    params,
-    publicKeyText,
-  ]);
+  }, [announce, encapsulateKey, fail, focusCipherText, params, publicKeyText]);
 
   const decapsulate = useCallback(() => {
     setRunError(null);
@@ -274,9 +335,9 @@ export default function MlKemEncapsulationPage() {
       const result = decapsulateMlKem(params, cipherText, secretKey);
       setDecapsulated({ params, inputKey: decapsulateKey, ...result });
       setRevealReceived(false);
-      focusResultOnNextRender();
+      focusReveal();
       announce(
-        `Decapsulated in ${formatDurationMs(result.durationMs)}. Compare the secret with the sender's.`,
+        `Decapsulated in ${formatDurationMs(result.durationMs)}. This does not confirm the ciphertext was genuine.`,
       );
     } catch (e) {
       fail(decapsulateKey, e);
@@ -288,7 +349,7 @@ export default function MlKemEncapsulationPage() {
     cipherTextText,
     decapsulateKey,
     fail,
-    focusResultOnNextRender,
+    focusReveal,
     params,
     secretKeyText,
   ]);
@@ -297,58 +358,89 @@ export default function MlKemEncapsulationPage() {
   useRunShortcut(run);
 
   // A test key pair in both key fields, so the tool can be tried end to end.
+  // Results from the previous pair go, so its ciphertext is not offered to
+  // the new private key.
   const loadSample = useCallback(() => {
-    const { keyPair } = generateMlKem(params);
-    setPublicKeyText(encodeMlKemKey(keyPair.publicKey, encoding));
-    setSecretKeyText(encodeMlKemKey(keyPair.secretKey, encoding));
-    wipeMlKemKeyPair(keyPair);
-    setRunError(null);
-    announce(`New ${params.name} test key pair loaded into both key fields.`);
-  }, [announce, encoding, params]);
+    let keyPair: MlKemKeyPair | undefined;
+    try {
+      keyPair = generateMlKem(params).keyPair;
+      edit("publicKey", encodeMlKemKey(keyPair.publicKey, encoding));
+      edit("secretKey", encodeMlKemKey(keyPair.secretKey, encoding));
+      setEncapsulated(null);
+      setDecapsulated(null);
+      setCipherTextInput(null);
+      setRunError(null);
+      announce(`New ${params.name} test key pair loaded into both key fields.`);
+    } catch (e) {
+      fail(inputKey, e);
+    } finally {
+      if (keyPair) wipeMlKemKeyPair(keyPair);
+    }
+  }, [announce, edit, encoding, fail, inputKey, params]);
 
   const clearPublicKey = useCallback(() => {
-    setPublicKeyText("");
+    edit("publicKey", "");
     setEncapsulated(null);
     setRunError(null);
-  }, []);
+  }, [edit]);
   const clearSecretKey = useCallback(() => {
-    setSecretKeyText("");
+    edit("secretKey", "");
     setDecapsulated(null);
     setRunError(null);
-  }, []);
+  }, [edit]);
   const clearCipherText = useCallback(() => {
-    setCipherTextInput("");
+    edit("ciphertext", "");
     setDecapsulated(null);
     setRunError(null);
-  }, []);
+  }, [edit]);
 
-  const pastePublic = useGuardedPaste(publicKeyText, (text) => {
-    setPublicKeyText(text);
-  });
-  const pasteSecret = useGuardedPaste(secretKeyText, (text) => {
-    setSecretKeyText(text);
-  });
-  const pasteCipherText = useGuardedPaste(cipherTextText, (text) => {
-    setCipherTextInput(text);
-  });
+  const pastePublic = useGuardedPaste(publicKeyText, (text) =>
+    edit("publicKey", text),
+  );
+  const pasteSecret = useGuardedPaste(secretKeyText, (text) =>
+    edit("secretKey", text),
+  );
+  const pasteCipherText = useGuardedPaste(cipherTextText, (text) =>
+    edit("ciphertext", text),
+  );
   const pasteError =
     pastePublic.pasteError ||
     pasteSecret.pasteError ||
     pasteCipherText.pasteError;
 
+  // A paste still waiting on the clipboard must not land in a field that
+  // has been switched out of view, such as a hidden private key.
+  const cancelPastes = useCallback(() => {
+    pastePublic.cancel();
+    pasteSecret.cancel();
+    pasteCipherText.cancel();
+  }, [pastePublic.cancel, pasteSecret.cancel, pasteCipherText.cancel]);
+
+  const changeMode = (next: Mode) => {
+    cancelPastes();
+    setLimitError(null);
+    announce("");
+    setMode(next);
+  };
+  const changeParams = (next: MlKemParameterSetName) => {
+    cancelPastes();
+    setParamsName(next);
+  };
+
   const shownError =
     runError && runError.inputKey === inputKey ? runError.message : null;
-  const encapsulationOutdated =
-    encapsulated !== null && encapsulated.inputKey !== encapsulateKey;
-  const decapsulationOutdated =
-    decapsulated !== null && decapsulated.inputKey !== decapsulateKey;
+  const encapsulationCurrent =
+    encapsulated !== null && encapsulated.inputKey === encapsulateKey;
+  const decapsulationCurrent =
+    decapsulated !== null && decapsulated.inputKey === decapsulateKey;
 
   const sharedSecretSection = (
     which: "sent" | "received",
-    result: Encapsulated | Decapsulated,
     revealed: boolean,
     setRevealed: (update: (current: boolean) => boolean) => void,
     text: string,
+    meta: string,
+    ref?: React.Ref<HTMLButtonElement>,
   ) => {
     const id = `ml-kem-shared-secret-${which}`;
     return (
@@ -357,8 +449,9 @@ export default function MlKemEncapsulationPage() {
           label="Shared Secret"
           htmlFor={revealed ? id : undefined}
         >
-          <ToolMeta>{bytes(result.sharedSecret.length)}</ToolMeta>
+          <ToolMeta>{meta}</ToolMeta>
           <ToolAction
+            ref={ref}
             icon={revealed ? faEyeSlash : faEye}
             onClick={() => setRevealed((current) => !current)}
           >
@@ -399,7 +492,7 @@ export default function MlKemEncapsulationPage() {
               <ToolbarGroup label="Operation">
                 <SegmentedControl
                   value={mode}
-                  onChange={setMode}
+                  onChange={changeMode}
                   ariaLabel="ML-KEM operation"
                   options={[
                     { value: "encapsulate", label: "Encapsulate" },
@@ -410,7 +503,7 @@ export default function MlKemEncapsulationPage() {
               <ToolbarGroup label="ML-KEM">
                 <SegmentedControl
                   value={paramsName}
-                  onChange={setParamsName}
+                  onChange={changeParams}
                   ariaLabel="ML-KEM parameter set"
                   options={PARAMETER_SET_OPTIONS}
                 />
@@ -439,29 +532,32 @@ export default function MlKemEncapsulationPage() {
               </span>
             </AlertBox>
           )}
+          {limitError && (
+            <AlertBox variant="error">
+              <span>
+                That {KIND_LABELS[limitError]} is over {INPUT_LIMIT}, longer
+                than any ML-KEM value, so it was not entered. Check what was
+                copied.
+              </span>
+            </AlertBox>
+          )}
           {shownError && (
             <AlertBox variant="error">
               <span>{shownError}</span>
             </AlertBox>
           )}
-          {isEncapsulate && encapsulated && (
-            <AlertBox variant="success" role="presentation">
-              <span>
-                Encapsulated to an {encapsulated.params.name} public key in{" "}
-                {formatDurationMs(encapsulated.durationMs)}. Send the
-                ciphertext; keep the shared secret.
-              </span>
-            </AlertBox>
-          )}
-          {!isEncapsulate && decapsulated && (
-            <AlertBox variant="success" role="presentation">
-              <span>
-                Decapsulated in {formatDurationMs(decapsulated.durationMs)}.
-                This does not show the ciphertext was genuine: compare the
-                secret with the sender&apos;s.
-              </span>
-            </AlertBox>
-          )}
+          {isEncapsulate &&
+            encapsulated &&
+            encapsulationCurrent &&
+            !shownError && (
+              <AlertBox variant="success" role="presentation">
+                <span>
+                  Encapsulated to an {encapsulated.params.name} public key in{" "}
+                  {formatDurationMs(encapsulated.durationMs)}. Send the
+                  ciphertext; keep the shared secret.
+                </span>
+              </AlertBox>
+            )}
         </ToolStatusStack>
 
         <ToolBody>
@@ -479,7 +575,7 @@ export default function MlKemEncapsulationPage() {
               <Textarea
                 id="ml-kem-public-key-input"
                 value={publicKeyText}
-                onChange={(e) => setPublicKeyText(e.target.value)}
+                onChange={(e) => edit("publicKey", e.target.value)}
                 placeholder="The recipient's public key, as hex or Base64"
                 rows={5}
                 autoComplete="off"
@@ -510,7 +606,7 @@ export default function MlKemEncapsulationPage() {
                 <Textarea
                   id="ml-kem-private-key-input"
                   value={secretKeyText}
-                  onChange={(e) => setSecretKeyText(e.target.value)}
+                  onChange={(e) => edit("secretKey", e.target.value)}
                   placeholder="Your private key, as hex or Base64"
                   rows={5}
                   autoComplete="off"
@@ -539,7 +635,7 @@ export default function MlKemEncapsulationPage() {
                 <Textarea
                   id="ml-kem-ciphertext-input"
                   value={cipherTextText}
-                  onChange={(e) => setCipherTextInput(e.target.value)}
+                  onChange={(e) => edit("ciphertext", e.target.value)}
                   placeholder="The ciphertext the sender made, as hex or Base64"
                   rows={5}
                   autoComplete="off"
@@ -585,12 +681,14 @@ export default function MlKemEncapsulationPage() {
                     label={`${encapsulated.params.name} Ciphertext`}
                     htmlFor="ml-kem-ciphertext-output"
                   >
-                    <ToolMeta>{bytes(encapsulated.cipherText.length)}</ToolMeta>
+                    <ToolMeta>
+                      {byteCount(encapsulated.cipherText.length)}
+                    </ToolMeta>
                     <CopyButton
                       text={encodeMlKemKey(encapsulated.cipherText, encoding)}
                     />
                   </ToolFieldHeader>
-                  {encapsulationOutdated && (
+                  {!encapsulationCurrent && (
                     <ToolOutdatedNote>
                       The public key or parameter set changed after this was
                       made. Encapsulate again to use them.
@@ -598,7 +696,7 @@ export default function MlKemEncapsulationPage() {
                   )}
                   <Textarea
                     id="ml-kem-ciphertext-output"
-                    ref={resultRef as React.RefObject<HTMLTextAreaElement>}
+                    ref={cipherTextRef}
                     readOnly
                     value={encodeMlKemKey(encapsulated.cipherText, encoding)}
                     rows={5}
@@ -609,10 +707,10 @@ export default function MlKemEncapsulationPage() {
                 </section>
                 {sharedSecretSection(
                   "sent",
-                  encapsulated,
                   revealSent,
                   setRevealSent,
                   sentSecretText,
+                  byteCount(encapsulated.sharedSecret.length),
                 )}
               </>
             ) : (
@@ -623,12 +721,8 @@ export default function MlKemEncapsulationPage() {
 
           {!isEncapsulate &&
             (decapsulated ? (
-              <div
-                ref={resultRef as React.RefObject<HTMLDivElement>}
-                tabIndex={-1}
-                className="outline-none"
-              >
-                {decapsulationOutdated && (
+              <div>
+                {!decapsulationCurrent && (
                   <ToolOutdatedNote>
                     The key, ciphertext or parameter set changed after this was
                     recovered. Decapsulate again to use them.
@@ -636,10 +730,11 @@ export default function MlKemEncapsulationPage() {
                 )}
                 {sharedSecretSection(
                   "received",
-                  decapsulated,
                   revealReceived,
                   setRevealReceived,
                   receivedSecretText,
+                  `${byteCount(decapsulated.sharedSecret.length)} · ${formatDurationMs(decapsulated.durationMs)}`,
+                  revealRef,
                 )}
               </div>
             ) : (
@@ -652,12 +747,12 @@ export default function MlKemEncapsulationPage() {
       </ToolCard>
 
       <ToolFootnote>
-        For testing and learning. Uses{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0, which is
-        self-audited rather than independently audited and does not claim
-        constant-time execution. Keys, ciphertexts and secrets stay in this tab;
-        shared secrets are zeroed when replaced or cleared, but text the browser
-        copies cannot be.
+        For testing and learning, with test keys. Uses{" "}
+        <code className="font-mono">@noble/post-quantum</code> 0.8.0; its
+        authors report a self-audit (of version 0.6.1) and no independent audit,
+        and make no constant-time guarantee. Keys, ciphertexts and secrets stay
+        in this tab. Secret bytes are zeroed when replaced, cleared or left;
+        text in the fields and copies the browser makes cannot be.
       </ToolFootnote>
     </ToolPage>
   );

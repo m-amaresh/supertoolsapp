@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import acvpEncapDecap from "./__fixtures__/ml-kem/acvp-encap-decap.json";
 import acvp from "./__fixtures__/ml-kem/acvp-keygen.json";
 import {
+  byteCount,
   decapsulateMlKem,
   decodeMlKemInput,
   decodeMlKemKey,
@@ -16,6 +17,7 @@ import {
   formatDurationMs,
   generateMlKem,
   inspectMlKemInput,
+  MAX_ML_KEM_INPUT_CHARS,
   ML_KEM_512,
   ML_KEM_768,
   ML_KEM_1024,
@@ -26,11 +28,7 @@ import {
   mlKemEncapsulateWithMessage,
   mlKemKeyPairFromSeed,
   mlKemParameterSet,
-  mlKemParameterSetForLength,
   mlKemPublicKeyFromSecretKey,
-  parseMlKemCiphertext,
-  parseMlKemPublicKey,
-  parseMlKemSecretKey,
   validateMlKemCiphertext,
   validateMlKemKeyPair,
   validateMlKemPublicKey,
@@ -68,6 +66,37 @@ function group(params: MlKemParameterSet) {
 function sample(params: MlKemParameterSet) {
   const t = group(params).full[0];
   return mlKemKeyPairFromSeed(params, fromHex(t.d + t.z));
+}
+
+// Decode, then check, as a later tool reading a value of known encoding would.
+function parsePublicKey(
+  params: MlKemParameterSet,
+  text: string,
+  encoding: "hex" | "base64",
+) {
+  const bytes = decodeMlKemKey(text, encoding);
+  validateMlKemPublicKey(params, bytes);
+  return bytes;
+}
+
+function parseSecretKey(
+  params: MlKemParameterSet,
+  text: string,
+  encoding: "hex" | "base64",
+) {
+  const bytes = decodeMlKemKey(text, encoding);
+  validateMlKemSecretKey(params, bytes);
+  return bytes;
+}
+
+function parseCiphertext(
+  params: MlKemParameterSet,
+  text: string,
+  encoding: "hex" | "base64",
+) {
+  const bytes = decodeMlKemKey(text, encoding);
+  validateMlKemCiphertext(params, bytes);
+  return bytes;
 }
 
 afterEach(() => {
@@ -418,12 +447,12 @@ describe("encoding", () => {
   )("round-trips both %s keys as %s", (name, enc) => {
     const params = mlKemParameterSet(name);
     const { publicKey, secretKey } = sample(params);
-    expect(
-      parseMlKemPublicKey(params, encodeMlKemKey(publicKey, enc), enc),
-    ).toEqual(publicKey);
-    expect(
-      parseMlKemSecretKey(params, encodeMlKemKey(secretKey, enc), enc),
-    ).toEqual(secretKey);
+    expect(parsePublicKey(params, encodeMlKemKey(publicKey, enc), enc)).toEqual(
+      publicKey,
+    );
+    expect(parseSecretKey(params, encodeMlKemKey(secretKey, enc), enc)).toEqual(
+      secretKey,
+    );
   });
 
   it("matches the official hex for the ACVP key", () => {
@@ -435,16 +464,12 @@ describe("encoding", () => {
   it("ignores whitespace and accepts uppercase hex", () => {
     const hex = encodeMlKemKey(SAMPLE.publicKey, "hex").toUpperCase();
     const wrapped = hex.replace(/(.{64})/g, "$1\n");
-    expect(parseMlKemPublicKey(ML_KEM_768, wrapped, "hex")).toEqual(
+    expect(parsePublicKey(ML_KEM_768, wrapped, "hex")).toEqual(
       SAMPLE.publicKey,
     );
     const b64 = encodeMlKemKey(SAMPLE.publicKey, "base64");
     expect(
-      parseMlKemPublicKey(
-        ML_KEM_768,
-        b64.replace(/(.{76})/g, "$1\r\n"),
-        "base64",
-      ),
+      parsePublicKey(ML_KEM_768, b64.replace(/(.{76})/g, "$1\r\n"), "base64"),
     ).toEqual(SAMPLE.publicKey);
   });
 
@@ -476,14 +501,14 @@ describe("encoding", () => {
 
   it("refuses well-encoded text of the wrong size", () => {
     const short = encodeMlKemKey(SAMPLE.publicKey.subarray(0, 1183), "base64");
-    expect(
-      errorCode(() => parseMlKemPublicKey(ML_KEM_768, short, "base64")),
-    ).toBe("public-key-length");
+    expect(errorCode(() => parsePublicKey(ML_KEM_768, short, "base64"))).toBe(
+      "public-key-length",
+    );
     // A public key is not a private key, whatever its encoding.
     const publicHex = encodeMlKemKey(SAMPLE.publicKey, "hex");
-    expect(
-      errorCode(() => parseMlKemSecretKey(ML_KEM_768, publicHex, "hex")),
-    ).toBe("secret-key-length");
+    expect(errorCode(() => parseSecretKey(ML_KEM_768, publicHex, "hex"))).toBe(
+      "secret-key-length",
+    );
   });
 });
 
@@ -734,41 +759,12 @@ describe("mlKemPublicKeyFromSecretKey", () => {
   });
 });
 
-describe("mlKemParameterSetForLength", () => {
-  it.each([
-    ["publicKey", 800, "ML-KEM-512"],
-    ["publicKey", 1184, "ML-KEM-768"],
-    ["publicKey", 1568, "ML-KEM-1024"],
-    ["secretKey", 1632, "ML-KEM-512"],
-    ["secretKey", 2400, "ML-KEM-768"],
-    ["secretKey", 3168, "ML-KEM-1024"],
-    ["ciphertext", 768, "ML-KEM-512"],
-    ["ciphertext", 1088, "ML-KEM-768"],
-    ["ciphertext", 1568, "ML-KEM-1024"],
-  ] as const)("names the set of a %s of %i bytes", (kind, length, name) => {
-    expect(mlKemParameterSetForLength(kind, length)?.name).toBe(name);
-  });
-
-  it.each([
-    ["publicKey", 1088],
-    ["secretKey", 1184],
-    ["ciphertext", 800],
-    ["ciphertext", 0],
-  ] as const)("names none for a %s of %i bytes", (kind, length) => {
-    expect(mlKemParameterSetForLength(kind, length)).toBeUndefined();
-  });
-});
-
 describe("ciphertext parsing", () => {
   const sent = encapsulateMlKem(ML_KEM_768, sample(ML_KEM_768).publicKey);
 
   it.each(["hex", "base64"] as const)("round-trips as %s", (enc) => {
     expect(
-      parseMlKemCiphertext(
-        ML_KEM_768,
-        encodeMlKemKey(sent.cipherText, enc),
-        enc,
-      ),
+      parseCiphertext(ML_KEM_768, encodeMlKemKey(sent.cipherText, enc), enc),
     ).toEqual(sent.cipherText);
   });
 
@@ -853,6 +849,7 @@ describe("inspectMlKemInput", () => {
     expect(result).toEqual({
       state: "valid",
       encoding: "base64",
+      ambiguous: false,
       bytes: publicKey,
     });
   });
@@ -933,6 +930,66 @@ describe("inspectMlKemInput", () => {
     );
     expect(hashFail.state === "invalid" && hashFail.error.code).toBe(
       "secret-key-hash",
+    );
+  });
+});
+
+describe("review fixes", () => {
+  it("copies the public key out of a Node Buffer private key", () => {
+    const { publicKey, secretKey } = sample(ML_KEM_768);
+    const buffer = Buffer.from(secretKey);
+    const recovered = mlKemPublicKeyFromSecretKey(ML_KEM_768, buffer);
+    buffer.fill(0);
+    expect(recovered).toEqual(publicKey);
+  });
+
+  it("refuses non-canonical Base64 (stray padding bits)", () => {
+    const zeros = encodeMlKemKey(new Uint8Array(1088), "base64");
+    expect(zeros.endsWith("A=")).toBe(true);
+    expect(decodeMlKemKey(zeros, "base64")).toHaveLength(1088);
+    for (const last of ["B=", "C=", "D="]) {
+      expect(
+        errorCode(() =>
+          decodeMlKemKey(`${zeros.slice(0, -2)}${last}`, "base64"),
+        ),
+      ).toBe("encoding");
+    }
+  });
+
+  it("flags hex-only text that only fits when read as Base64", () => {
+    // 1,024 zeros: 512 bytes of (truncated) hex, or a 768-byte Base64 value.
+    const text = "0".repeat(1024);
+    const decoded = decodeMlKemInput(ML_KEM_512, "ciphertext", text);
+    expect(decoded.encoding).toBe("base64");
+    expect(decoded.ambiguous).toBe(true);
+    const inspection = inspectMlKemInput(ML_KEM_512, "ciphertext", text);
+    expect(inspection.state === "valid" && inspection.ambiguous).toBe(true);
+  });
+
+  it("does not flag ordinary hex or Base64", () => {
+    const { publicKey } = sample(ML_KEM_768);
+    for (const enc of ["hex", "base64"] as const) {
+      expect(
+        decodeMlKemInput(
+          ML_KEM_768,
+          "publicKey",
+          encodeMlKemKey(publicKey, enc),
+        ).ambiguous,
+      ).toBe(false);
+    }
+  });
+
+  it("says 1 byte, not 1 bytes", () => {
+    expect(byteCount(1)).toBe("1 byte");
+    expect(byteCount(1184)).toBe("1,184 bytes");
+    expect(() => decodeMlKemInput(ML_KEM_768, "publicKey", "00")).toThrow(
+      "this is 1 byte as hex.",
+    );
+  });
+
+  it("exposes the input cap the fields enforce", () => {
+    expect(MAX_ML_KEM_INPUT_CHARS).toBeGreaterThan(
+      ML_KEM_1024.secretKeyBytes * 2,
     );
   });
 });

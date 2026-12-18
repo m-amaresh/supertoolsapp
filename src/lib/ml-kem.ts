@@ -7,10 +7,14 @@ import {
 import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from "./bytes";
 
 /**
- * ML-KEM (FIPS 203) key generation and key checks for all three parameter
- * sets, for the ML-KEM key generator and later post-quantum tools. Key generation comes from
- * @noble/post-quantum; the checks below are this module's own, so a wrong
- * size or a damaged key is caught whatever the library returns.
+ * ML-KEM (FIPS 203) key generation, encapsulation, decapsulation and input
+ * checks for all three parameter sets, shared by the post-quantum tools.
+ * The cryptography comes from @noble/post-quantum. The checks are this
+ * module's own: the FIPS 203 input checks (sizes, the public-key modulus
+ * check, the private-key hash check) plus a match between a private key and
+ * the public key it embeds. They catch wrong sizes and most damage, but they
+ * do not prove a key pair works: a private key whose secret part was altered
+ * still passes them.
  *
  * Keys are the raw FIPS 203 byte strings: the encapsulation key `ek` and the
  * expanded decapsulation key `dk`. They are not wrapped in PEM, SPKI or
@@ -190,7 +194,7 @@ export function validateMlKemPublicKey(
   if (publicKey.length !== params.publicKeyBytes) {
     throw new MlKemError(
       "public-key-length",
-      `An ${params.name} public key is ${params.publicKeyBytes.toLocaleString("en-US")} bytes, not ${publicKey.length.toLocaleString("en-US")}.`,
+      `An ${params.name} public key is ${byteCount(params.publicKeyBytes)}, not ${publicKey.length.toLocaleString("en-US")}.`,
     );
   }
   // The final 32 bytes are the matrix seed ρ, which has no range to check.
@@ -220,7 +224,7 @@ export function validateMlKemSecretKey(
   if (secretKey.length !== params.secretKeyBytes) {
     throw new MlKemError(
       "secret-key-length",
-      `An ${params.name} private key is ${params.secretKeyBytes.toLocaleString("en-US")} bytes, not ${secretKey.length.toLocaleString("en-US")}.`,
+      `An ${params.name} private key is ${byteCount(params.secretKeyBytes)}, not ${secretKey.length.toLocaleString("en-US")}.`,
     );
   }
   const publicKey = embeddedPublicKey(params, secretKey);
@@ -234,7 +238,11 @@ export function validateMlKemSecretKey(
   }
 }
 
-/** Checks both keys, and that the private key belongs to the public key. */
+/**
+ * The FIPS 203 checks on both keys, and that the public key embedded in the
+ * private key is this public key. Structural only: it does not prove the
+ * secret part of the private key matches (that needs a round trip).
+ */
 export function validateMlKemKeyPair(
   params: MlKemParameterSet,
   keyPair: MlKemKeyPair,
@@ -260,7 +268,8 @@ export function mlKemPublicKeyFromSecretKey(
   secretKey: Uint8Array,
 ): Uint8Array {
   validateMlKemSecretKey(params, secretKey);
-  return embeddedPublicKey(params, secretKey).slice();
+  // Uint8Array.from, not slice(): a Node Buffer's slice() is a view.
+  return Uint8Array.from(embeddedPublicKey(params, secretKey));
 }
 
 /** Checks a ciphertext's length, the only check FIPS 203 defines for it. */
@@ -271,7 +280,7 @@ export function validateMlKemCiphertext(
   if (cipherText.length !== params.ciphertextBytes) {
     throw new MlKemError(
       "ciphertext-length",
-      `An ${params.name} ciphertext is ${params.ciphertextBytes.toLocaleString("en-US")} bytes, not ${cipherText.length.toLocaleString("en-US")}.`,
+      `An ${params.name} ciphertext is ${byteCount(params.ciphertextBytes)}, not ${cipherText.length.toLocaleString("en-US")}.`,
     );
   }
 }
@@ -283,20 +292,6 @@ const LENGTH_FIELD = {
   secretKey: "secretKeyBytes",
   ciphertext: "ciphertextBytes",
 } as const;
-
-/**
- * The parameter set whose key or ciphertext has this many bytes, if any, so
- * a value pasted under the wrong set can be named. Each length belongs to at
- * most one set for a given kind.
- */
-export function mlKemParameterSetForLength(
-  kind: MlKemValueKind,
-  length: number,
-): Readonly<MlKemParameterSet> | undefined {
-  return ML_KEM_PARAMETER_SETS.find(
-    (params) => params[LENGTH_FIELD[kind]] === length,
-  );
-}
 
 export interface MlKemEncapsulation {
   cipherText: Uint8Array;
@@ -417,8 +412,12 @@ export function encodeMlKemKey(
   return encoding === "hex" ? bytesToHex(bytes) : bytesToBase64(bytes);
 }
 
-/** Longer than any ML-KEM key in either encoding; refused before decoding. */
-const MAX_KEY_TEXT = 16 * 1024;
+/**
+ * The most text a key or ciphertext field takes: well over the longest
+ * ML-KEM value (a 3,168-byte private key is 6,336 hex digits), and refused
+ * before decoding.
+ */
+export const MAX_ML_KEM_INPUT_CHARS = 16 * 1024;
 
 /**
  * Text back to bytes. Whitespace (line breaks from a copied key) is ignored;
@@ -429,7 +428,7 @@ export function decodeMlKemKey(
   text: string,
   encoding: MlKemKeyEncoding,
 ): Uint8Array {
-  if (text.length > MAX_KEY_TEXT) {
+  if (text.length > MAX_ML_KEM_INPUT_CHARS) {
     throw new MlKemError(
       "encoding",
       "This is longer than any ML-KEM key; check what was pasted.",
@@ -452,39 +451,16 @@ export function decodeMlKemKey(
       "Base64 input must use A–Z, a–z, 0–9, + and / with = padding.",
     );
   }
-  return base64ToBytes(compact);
-}
-
-/** Decodes and checks an encapsulation key. Throws `MlKemError`. */
-export function parseMlKemPublicKey(
-  params: MlKemParameterSet,
-  text: string,
-  encoding: MlKemKeyEncoding,
-): Uint8Array {
-  const bytes = decodeMlKemKey(text, encoding);
-  validateMlKemPublicKey(params, bytes);
-  return bytes;
-}
-
-/** Decodes and checks a decapsulation key. Throws `MlKemError`. */
-export function parseMlKemSecretKey(
-  params: MlKemParameterSet,
-  text: string,
-  encoding: MlKemKeyEncoding,
-): Uint8Array {
-  const bytes = decodeMlKemKey(text, encoding);
-  validateMlKemSecretKey(params, bytes);
-  return bytes;
-}
-
-/** Decodes and checks a ciphertext. Throws `MlKemError`. */
-export function parseMlKemCiphertext(
-  params: MlKemParameterSet,
-  text: string,
-  encoding: MlKemKeyEncoding,
-): Uint8Array {
-  const bytes = decodeMlKemKey(text, encoding);
-  validateMlKemCiphertext(params, bytes);
+  const bytes = base64ToBytes(compact);
+  // Strict (RFC 4648 §3.5): refuse non-zero bits in the final character's
+  // unused padding, which atob ignores, so one value has one spelling.
+  if (bytesToBase64(bytes) !== compact) {
+    bytes.fill(0);
+    throw new MlKemError(
+      "encoding",
+      "This Base64 is not canonical: its last character has stray bits.",
+    );
+  }
   return bytes;
 }
 
@@ -503,12 +479,19 @@ const KIND_LENGTH_CODES = {
 export interface MlKemDecodedInput {
   bytes: Uint8Array;
   encoding: MlKemKeyEncoding;
+  /**
+   * The text was all hex digits but only its Base64 reading has the right
+   * length: possibly hex that is too short, so say how it was read.
+   */
+  ambiguous: boolean;
 }
 
 /**
  * Pasted text to bytes, taking hex or Base64, whichever gives the length
- * this kind of value has in this parameter set. The two cannot be confused:
- * n bytes are 2n hex digits, and those digits read as Base64 are 1.5n bytes.
+ * this kind of value has in this parameter set. A complete value is never
+ * ambiguous: n bytes are 2n hex digits, and those digits read as Base64 are
+ * 1.5n bytes. Truncated hex can be, since hex digits are also Base64; the
+ * result's `ambiguous` flag marks that case.
  * Throws `MlKemError` with the length found, so the message can say what
  * was pasted.
  */
@@ -517,7 +500,7 @@ export function decodeMlKemInput(
   kind: MlKemValueKind,
   text: string,
 ): MlKemDecodedInput {
-  if (text.length > MAX_KEY_TEXT) {
+  if (text.length > MAX_ML_KEM_INPUT_CHARS) {
     throw new MlKemError(
       "encoding",
       "This is longer than any ML-KEM key; check what was pasted.",
@@ -527,14 +510,19 @@ export function decodeMlKemInput(
   const attempts: MlKemDecodedInput[] = [];
   for (const encoding of ["hex", "base64"] as const) {
     try {
-      attempts.push({ bytes: decodeMlKemKey(text, encoding), encoding });
+      const bytes = decodeMlKemKey(text, encoding);
+      attempts.push({ bytes, encoding, ambiguous: false });
     } catch {
       // Not this encoding.
     }
   }
+  const hexOnly = /^[0-9a-fA-F]*$/.test(text.replace(/\s+/g, ""));
   const match = attempts.find((a) => a.bytes.length === expected);
   for (const other of attempts) if (other !== match) other.bytes.fill(0);
-  if (match) return match;
+  if (match) {
+    match.ambiguous = hexOnly && match.encoding === "base64";
+    return match;
+  }
   if (attempts.length === 0) {
     throw new MlKemError(
       "encoding",
@@ -545,7 +533,7 @@ export function decodeMlKemInput(
   const found = attempts[0].bytes.length;
   throw new MlKemError(
     KIND_LENGTH_CODES[kind],
-    `An ${params.name} ${KIND_NAMES[kind]} is ${expected.toLocaleString("en-US")} bytes; this is ${found.toLocaleString("en-US")} bytes as ${attempts[0].encoding === "hex" ? "hex" : "Base64"}.`,
+    `An ${params.name} ${KIND_NAMES[kind]} is ${byteCount(expected)}; this is ${byteCount(found)} as ${attempts[0].encoding === "hex" ? "hex" : "Base64"}.`,
   );
 }
 
@@ -554,6 +542,8 @@ export type MlKemInputInspection =
   | {
       state: "valid";
       encoding: MlKemKeyEncoding;
+      /** See `MlKemDecodedInput.ambiguous`. */
+      ambiguous: boolean;
       /**
        * The value's bytes for a public key or ciphertext. For a private key,
        * the public key inside it: the private key's own bytes are zeroed
@@ -583,9 +573,19 @@ export function inspectMlKemInput(
     if (kind === "secretKey") {
       const publicKey = mlKemPublicKeyFromSecretKey(params, decoded.bytes);
       decoded.bytes.fill(0);
-      return { state: "valid", encoding: decoded.encoding, bytes: publicKey };
+      return {
+        state: "valid",
+        encoding: decoded.encoding,
+        ambiguous: decoded.ambiguous,
+        bytes: publicKey,
+      };
     }
-    return { state: "valid", encoding: decoded.encoding, bytes: decoded.bytes };
+    return {
+      state: "valid",
+      encoding: decoded.encoding,
+      ambiguous: decoded.ambiguous,
+      bytes: decoded.bytes,
+    };
   } catch (e) {
     if (kind === "secretKey") decoded?.bytes.fill(0);
     if (!(e instanceof MlKemError)) throw e;
@@ -612,6 +612,11 @@ function otherSetFor(
     }
   }
   return undefined;
+}
+
+/** "1 byte", "1,184 bytes". */
+export function byteCount(n: number): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? "byte" : "bytes"}`;
 }
 
 /** "0.42 ms", "3.1 ms", "120 ms": enough digits to compare runs. */
