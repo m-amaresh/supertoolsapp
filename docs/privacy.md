@@ -19,6 +19,7 @@ Examples include:
 - messages, files, keys and signatures in PQC Sign & Verify: a pasted private key is decoded only to sign, transferred to the signing worker and zeroed there once the signature exists; the private key from Load sample key pair stays hidden until Reveal, and leaving the page clears the private key field
 - X-Wing keys and secrets, handled as in ML-KEM Encapsulate & Decapsulate: shared secrets and a sample private key are hidden until Reveal, secret bytes are zeroed after use, and leaving the page drops the private key, the results, and a private key pasted into the wrong field
 - keys, certificates and other DER decoded by the ASN.1 / DER Decoder, which parses them in the page; a pasted private key is shown in full, as text the page cannot wipe
+- ACVP vector and result files checked by the NIST ACVP Test Vector Validator, read and compared in a Web Worker in the tab
 - PDF files, the passwords used to unlock or protect them, and the documents merged or split
 
 ## What This Promise Does Mean

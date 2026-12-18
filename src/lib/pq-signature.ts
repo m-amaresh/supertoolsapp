@@ -1,3 +1,19 @@
+import {
+  sha224,
+  sha256,
+  sha384,
+  sha512,
+  sha512_224,
+  sha512_256,
+} from "@noble/hashes/sha2.js";
+import {
+  sha3_224,
+  sha3_256,
+  sha3_384,
+  sha3_512,
+  shake128_32,
+  shake256_64,
+} from "@noble/hashes/sha3.js";
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import {
   slh_dsa_sha2_128f,
@@ -173,6 +189,7 @@ export type SignatureErrorCode =
   | "key-pair-mismatch"
   | "signature-length"
   | "context-length"
+  | "unsupported"
   | "encoding";
 
 export class SignatureError extends Error {
@@ -464,4 +481,111 @@ export function encodeSignatureContext(text: string): Uint8Array {
   const bytes = new TextEncoder().encode(text);
   checkContext(bytes);
   return bytes;
+}
+
+/** How an ACVP test case signs: FIPS 204/205's external or internal API. */
+export interface SignatureInterface {
+  signatureInterface: "external" | "internal";
+  /** External only: "pure", or "preHash" with `hashAlg`. */
+  preHash?: "pure" | "preHash" | "none";
+  /** ACVP name of the pre-hash function, such as "SHA2-256". */
+  hashAlg?: string;
+  /** ML-DSA internal only: the message is already μ (64 bytes). */
+  externalMu?: boolean;
+}
+
+/** ACVP's hash names, with the hash each pre-hash variant uses. */
+const PREHASH_FUNCTIONS = {
+  "SHA2-224": sha224,
+  "SHA2-256": sha256,
+  "SHA2-384": sha384,
+  "SHA2-512": sha512,
+  "SHA2-512/224": sha512_224,
+  "SHA2-512/256": sha512_256,
+  "SHA3-224": sha3_224,
+  "SHA3-256": sha3_256,
+  "SHA3-384": sha3_384,
+  "SHA3-512": sha3_512,
+  // FIPS 204/205 use SHAKE128 with a 256-bit and SHAKE256 with a 512-bit
+  // output for pre-hashing.
+  "SHAKE-128": shake128_32,
+  "SHAKE-256": shake256_64,
+} as const;
+
+export const PREHASH_NAMES = Object.keys(PREHASH_FUNCTIONS);
+
+interface VariantSigner {
+  internal: {
+    verify: (
+      sig: Uint8Array,
+      msg: Uint8Array,
+      publicKey: Uint8Array,
+      opts?: { externalMu?: boolean },
+    ) => boolean;
+  };
+  prehash: (
+    hash: (typeof PREHASH_FUNCTIONS)[keyof typeof PREHASH_FUNCTIONS],
+  ) => {
+    verify: Signer["verify"];
+  };
+}
+
+/**
+ * Verifies a signature made through any of the interfaces NIST's ACVP
+ * tests: external pure, external pre-hash (HashML-DSA, HashSLH-DSA) or
+ * internal (with μ for ML-DSA's external-μ cases). Wrong sizes give
+ * false, as a verifier would answer. Throws `SignatureError` for an
+ * unknown pre-hash name.
+ */
+export function verifySignatureVariant(
+  algorithm: SignatureAlgorithm,
+  variant: SignatureInterface,
+  signature: Uint8Array,
+  message: Uint8Array,
+  publicKey: Uint8Array,
+  context: Uint8Array = new Uint8Array(0),
+): boolean {
+  if (
+    signature.length !== algorithm.signatureBytes ||
+    publicKey.length !== algorithm.publicKeyBytes ||
+    context.length > MAX_CONTEXT_BYTES
+  ) {
+    return false;
+  }
+  const impl = IMPLEMENTATIONS[algorithm.name] as Signer & VariantSigner;
+  if (variant.signatureInterface === "internal") {
+    // External μ exists only in ML-DSA; SLH-DSA's internal API takes none.
+    return algorithm.family === "ML-DSA"
+      ? impl.internal.verify(signature, message, publicKey, {
+          externalMu: variant.externalMu === true,
+        })
+      : impl.internal.verify(signature, message, publicKey);
+  }
+  if (variant.preHash === "preHash") {
+    const hash =
+      PREHASH_FUNCTIONS[variant.hashAlg as keyof typeof PREHASH_FUNCTIONS];
+    if (!hash) {
+      throw new SignatureError(
+        "encoding",
+        `Unknown pre-hash function: ${variant.hashAlg ?? "(none)"}.`,
+      );
+    }
+    try {
+      return impl.prehash(hash).verify(signature, message, publicKey, {
+        context,
+      });
+    } catch (e) {
+      // The library refuses a pre-hash weaker than the parameter set's
+      // security strength (such as SHA3-224 with ML-DSA-44), which FIPS
+      // permits: say so rather than call the signature invalid.
+      if (e instanceof Error && /security strength/i.test(e.message)) {
+        throw new SignatureError(
+          "unsupported",
+          `@noble/post-quantum does not verify ${algorithm.name} with ${variant.hashAlg}, a pre-hash weaker than the parameter set.`,
+        );
+      }
+      throw e;
+    }
+  }
+  return impl.verify(signature, message, publicKey, { context });
 }

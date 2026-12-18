@@ -31,6 +31,7 @@ import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
 import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
 import { faLink } from "@fortawesome/free-solid-svg-icons/faLink";
+import { faListCheck } from "@fortawesome/free-solid-svg-icons/faListCheck";
 import { faListOl } from "@fortawesome/free-solid-svg-icons/faListOl";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
 import { faMobileScreenButton } from "@fortawesome/free-solid-svg-icons/faMobileScreenButton";
@@ -103,6 +104,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   fileSignature: faFileSignature,
   codeMerge: faCodeMerge,
   sitemap: faSitemap,
+  listCheck: faListCheck,
 };
 
 export function ToolIcon({

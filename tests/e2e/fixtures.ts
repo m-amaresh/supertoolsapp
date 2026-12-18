@@ -206,6 +206,11 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     action: "Decapsulate",
     focusTarget: "Reveal shared secret",
   },
+  {
+    route: "/tools/pqc/acvp-validator",
+    cannotDrive:
+      "Needs uploaded ACVP files, or Load sample and then Validate; tests/e2e/acvp-validator.test.ts drives it, at phone widths too.",
+  },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

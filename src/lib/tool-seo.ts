@@ -369,6 +369,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "decode pem certificate",
     "asn1 parser",
   ],
+  "/tools/pqc/acvp-validator": [
+    "nist acvp test vectors",
+    "ml-kem test vectors",
+    "ml-dsa known answer tests",
+    "validate pqc implementation",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2821,6 +2827,48 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is it safe to paste a private key?",
         answer:
           "Decoding happens entirely in your browser: nothing is sent, logged or stored. But a decoded private key is shown in full on the screen, so use test keys where you can, and close the tab when done.",
+      },
+    ],
+  },
+  "/tools/pqc/acvp-validator": {
+    about:
+      "Check a post-quantum implementation against NIST's test vectors in your browser. Upload the answers your ML-KEM, ML-DSA or SLH-DSA code produced for an ACVP vector set, and NIST's expected results, and the validator compares every case: keys, ciphertexts, shared secrets, signatures and verification verdicts. Randomized signatures, which can never match NIST's byte for byte, are verified instead. You get a pass, fail, missing or not-checked result for every case, grouped as NIST groups them, with the reason for each problem.",
+    howToUse: [
+      "Upload your implementation's answers: its ACVP response JSON for a vector set.",
+      "Upload NIST's internalProjection.json for that set, or expectedResults.json with prompt.json.",
+      "Click Validate, then read the report by test group and the cases to look at.",
+      "Click Copy to keep the report as text; Load sample shows a small example.",
+    ],
+    items: [
+      {
+        question: "Where do I get the vectors?",
+        answer:
+          "From NIST's public ACVP-Server repository on GitHub (gen-val/json-files), where each algorithm and mode, such as ML-KEM-keyGen-FIPS203, has a prompt.json (the inputs), an expectedResults.json (the answers) and an internalProjection.json (both). Run your implementation on the prompt, write its answers in the same JSON shape, and upload them here with internalProjection.json.",
+      },
+      {
+        question: "Which algorithms and tests are covered?",
+        answer:
+          "ML-KEM keyGen and encapDecap (encapsulation, decapsulation and both key checks), and ML-DSA and SLH-DSA keyGen, sigGen and sigVer, in every parameter set and signing interface NIST tests: external pure, external pre-hash (HashML-DSA, HashSLH-DSA) and internal, including ML-DSA's external-μ cases.",
+      },
+      {
+        question: "Why are some signatures verified rather than compared?",
+        answer:
+          "Randomized (hedged) signing produces a different valid signature every time, so it can never equal NIST's. For those groups the validator checks that your signature verifies with the public key, message and context instead, which needs the inputs: use internalProjection.json, or add prompt.json. Deterministic signatures are compared byte for byte.",
+      },
+      {
+        question: "What does not checked mean?",
+        answer:
+          "The validator could not judge that case, so it does not call it passed or failed. That happens when a randomized signature cannot be verified because the inputs are missing, when only expectedResults.json is given for signing tests (whether a group is randomized is in prompt.json), and for pre-hash tests with a hash weaker than the parameter set, such as SHA3-224 with ML-DSA-44, which FIPS allows but the library used here refuses.",
+      },
+      {
+        question: "Is this NIST validation?",
+        answer:
+          "No. It is a development aid that checks your answers against NIST's published vectors. Official validation (CAVP, then CMVP for modules) is done through an accredited laboratory using NIST's ACVP server. Passing here is a good sign before you get there.",
+      },
+      {
+        question: "Are my files uploaded anywhere?",
+        answer:
+          "No. Files up to 64 MB are read and compared in this tab, in a Web Worker, and are never sent, logged or stored.",
       },
     ],
   },

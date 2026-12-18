@@ -66,6 +66,8 @@ describe("searchTools", () => {
     ["hybrid kem", "/tools/pqc/x-wing"],
     ["asn1", "/tools/encode/asn1"],
     ["der decoder", "/tools/encode/asn1"],
+    ["acvp", "/tools/pqc/acvp-validator"],
+    ["nist test vectors", "/tools/pqc/acvp-validator"],
   ])("ranks %s to %s first", (query, href) => {
     expect(top(query)).toBe(href);
   });

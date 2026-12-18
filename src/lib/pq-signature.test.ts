@@ -3,6 +3,7 @@ import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import * as slh from "@noble/post-quantum/slh-dsa.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mlDsaVectors from "./__fixtures__/pq-signature/acvp-ml-dsa.json";
+import interfaceVectors from "./__fixtures__/pq-signature/acvp-signature-interfaces.json";
 import slhDsaVectors from "./__fixtures__/pq-signature/acvp-slh-dsa.json";
 import slhSigVerSha2 from "./__fixtures__/pq-signature/acvp-slh-dsa-sigver-sha2.json";
 import slhSigVerShake from "./__fixtures__/pq-signature/acvp-slh-dsa-sigver-shake.json";
@@ -21,6 +22,7 @@ import {
   signatureKeyPairFromSeed,
   signMessage,
   verifySignature,
+  verifySignatureVariant,
   wipeSignatureKeyPair,
 } from "./pq-signature";
 
@@ -582,5 +584,79 @@ describe("encodeSignatureContext", () => {
         context: encodeSignatureContext("invoice-v3"),
       }).valid,
     ).toBe(false);
+  });
+});
+
+describe("verifySignatureVariant: NIST ACVP pre-hash and internal cases", () => {
+  it.each(interfaceVectors.cases)(
+    "$parameterSet $label ($hashAlg): $reason (tcId $tcId)",
+    (t) => {
+      const a = signatureAlgorithm(t.parameterSet as "ML-DSA-44");
+      const run = () =>
+        verifySignatureVariant(
+          a,
+          {
+            signatureInterface: t.signatureInterface as "external" | "internal",
+            preHash: (t.preHash ?? "none") as "pure" | "preHash" | "none",
+            hashAlg: t.hashAlg ?? undefined,
+            externalMu: t.externalMu,
+          },
+          fromHex(t.signature),
+          fromHex(("mu" in t ? t.mu : t.message) as string),
+          fromHex(t.pk),
+          fromHex(t.context),
+        );
+      // A pre-hash weaker than the parameter set (SHA3-224 with ML-DSA-44)
+      // is valid under FIPS 204, but the library will not verify it: the
+      // validator reports it as not checked, never as passed or failed.
+      if (["SHA2-224", "SHA2-512/224", "SHA3-224"].includes(t.hashAlg ?? "")) {
+        expect(errorCode(run)).toBe("unsupported");
+        return;
+      }
+      expect(run()).toBe(t.testPassed);
+    },
+  );
+
+  it("verifies pure external signatures like verifySignature", () => {
+    const a = signatureAlgorithm("ML-DSA-44");
+    const pair = signatureKeyPairFromSeed(a, new Uint8Array(32).fill(8));
+    const message = new TextEncoder().encode("pure");
+    const { signature } = signMessage(a, message, pair.secretKey);
+    const variant = {
+      signatureInterface: "external" as const,
+      preHash: "pure" as const,
+    };
+    expect(
+      verifySignatureVariant(a, variant, signature, message, pair.publicKey),
+    ).toBe(true);
+    // A wrong-size signature is simply not valid here.
+    expect(
+      verifySignatureVariant(
+        a,
+        variant,
+        signature.subarray(1),
+        message,
+        pair.publicKey,
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses an unknown pre-hash function", () => {
+    const a = signatureAlgorithm("ML-DSA-44");
+    expect(
+      errorCode(() =>
+        verifySignatureVariant(
+          a,
+          {
+            signatureInterface: "external",
+            preHash: "preHash",
+            hashAlg: "MD5",
+          },
+          new Uint8Array(a.signatureBytes),
+          new Uint8Array(1),
+          new Uint8Array(a.publicKeyBytes),
+        ),
+      ),
+    ).toBe("encoding");
   });
 });

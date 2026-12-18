@@ -138,6 +138,16 @@ const ALIASES: Record<string, string[]> = {
     "spki",
     "oid",
   ],
+  "/tools/pqc/acvp-validator": [
+    "acvp",
+    "cavp",
+    "nist test vectors",
+    "known answer test",
+    "kat",
+    "test vector validator",
+    "fips 203 test",
+    "fips 204 test",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

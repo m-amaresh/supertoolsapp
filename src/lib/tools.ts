@@ -59,7 +59,8 @@ export type ToolIconKey =
   | "penNib"
   | "fileSignature"
   | "codeMerge"
-  | "sitemap";
+  | "sitemap"
+  | "listCheck";
 
 export interface ToolDefinition {
   name: string;
@@ -369,6 +370,18 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "X-Wing Hybrid KEM",
     sidebarOrder: 6,
     icon: "codeMerge",
+  },
+  {
+    name: "NIST ACVP Test Vector Validator",
+    description:
+      "Check an ML-KEM, ML-DSA or SLH-DSA implementation against NIST vectors",
+    href: "/tools/pqc/acvp-validator",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "ACVP Validator",
+    sidebarOrder: 7,
+    icon: "listCheck",
   },
 
   // ── PDF ──

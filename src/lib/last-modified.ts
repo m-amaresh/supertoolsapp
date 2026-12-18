@@ -66,6 +66,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pqc/sign-verify": "2026-12-18",
   "/tools/pqc/x-wing": "2026-12-18",
   "/tools/encode/asn1": "2026-12-18",
+  "/tools/pqc/acvp-validator": "2026-12-18",
   "/tools/pqc/ml-kem-keygen": "2026-12-17",
   "/tools/text/case": "2026-12-15",
   "/tools/text/diff": "2026-12-15",
