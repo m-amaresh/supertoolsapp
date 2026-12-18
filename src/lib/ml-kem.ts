@@ -149,8 +149,18 @@ export function mlKemKeyPairFromSeed(
   }
   const { publicKey, secretKey } = IMPLEMENTATIONS[params.name].keygen(seed);
   const keyPair = { publicKey, secretKey };
-  validateMlKemKeyPair(params, keyPair);
+  checkNewKeyPair(params, keyPair);
   return keyPair;
+}
+
+/** The checks on a key pair just made; a pair that fails is wiped first. */
+function checkNewKeyPair(params: MlKemParameterSet, keyPair: MlKemKeyPair) {
+  try {
+    validateMlKemKeyPair(params, keyPair);
+  } catch (e) {
+    wipeMlKemKeyPair(keyPair);
+    throw e;
+  }
 }
 
 /**
@@ -171,7 +181,7 @@ export function generateMlKem(params: MlKemParameterSet): MlKemGeneration {
     const { publicKey, secretKey } = IMPLEMENTATIONS[params.name].keygen(seed);
     const durationMs = performance.now() - started;
     const keyPair = { publicKey, secretKey };
-    validateMlKemKeyPair(params, keyPair);
+    checkNewKeyPair(params, keyPair);
     return { keyPair, durationMs };
   } finally {
     seed.fill(0);
@@ -556,6 +566,11 @@ export type MlKemInputInspection =
       error: MlKemError;
       /** Another parameter set this value's length belongs to, if any. */
       otherSet?: Readonly<MlKemParameterSet>;
+      /**
+       * Set when a public-key or ciphertext field holds text the size of a
+       * private key: the parameter set it would be a private key of.
+       */
+      privateKeySet?: Readonly<MlKemParameterSet>;
     };
 
 /** Everything a key or ciphertext field can say about its text. */
@@ -593,8 +608,33 @@ export function inspectMlKemInput(
       state: "invalid",
       error: e,
       otherSet: otherSetFor(params, kind, text),
+      privateKeySet:
+        kind === "secretKey" ? undefined : mlKemPrivateKeySetFor(text),
     };
   }
+}
+
+/**
+ * The parameter set whose private key has this text's decoded size, if any,
+ * so a private key pasted into the wrong field can be named and dropped.
+ * The decoded bytes are zeroed before returning.
+ */
+export function mlKemPrivateKeySetFor(
+  text: string,
+): Readonly<MlKemParameterSet> | undefined {
+  if (!text.trim()) return undefined;
+  for (const params of ML_KEM_PARAMETER_SETS) {
+    try {
+      const decoded = decodeMlKemInput(params, "secretKey", text);
+      decoded.bytes.fill(0);
+      // Hex that fits only when read as Base64 is something else: a
+      // 1,088-byte ciphertext in hex reads as 1,632 bytes of Base64.
+      if (!decoded.ambiguous) return params;
+    } catch {
+      // Not this set's private-key size.
+    }
+  }
+  return undefined;
 }
 
 function otherSetFor(

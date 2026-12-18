@@ -2545,7 +2545,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       "Run both halves of an ML-KEM key exchange in your browser. Encapsulate takes a recipient's ML-KEM-512, ML-KEM-768 or ML-KEM-1024 public key and produces a ciphertext to send and a 32-byte shared secret to keep; Decapsulate takes the matching private key and that ciphertext and recovers the same secret. ML-KEM is the post-quantum key-encapsulation mechanism NIST standardised in FIPS 203. Keys and ciphertexts are accepted as hex or Base64, every key is checked as FIPS 203 requires before it is used, and each run shows how long it took. It is for testing an implementation, checking interoperability and learning how KEMs work. Everything runs locally with the open-source @noble/post-quantum library.",
     howToUse: [
       "Choose Encapsulate or Decapsulate and the ML-KEM parameter set.",
-      "Paste the public key, or the private key and ciphertext; Load sample key pair fills both keys with a new test pair.",
+      "Paste the public key, or the private key and ciphertext; Load sample key pair fills both keys with a new test pair, its private key hidden until Reveal.",
       "Click Encapsulate or Decapsulate.",
       "Click Reveal to see the shared secret; after Encapsulate, Copy the ciphertext to send.",
     ],
@@ -2564,7 +2564,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which checks are made on the inputs?",
         answer:
-          "Each field says as you type what it holds. A public key must have its parameter set's exact length and pass the FIPS 203 modulus check (every coefficient below 3,329). A private key must have the exact length and pass the FIPS 203 hash check (its stored hash matches the public key inside it); the field then shows the start and end of that public key. A ciphertext must have the exact length. If a value is the size of another parameter set, the tool says which one to choose. Encapsulation and decapsulation are tested against NIST's ACVP vectors for all three parameter sets, including the modified-ciphertext cases.",
+          "Each field says as you type what it holds. A public key must have its parameter set's exact length and pass the FIPS 203 modulus check (every coefficient below 3,329). A private key must have the exact length and pass the FIPS 203 hash check (its stored hash matches the public key inside it); the field then shows the start and end of that public key. A ciphertext must have the exact length. If a value is the size of another parameter set, the tool says which one to choose. Encapsulation, decapsulation and both key checks are tested against every NIST ACVP vector for them, 165 cases across the three parameter sets, including the modified-ciphertext cases.",
       },
       {
         question: "Hex or Base64?",
@@ -2579,7 +2579,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Are my keys and secrets safe here?",
         answer:
-          "They stay in this tab: nothing is sent, logged or saved. Shared secrets are hidden until you click Reveal. The secret bytes and the decoded private key are zeroed after use, and leaving the page drops the private key and results, including when the browser keeps the page for the Back button. Text a web page cannot wipe: what is in the fields, strings JavaScript makes, and copies the browser keeps, so close the tab when done. The library reports a self-audit (of version 0.6.1) and no independent audit, and makes no constant-time guarantee; a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
+          "They stay in this tab: nothing is sent, logged or saved. Shared secrets, and the private key Load sample key pair makes, are hidden until you click Reveal. A private key pasted into the public key or ciphertext field by mistake is named as one, and that field is emptied when you leave the page. The secret bytes and the decoded private key are zeroed after use, and leaving the page drops the private key and results, including when the browser keeps the page for the Back button. Text a web page cannot wipe: what is in the fields, strings JavaScript makes, and copies the browser keeps, so close the tab when done. The library reports a self-audit (of version 0.6.1) and no independent audit, and makes no constant-time guarantee; a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
       },
     ],
   },

@@ -57,6 +57,7 @@ import {
   type MlKemParameterSetName,
   type MlKemValueKind,
   mlKemParameterSet,
+  mlKemPrivateKeySetFor,
   wipeMlKemKeyPair,
 } from "@/lib/ml-kem";
 import { toolName } from "@/lib/tools";
@@ -132,6 +133,16 @@ function InputStatus({
     );
   }
   if (inspection.state === "invalid") {
+    if (inspection.privateKeySet) {
+      // Not the size message: what matters is that a private key is here.
+      return (
+        <ToolHint id={id} className="text-error-foreground">
+          This is the size of an {inspection.privateKeySet.name} private key,
+          not a {KIND_LABELS[kind]}. Clear it: a private key belongs only in
+          Decapsulate's private key field.
+        </ToolHint>
+      );
+    }
     return (
       <ToolHint id={id} className="text-error-foreground">
         {inspection.error.message}
@@ -162,6 +173,11 @@ export default function MlKemEncapsulationPage() {
   const [encoding, setEncoding] = useState<MlKemKeyEncoding>("hex");
   const [publicKeyText, setPublicKeyText] = useState("");
   const [secretKeyText, setSecretKeyText] = useState("");
+  // A private key from Load sample stays out of the page until Reveal, as
+  // generated private keys do in the key generator. A key the user types or
+  // pastes is their own text and shows as entered.
+  const [secretKeyIsSample, setSecretKeyIsSample] = useState(false);
+  const [sampleKeyRevealed, setSampleKeyRevealed] = useState(false);
   // Until edited, Decapsulate offers the latest encapsulated ciphertext.
   const [cipherTextInput, setCipherTextInput] = useState<string | null>(null);
   // Edit counters identify what a result was computed from. They stand in
@@ -179,10 +195,12 @@ export default function MlKemEncapsulationPage() {
   const [cipherTextRef, focusCipherText] =
     useFocusResult<HTMLTextAreaElement>();
   const [revealRef, focusReveal] = useFocusResult<HTMLButtonElement>();
+  const secretKeyFieldRef = useRef<HTMLTextAreaElement>(null);
   const encapsulationCount = useRef(0);
 
   const params = mlKemParameterSet(paramsName);
   const isEncapsulate = mode === "encapsulate";
+  const secretKeyHidden = secretKeyIsSample && !sampleKeyRevealed;
 
   const cipherTextText =
     cipherTextInput ??
@@ -215,19 +233,43 @@ export default function MlKemEncapsulationPage() {
   // private key text, before the page is frozen, so Back shows none of them.
   // A paste still waiting on the clipboard is cancelled, so it cannot land
   // after Back, and the last announcement goes with the result it described.
-  const secretsRef = useRef({ encapsulated, decapsulated });
+  // A private key pasted into the public key or ciphertext field by
+  // mistake goes too.
+  const secretsRef = useRef({
+    encapsulated,
+    decapsulated,
+    publicKeyText,
+    cipherTextInput,
+  });
   const cancelPastesRef = useRef(() => {});
   useEffect(() => {
-    secretsRef.current = { encapsulated, decapsulated };
-  }, [encapsulated, decapsulated]);
+    secretsRef.current = {
+      encapsulated,
+      decapsulated,
+      publicKeyText,
+      cipherTextInput,
+    };
+  }, [encapsulated, decapsulated, publicKeyText, cipherTextInput]);
   useEffect(() => {
     const onPageHide = () => {
-      secretsRef.current.encapsulated?.sharedSecret.fill(0);
-      secretsRef.current.decapsulated?.sharedSecret.fill(0);
+      const current = secretsRef.current;
+      current.encapsulated?.sharedSecret.fill(0);
+      current.decapsulated?.sharedSecret.fill(0);
       cancelPastesRef.current();
+      const misplacedPublic = Boolean(
+        mlKemPrivateKeySetFor(current.publicKeyText),
+      );
+      const misplacedCipherText = Boolean(
+        current.cipherTextInput &&
+          mlKemPrivateKeySetFor(current.cipherTextInput),
+      );
       flushSync(() => {
         announce("");
         setSecretKeyText("");
+        setSecretKeyIsSample(false);
+        setSampleKeyRevealed(false);
+        if (misplacedPublic) setPublicKeyText("");
+        if (misplacedCipherText) setCipherTextInput("");
         setEncapsulated(null);
         setDecapsulated(null);
         setRevealSent(false);
@@ -277,7 +319,11 @@ export default function MlKemEncapsulationPage() {
       }
       setLimitError(null);
       if (kind === "publicKey") setPublicKeyText(text);
-      if (kind === "secretKey") setSecretKeyText(text);
+      if (kind === "secretKey") {
+        setSecretKeyText(text);
+        setSecretKeyIsSample(false);
+        setSampleKeyRevealed(false);
+      }
       if (kind === "ciphertext") setCipherTextInput(text);
       const field =
         kind === "publicKey" ? "pk" : kind === "secretKey" ? "sk" : "ct";
@@ -309,6 +355,11 @@ export default function MlKemEncapsulationPage() {
       );
       const result = encapsulateMlKem(params, publicKey);
       encapsulationCount.current += 1;
+      // An empty Decapsulate ciphertext field takes this new ciphertext; a
+      // ciphertext the user entered is never replaced.
+      setCipherTextInput((current) =>
+        current !== null && !current.trim() ? null : current,
+      );
       setEncapsulated({
         id: encapsulationCount.current,
         params,
@@ -371,10 +422,14 @@ export default function MlKemEncapsulationPage() {
       keyPair = generateMlKem(params).keyPair;
       edit("publicKey", encodeMlKemKey(keyPair.publicKey, encoding));
       edit("secretKey", encodeMlKemKey(keyPair.secretKey, encoding));
+      setSecretKeyIsSample(true);
+      setSampleKeyRevealed(false);
       setEncapsulated(null);
       setDecapsulated(null);
       setRunError(null);
-      announce(`New ${params.name} test key pair loaded into both key fields.`);
+      announce(
+        `New ${params.name} test key pair loaded. The private key is hidden until you reveal it.`,
+      );
     } catch (e) {
       fail(inputKey, e);
     } finally {
@@ -391,6 +446,9 @@ export default function MlKemEncapsulationPage() {
     edit("secretKey", "");
     setDecapsulated(null);
     setRunError(null);
+    // A hidden sample key has no field to return to until this render
+    // brings the empty one back.
+    requestAnimationFrame(() => secretKeyFieldRef.current?.focus());
   }, [edit]);
   const clearCipherText = useCallback(() => {
     edit("ciphertext", "");
@@ -462,6 +520,9 @@ export default function MlKemEncapsulationPage() {
             ref={ref}
             icon={revealed ? faEyeSlash : faEye}
             onClick={() => setRevealed((current) => !current)}
+            aria-label={
+              revealed ? "Hide shared secret" : "Reveal shared secret"
+            }
           >
             {revealed ? "Hide" : "Reveal"}
           </ToolAction>
@@ -606,26 +667,50 @@ export default function MlKemEncapsulationPage() {
               <section>
                 <ToolFieldHeader
                   label="Private Key to Decapsulate With"
-                  htmlFor="ml-kem-private-key-input"
+                  htmlFor={
+                    secretKeyHidden ? undefined : "ml-kem-private-key-input"
+                  }
                 >
+                  {secretKeyIsSample && (
+                    <ToolAction
+                      icon={sampleKeyRevealed ? faEyeSlash : faEye}
+                      onClick={() =>
+                        setSampleKeyRevealed((current) => !current)
+                      }
+                      aria-label={
+                        sampleKeyRevealed
+                          ? "Hide private key"
+                          : "Reveal private key"
+                      }
+                    >
+                      {sampleKeyRevealed ? "Hide" : "Reveal"}
+                    </ToolAction>
+                  )}
                   <InputActions
                     onPaste={pasteSecret.paste}
                     onClear={secretKeyText ? clearSecretKey : undefined}
                   />
                 </ToolFieldHeader>
-                <Textarea
-                  id="ml-kem-private-key-input"
-                  name="ml-kem-private-key-input"
-                  value={secretKeyText}
-                  onChange={(e) => edit("secretKey", e.target.value)}
-                  placeholder="Your private key, as hex or Base64"
-                  rows={5}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-describedby="ml-kem-private-key-status"
-                  aria-invalid={secretKeyStatus.state === "invalid"}
-                  className="max-h-80 min-h-40 font-mono break-all"
-                />
+                {secretKeyHidden ? (
+                  <ToolEmptyState icon={faEyeSlash}>
+                    Sample private key loaded, hidden until you click Reveal.
+                  </ToolEmptyState>
+                ) : (
+                  <Textarea
+                    ref={secretKeyFieldRef}
+                    id="ml-kem-private-key-input"
+                    name="ml-kem-private-key-input"
+                    value={secretKeyText}
+                    onChange={(e) => edit("secretKey", e.target.value)}
+                    placeholder="Your private key, as hex or Base64"
+                    rows={5}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby="ml-kem-private-key-status"
+                    aria-invalid={secretKeyStatus.state === "invalid"}
+                    className="max-h-80 min-h-40 font-mono break-all"
+                  />
+                )}
                 <InputStatus
                   id="ml-kem-private-key-status"
                   params={params}

@@ -31,9 +31,18 @@ describe("ML-KEM key generator", () => {
     await context.grantPermissions(CLIPBOARD_PERMISSIONS);
     page = await context.newPage();
     page.on("pageerror", (e) => pageErrors.push(e.message));
-    page.on("request", (request) =>
-      requests.push(`${request.url()}\n${request.postData() ?? ""}`),
-    );
+    // Each URL also decoded: a Base64 key in a query string would be
+    // percent-encoded (+, /, =) and slip past a search of the raw URL.
+    page.on("request", (request) => {
+      const url = request.url();
+      let decoded = url;
+      try {
+        decoded = decodeURIComponent(url);
+      } catch {
+        // Not valid percent-encoding; the raw URL is searched.
+      }
+      requests.push(`${url}\n${decoded}\n${request.postData() ?? ""}`);
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -124,16 +133,25 @@ describe("ML-KEM key generator", () => {
       `${secretHex}\n`,
     );
 
-    // Nothing about either key reaches a request, the URL or storage.
+    // Nothing about either key, in either encoding, reaches a request, the
+    // URL, history or storage.
     const storage = await page.evaluate(() =>
       JSON.stringify([
         location.href,
+        decodeURIComponent(location.href),
+        history.state,
         Object.entries(localStorage),
         Object.entries(sessionStorage),
         document.cookie,
       ]),
     );
-    for (const key of [publicHex, secretHex]) {
+    const base64 = (hex: string) => Buffer.from(hex, "hex").toString("base64");
+    for (const key of [
+      publicHex,
+      secretHex,
+      base64(publicHex),
+      base64(secretHex),
+    ]) {
       expect(leaked(storage, key)).toBe(false);
       expect(requests.some((request) => leaked(request, key))).toBe(false);
     }
@@ -278,15 +296,62 @@ describe("ML-KEM key generator", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  it.each(["pagehide", "Generate"] as const)(
+    "revokes a pending download's Blob URL at once on %s",
+    async (trigger) => {
+      await generatePair();
+      // Download, then leave or regenerate, in one synchronous step: the
+      // link's own one-second timer cannot have revoked it yet.
+      const log = await page.evaluate((trigger) => {
+        const made: string[] = [];
+        const revoked: string[] = [];
+        const make = URL.createObjectURL.bind(URL);
+        const revoke = URL.revokeObjectURL.bind(URL);
+        URL.createObjectURL = (blob: Blob | MediaSource) => {
+          const url = make(blob);
+          made.push(url);
+          return url;
+        };
+        URL.revokeObjectURL = (url: string) => {
+          revoked.push(url);
+          revoke(url);
+        };
+        // Only the Blob URL's lifetime is under test (other tests check the
+        // file). Stop the link from starting a real download: one still
+        // starting when the next test navigates fails it in Firefox.
+        HTMLAnchorElement.prototype.click = () => {};
+        const buttons = [...document.querySelectorAll("button")];
+        const named = (text: string) =>
+          buttons.find((b) => b.textContent?.trim().startsWith(text));
+        named("Download")?.click();
+        if (trigger === "pagehide") {
+          window.dispatchEvent(
+            new PageTransitionEvent("pagehide", { persisted: true }),
+          );
+        } else {
+          named("Generate")?.click();
+        }
+        return { made, revoked };
+      }, trigger);
+      expect(log.made).toHaveLength(1);
+      expect(log.revoked).toContain(log.made[0]);
+    },
+  );
+
   it("drops the keys when the page is hidden for the back/forward cache", async () => {
     const { secretHex } = await generatePair();
     await button("Reveal").click();
-    // What a browser does before freezing the page for Back.
+    const live = page.locator('[data-slot="card"] [aria-live="polite"]');
+    await expect.poll(() => live.textContent()).toMatch(/key pair generated/);
+    // What a browser does before freezing the page for Back. This page stays
+    // alive, so it shows what Back would: Playwright's browsers keep no
+    // back/forward cache, so the real Back below reloads instead.
     await page.evaluate(() =>
       window.dispatchEvent(
         new PageTransitionEvent("pagehide", { persisted: true }),
       ),
     );
+    expect(await live.textContent()).toBe("");
     expect(await publicKey().count()).toBe(0);
     expect(await privateKey().count()).toBe(0);
     expect(leaked(await page.content(), secretHex)).toBe(false);

@@ -724,7 +724,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "post-quantum",
     heading: "Post-Quantum Cryptography Tools",
     description:
-      "Generate ML-KEM (FIPS 203, formerly Kyber) key pairs, then encapsulate and decapsulate shared secrets for quantum-resistant key exchange, in your browser.",
+      "Generate ML-KEM (FIPS 203, based on Kyber) key pairs, then encapsulate and decapsulate shared secrets for quantum-resistant key exchange, in your browser.",
   },
   {
     name: "PDF",

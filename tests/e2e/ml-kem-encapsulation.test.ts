@@ -35,9 +35,18 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     await context.grantPermissions(CLIPBOARD_PERMISSIONS);
     page = await context.newPage();
     page.on("pageerror", (e) => pageErrors.push(e.message));
-    page.on("request", (request) =>
-      requests.push(`${request.url()}\n${request.postData() ?? ""}`),
-    );
+    // Each URL also decoded: a Base64 value in a query string would be
+    // percent-encoded (+, /, =) and slip past a search of the raw URL.
+    page.on("request", (request) => {
+      const url = request.url();
+      let decoded = url;
+      try {
+        decoded = decodeURIComponent(url);
+      } catch {
+        // Not valid percent-encoding; the raw URL is searched.
+      }
+      requests.push(`${url}\n${decoded}\n${request.postData() ?? ""}`);
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -58,11 +67,22 @@ describe("ML-KEM encapsulate and decapsulate", () => {
   const field = (id: string) => page.locator(`#${id}`);
 
   async function revealSecret(which: "sent" | "received") {
-    await button("Reveal").click();
+    await button("Reveal shared secret").click();
     const value = await field(`ml-kem-shared-secret-${which}`).inputValue();
     seen.add(value);
     return value;
   }
+
+  /** The sample private key, revealed in Decapsulate mode. */
+  async function revealSamplePrivateKey() {
+    await radio("Decapsulate").click();
+    await button("Reveal private key").click();
+    const value = await field("ml-kem-private-key-input").inputValue();
+    seen.add(value);
+    return value;
+  }
+
+  const live = () => page.locator('[data-slot="card"] [aria-live="polite"]');
 
   it("encapsulates to a Node key, which recovers the same secret", async () => {
     await field("ml-kem-public-key-input").fill(hex(keys.publicKey));
@@ -173,7 +193,6 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     expect(await field("ml-kem-ciphertext-input").inputValue()).toBe(
       cipherText,
     );
-    seen.add(await field("ml-kem-private-key-input").inputValue());
     await button(/^Decapsulate/).click();
     expect(await revealSecret("received")).toBe(sent);
 
@@ -189,13 +208,129 @@ describe("ML-KEM encapsulate and decapsulate", () => {
       await page.getByText(/changed after this was recovered/).count(),
     ).toBe(0);
 
-    // An edited field is not overwritten by a later encapsulation.
+    // An emptied field takes the next encapsulation's ciphertext.
     await field("ml-kem-ciphertext-input").fill("");
     await radio("Encapsulate").click();
+    await radio("Hex").click();
+    await button(/^Encapsulate/).click();
+    const next = await field("ml-kem-ciphertext-output").inputValue();
+    expect(next).not.toBe(cipherText);
+    await radio("Decapsulate").click();
+    expect(await field("ml-kem-ciphertext-input").inputValue()).toBe(next);
+    expect(pageErrors).toEqual([]);
+  });
+
+  it("never replaces a ciphertext the user entered with a new encapsulation", async () => {
+    const typed = hex(ml_kem768.encapsulate(keys.publicKey).cipherText);
+    await radio("Decapsulate").click();
+    await field("ml-kem-ciphertext-input").fill(typed);
+    await radio("Encapsulate").click();
+    await field("ml-kem-public-key-input").fill(hex(keys.publicKey));
     await button(/^Encapsulate/).click();
     await radio("Decapsulate").click();
-    expect(await field("ml-kem-ciphertext-input").inputValue()).toBe("");
+    expect(await field("ml-kem-ciphertext-input").inputValue()).toBe(typed);
+  });
+
+  it("keeps a sample private key out of the page until Reveal", async () => {
+    await button("Load sample key pair").click();
+    await expect
+      .poll(() => live().textContent())
+      .toMatch(/private key is hidden until you reveal it/);
+    await radio("Decapsulate").click();
+    // No field, and no text of it, until Reveal.
+    expect(await field("ml-kem-private-key-input").count()).toBe(0);
+    expect(
+      await page
+        .getByText("Sample private key loaded, hidden until you click Reveal.")
+        .count(),
+    ).toBe(1);
+    const before = await page.content();
+    // The status line still checks it, naming only its public key.
+    expect(await status("ml-kem-private-key-status")).toMatch(
+      /ML-KEM-768 private key \(Hex\), checks passed/,
+    );
+    const secretKey = await revealSamplePrivateKey();
+    expect(secretKey).toMatch(/^[0-9a-f]{4800}$/);
+    expect(before.includes(secretKey.slice(100, 164))).toBe(false);
+    // Hide takes it out again; Decapsulate still works while it is hidden.
+    await button("Hide private key").click();
+    expect(await field("ml-kem-private-key-input").count()).toBe(0);
+    await radio("Encapsulate").click();
+    await button(/^Encapsulate/).click();
+    const sent = await revealSecret("sent");
+    await radio("Decapsulate").click();
+    await button(/^Decapsulate/).click();
+    expect(await revealSecret("received")).toBe(sent);
+    expect(await field("ml-kem-private-key-input").count()).toBe(0);
     expect(pageErrors).toEqual([]);
+  });
+
+  it("treats an edited sample private key as the user's own", async () => {
+    await button("Load sample key pair").click();
+    const secretKey = await revealSamplePrivateKey();
+    await field("ml-kem-private-key-input").fill(`${secretKey} `);
+    // No longer the sample: no Reveal or Hide, the field stays as typed.
+    expect(await button("Hide private key").count()).toBe(0);
+    expect(await field("ml-kem-private-key-input").inputValue()).toBe(
+      `${secretKey} `,
+    );
+  });
+
+  it("returns focus to the empty field when a hidden sample key is cleared", async () => {
+    await button("Load sample key pair").click();
+    await radio("Decapsulate").click();
+    await page
+      .locator('[data-slot="field-header"]', { hasText: "Private Key to" })
+      .getByRole("button", { name: "Clear" })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.id))
+      .toBe("ml-kem-private-key-input");
+    expect(await field("ml-kem-private-key-input").inputValue()).toBe("");
+    expect(await button("Reveal private key").count()).toBe(0);
+  });
+
+  it.each([
+    ["public key", "Encapsulate", "ml-kem-public-key-input"],
+    ["ciphertext", "Decapsulate", "ml-kem-ciphertext-input"],
+  ] as const)(
+    "names a private key pasted as the %s and drops it on leaving",
+    async (_kind, mode, id) => {
+      const misplaced = Buffer.from(keys.secretKey).toString("base64");
+      seen.add(misplaced);
+      await radio(mode).click();
+      await field(id).fill(misplaced);
+      const statusId = id.replace("-input", "-status");
+      expect(await status(statusId)).toMatch(
+        /This is the size of an ML-KEM-768 private key/,
+      );
+      await page.evaluate(() =>
+        window.dispatchEvent(
+          new PageTransitionEvent("pagehide", { persisted: true }),
+        ),
+      );
+      expect(await field(id).inputValue()).toBe("");
+      expect((await page.content()).includes(misplaced.slice(100, 164))).toBe(
+        false,
+      );
+    },
+  );
+
+  it("keeps a public key and a typed ciphertext when the page is left", async () => {
+    const typed = hex(ml_kem768.encapsulate(keys.publicKey).cipherText);
+    await field("ml-kem-public-key-input").fill(hex(keys.publicKey));
+    await radio("Decapsulate").click();
+    await field("ml-kem-ciphertext-input").fill(typed);
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    expect(await field("ml-kem-ciphertext-input").inputValue()).toBe(typed);
+    await radio("Encapsulate").click();
+    expect(await field("ml-kem-public-key-input").inputValue()).toBe(
+      hex(keys.publicKey),
+    );
   });
 
   it("drops the old ciphertext when a new sample pair is loaded", async () => {
@@ -244,19 +379,25 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     expect(await field("ml-kem-public-key-input").inputValue()).toBe("");
   });
 
-  it("drops private keys and secrets when the page is hidden for the back/forward cache", async () => {
+  it("drops private keys, secrets and the announcement when the page is hidden for the back/forward cache", async () => {
     await button("Load sample key pair").click();
     await button(/^Encapsulate/).click();
     const sent = await revealSecret("sent");
-    await radio("Decapsulate").click();
-    const secretKey = await field("ml-kem-private-key-input").inputValue();
+    const secretKey = await revealSamplePrivateKey();
     expect(secretKey).toHaveLength(4800);
+    await button(/^Decapsulate/).click();
+    expect(await revealSecret("received")).toBe(sent);
+    await expect.poll(() => live().textContent()).toMatch(/Decapsulated/);
+    // This page stays alive, so it shows what Back would: Playwright's
+    // browsers keep no back/forward cache, so a real Back reloads instead.
     await page.evaluate(() =>
       window.dispatchEvent(
         new PageTransitionEvent("pagehide", { persisted: true }),
       ),
     );
+    expect(await live().textContent()).toBe("");
     expect(await field("ml-kem-private-key-input").inputValue()).toBe("");
+    expect(await button("Reveal private key").count()).toBe(0);
     const html = await page.content();
     expect(html.includes(secretKey.slice(100, 164))).toBe(false);
     expect(html.includes(sent)).toBe(false);
@@ -267,8 +408,7 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     const publicKey = await field("ml-kem-public-key-input").inputValue();
     await button(/^Encapsulate/).click();
     const sent = await revealSecret("sent");
-    await radio("Decapsulate").click();
-    const secretKey = await field("ml-kem-private-key-input").inputValue();
+    const secretKey = await revealSamplePrivateKey();
     expect(secretKey).toHaveLength(4800);
     await button(/^Decapsulate/).click();
     const received = await revealSecret("received");
@@ -280,7 +420,15 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     // a restored value must not sit in a field meant for something else.
     await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
     await page.goBack({ waitUntil: "networkidle" });
-    const probes = [secretKey.slice(100, 164), sent];
+    // Each secret in both encodings, whichever the page showed.
+    const base64 = (hexText: string) =>
+      Buffer.from(hexText, "hex").toString("base64");
+    const probes = [
+      secretKey.slice(100, 164),
+      base64(secretKey).slice(100, 164),
+      sent,
+      base64(sent),
+    ];
     const fieldValues = () =>
       page.evaluate(() =>
         [...document.querySelectorAll("textarea")].map((t) => ({
@@ -378,6 +526,8 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     const storage = await page.evaluate(() =>
       JSON.stringify([
         location.href,
+        decodeURIComponent(location.href),
+        history.state,
         Object.entries(localStorage),
         Object.entries(sessionStorage),
         document.cookie,
