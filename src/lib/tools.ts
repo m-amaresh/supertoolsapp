@@ -54,7 +54,8 @@ export type ToolIconKey =
   | "earthAmericas"
   | "calendarWeek"
   | "atom"
-  | "boxOpen";
+  | "boxOpen"
+  | "handshake";
 
 export interface ToolDefinition {
   name: string;
@@ -306,6 +307,18 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "ML-KEM Encap / Decap",
     sidebarOrder: 2,
     icon: "boxOpen",
+  },
+  {
+    name: "ML-KEM Key Exchange Simulator",
+    description:
+      "Run an ML-KEM key exchange between Alice and Bob, step by step",
+    href: "/tools/pqc/ml-kem-key-exchange",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "ML-KEM Key Exchange",
+    sidebarOrder: 3,
+    icon: "handshake",
   },
 
   // ── PDF ──

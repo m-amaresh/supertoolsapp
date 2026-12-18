@@ -398,6 +398,44 @@ export function decapsulateMlKem(
   return { sharedSecret, durationMs: performance.now() - started };
 }
 
+/**
+ * A copy of a ciphertext with the lowest bit of one byte flipped, as a
+ * faulty channel or an attacker might change it in transit. The original
+ * is left as it is.
+ */
+export function tamperMlKemCiphertext(
+  cipherText: Uint8Array,
+  index: number,
+): Uint8Array {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= cipherText.length) {
+    throw new RangeError(
+      `Byte ${index} is outside a ${byteCount(cipherText.length)} ciphertext.`,
+    );
+  }
+  const changed = Uint8Array.from(cipherText);
+  changed[index] ^= 0x01;
+  return changed;
+}
+
+/**
+ * The positions where two byte strings differ, or null when their lengths
+ * differ and positions cannot be compared.
+ */
+export function differingBytes(a: Uint8Array, b: Uint8Array): number[] | null {
+  if (a.length !== b.length) return null;
+  const positions: number[] = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) positions.push(i);
+  return positions;
+}
+
+/**
+ * Whether two shared secrets are the same, compared in constant time for
+ * equal lengths. Agreement only: it does not show who made the ciphertext.
+ */
+export function mlKemSecretsMatch(a: Uint8Array, b: Uint8Array): boolean {
+  return equalBytes(a, b);
+}
+
 // dk = dk_PKE (384·k) ‖ ek (384·k + 32) ‖ H(ek) (32) ‖ z (32)
 function embeddedPublicKey(
   params: MlKemParameterSet,

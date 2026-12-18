@@ -55,6 +55,8 @@ describe("searchTools", () => {
     ["ml-kem key pair", "/tools/pqc/ml-kem-keygen"],
     ["decapsulate", "/tools/pqc/ml-kem-encapsulation"],
     ["ml-kem shared secret", "/tools/pqc/ml-kem-encapsulation"],
+    ["key exchange", "/tools/pqc/ml-kem-key-exchange"],
+    ["alice and bob", "/tools/pqc/ml-kem-key-exchange"],
   ])("ranks %s to %s first", (query, href) => {
     expect(top(query)).toBe(href);
   });

@@ -22,7 +22,7 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-13";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-17",
+  "/": "2026-12-18",
   "/about": "2026-12-12",
   "/privacy": "2026-12-12",
   "/tools/category/generators": "2026-12-13",
@@ -61,6 +61,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pdf/split": "2026-12-15",
   "/tools/pdf/watermark": "2026-12-14",
   "/tools/pqc/ml-kem-encapsulation": "2026-12-18",
+  "/tools/pqc/ml-kem-key-exchange": "2026-12-18",
   "/tools/pqc/ml-kem-keygen": "2026-12-17",
   "/tools/text/case": "2026-12-15",
   "/tools/text/diff": "2026-12-15",

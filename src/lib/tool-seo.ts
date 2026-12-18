@@ -339,6 +339,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "kyber encapsulate online",
     "ml-kem shared secret",
   ],
+  "/tools/pqc/ml-kem-key-exchange": [
+    "ml-kem key exchange simulator",
+    "kyber key exchange demo",
+    "post-quantum key exchange",
+    "ml-kem implicit rejection demo",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2580,6 +2586,43 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Are my keys and secrets safe here?",
         answer:
           "They stay in this tab: nothing is sent, logged or saved. Shared secrets, and the private key Load sample key pair makes, are hidden until you click Reveal. A private key pasted into the public key or ciphertext field by mistake is named as one, and that field is emptied when you leave the page. The secret bytes and the decoded private key are zeroed after use, and leaving the page drops the private key and results, including when the browser keeps the page for the Back button. Text a web page cannot wipe: what is in the fields, strings JavaScript makes, and copies the browser keeps, so close the tab when done. The library reports a self-audit (of version 0.6.1) and no independent audit, and makes no constant-time guarantee; a page cannot protect against extensions or malware. Use test keys here, not production private keys.",
+      },
+    ],
+  },
+  "/tools/pqc/ml-kem-key-exchange": {
+    about:
+      "Watch two parties agree on a secret with ML-KEM, the post-quantum key-encapsulation mechanism NIST standardised in FIPS 203. Alice makes a key pair and sends her public key; Bob encapsulates a fresh 32-byte secret to it and sends back a ciphertext; Alice decapsulates the ciphertext and recovers the same secret. Run each step yourself, inspect every value, then change the ciphertext on its way to Alice and see what ML-KEM does with it. It is a teaching tool with throwaway keys made in your browser by the open-source @noble/post-quantum library; nothing is sent anywhere.",
+    howToUse: [
+      "Choose ML-KEM-512, 768 or 1024.",
+      "Click Generate Alice's Keys, then Bob Encapsulates, then Alice Decapsulates, or Run All Steps.",
+      "Compare Bob's and Alice's shared secrets.",
+      "Click Tamper (or edit the ciphertext), then Alice Decapsulates again, and see the secrets differ.",
+    ],
+    items: [
+      {
+        question: "What does the simulator show?",
+        answer:
+          "The three moves of an ML-KEM key exchange. Only the public key and the ciphertext cross the wire; the shared secret never does. Bob derives it while encapsulating, Alice derives it while decapsulating, and when the ciphertext arrives unchanged the two are identical. The tool also shows sizes and how long each step took.",
+      },
+      {
+        question: "Why is there no error when the ciphertext is changed?",
+        answer:
+          "ML-KEM uses implicit rejection: a ciphertext of the right length that was altered still decapsulates, to a pseudorandom secret unrelated to Bob's. That is deliberate, so an attacker learns nothing from failures. Here you can see it by comparing the secrets; in a real protocol the mismatch shows up when the first message encrypted with the secret fails to decrypt, or in an explicit key-confirmation step. The secret itself is never sent to compare.",
+      },
+      {
+        question: "Do matching secrets prove I am talking to Bob?",
+        answer:
+          "No. They show that Alice and whoever encapsulated to her public key now share a key. ML-KEM does not say who that was. Real protocols such as TLS add authentication, for example a certificate and signature, so an attacker cannot swap in their own key or ciphertext.",
+      },
+      {
+        question: "Are the keys safe to use?",
+        answer:
+          "Treat them as throwaway: they exist only to demonstrate the exchange. Both shared secrets are shown so you can compare them; Alice's private key stays hidden until you click Reveal and has no Copy button. Leaving the page, starting over or changing the parameter set zeroes the key and secret bytes the tool holds. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
+      },
+      {
+        question: "How is this different from TLS's post-quantum key exchange?",
+        answer:
+          "Browsers combine ML-KEM-768 with classical X25519 in a hybrid called X25519MLKEM768, so the connection stays secure if either part holds. This simulator shows ML-KEM on its own, which is the post-quantum half of that exchange.",
       },
     ],
   },

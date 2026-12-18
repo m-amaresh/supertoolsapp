@@ -89,6 +89,14 @@ const ALIASES: Record<string, string[]> = {
     "shared secret",
     "key encapsulation",
   ],
+  "/tools/pqc/ml-kem-key-exchange": [
+    "key exchange",
+    "alice and bob",
+    "kem simulator",
+    "key agreement",
+    "tamper ciphertext",
+    "implicit rejection",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",

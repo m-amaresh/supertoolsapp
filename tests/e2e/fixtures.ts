@@ -138,6 +138,8 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     // The shared secret is hidden; focus goes to the button that shows it.
     focusTarget: "Reveal shared secret",
   },
+  // Every step at once, ending on Alice's shared secret.
+  { route: "/tools/pqc/ml-kem-key-exchange", action: "Run All Steps" },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

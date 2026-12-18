@@ -12,6 +12,7 @@ import {
   decapsulateMlKem,
   decodeMlKemInput,
   decodeMlKemKey,
+  differingBytes,
   encapsulateMlKem,
   encodeMlKemKey,
   formatDurationMs,
@@ -30,6 +31,8 @@ import {
   mlKemParameterSet,
   mlKemPrivateKeySetFor,
   mlKemPublicKeyFromSecretKey,
+  mlKemSecretsMatch,
+  tamperMlKemCiphertext,
   validateMlKemCiphertext,
   validateMlKemKeyPair,
   validateMlKemPublicKey,
@@ -1213,6 +1216,82 @@ describe("review fixes", () => {
   it("exposes the input cap the fields enforce", () => {
     expect(MAX_ML_KEM_INPUT_CHARS).toBeGreaterThan(
       ML_KEM_1024.secretKeyBytes * 2,
+    );
+  });
+});
+
+describe.each(ML_KEM_PARAMETER_SETS)(
+  "key exchange helpers ($name)",
+  (params) => {
+    const alice = sample(params);
+    const bob = mlKemEncapsulateWithMessage(
+      params,
+      alice.publicKey,
+      new Uint8Array(32).fill(9),
+    );
+
+    it("agrees on the secret when the ciphertext arrives unchanged", () => {
+      const { sharedSecret } = decapsulateMlKem(
+        params,
+        bob.cipherText,
+        alice.secretKey,
+      );
+      expect(mlKemSecretsMatch(sharedSecret, bob.sharedSecret)).toBe(true);
+    });
+
+    it.each([0, 1, params.ciphertextBytes - 1])(
+      "flips one bit of byte %i, so Alice gets another secret and no error",
+      (index) => {
+        const original = bob.cipherText.slice();
+        const tampered = tamperMlKemCiphertext(bob.cipherText, index);
+        expect(bob.cipherText).toEqual(original);
+        expect(differingBytes(bob.cipherText, tampered)).toEqual([index]);
+        expect(tampered[index] ^ original[index]).toBe(1);
+        const { sharedSecret } = decapsulateMlKem(
+          params,
+          tampered,
+          alice.secretKey,
+        );
+        expect(sharedSecret).toHaveLength(32);
+        expect(mlKemSecretsMatch(sharedSecret, bob.sharedSecret)).toBe(false);
+      },
+    );
+
+    it("refuses a byte outside the ciphertext", () => {
+      for (const index of [-1, params.ciphertextBytes, 1.5, Number.NaN]) {
+        expect(() => tamperMlKemCiphertext(bob.cipherText, index)).toThrow(
+          RangeError,
+        );
+      }
+    });
+  },
+);
+
+describe("differingBytes and mlKemSecretsMatch", () => {
+  it("lists every changed position, and none for equal bytes", () => {
+    expect(
+      differingBytes(Uint8Array.of(1, 2, 3), Uint8Array.of(1, 2, 3)),
+    ).toEqual([]);
+    expect(
+      differingBytes(Uint8Array.of(1, 2, 3), Uint8Array.of(0, 2, 4)),
+    ).toEqual([0, 2]);
+  });
+
+  it("cannot compare positions of different lengths", () => {
+    expect(
+      differingBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 2, 3)),
+    ).toBeNull();
+  });
+
+  it("does not match secrets of different lengths or bytes", () => {
+    expect(mlKemSecretsMatch(new Uint8Array(32), new Uint8Array(31))).toBe(
+      false,
+    );
+    expect(
+      mlKemSecretsMatch(new Uint8Array(32), new Uint8Array(32).fill(1)),
+    ).toBe(false);
+    expect(mlKemSecretsMatch(new Uint8Array(32), new Uint8Array(32))).toBe(
+      true,
     );
   });
 });
