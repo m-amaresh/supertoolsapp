@@ -340,10 +340,14 @@ export default function RsaSignVerifyPage() {
             </AlertBox>
           )}
           {mode === "verify" && resultIsCurrent && (success || error) && (
+            // Focus lands here, by script only, after a valid verdict. It
+            // draws the global focus outline whenever it has focus: Firefox
+            // does not count script focus after Ctrl+Enter as keyboard
+            // focus, so :focus-visible alone would leave no visible focus.
             <div
               ref={resultRef as React.RefObject<HTMLDivElement>}
               tabIndex={-1}
-              className="space-y-2 outline-none"
+              className="space-y-2 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-ring"
             >
               {success && (
                 <AlertBox variant="success" role="presentation">

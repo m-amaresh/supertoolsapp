@@ -159,6 +159,29 @@ describe("rsa focus", () => {
         : a.tagName.toLowerCase();
     });
     expect(focused).toBe("verdict");
+
+    // Verify again from the keyboard, as someone editing the signature
+    // would: the verdict that takes focus must show it, or a keyboard user
+    // cannot tell where focus went.
+    await page.locator("#rsa-signature").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Control+Enter");
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            document.activeElement?.closest('[data-slot="tool-status-stack"]'),
+          ),
+        ),
+      )
+      .toBe(true);
+    const ring = await page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement as HTMLElement);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(ring.style, "the focused verdict has no outline").not.toBe("none");
+    expect(Number.parseFloat(ring.width)).toBeGreaterThan(0);
+
     const live = page.locator("main [aria-live]");
     expect(await live.textContent()).toContain("Signature is valid");
     await page.fill("#rsa-message", "changed");
