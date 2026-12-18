@@ -114,8 +114,9 @@ export default function MlKemKeyGenerator() {
   useEffect(() => revokeDownloads, [revokeDownloads]);
 
   // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Wipe and drop the keys before the page
-  // is frozen, synchronously, so Back shows an empty tool.
+  // cache, where unmount never runs. Wipe and drop the keys, and the
+  // announcement of them, before the page is frozen, synchronously, so Back
+  // shows an empty tool.
   const generatedRef = useRef(generated);
   useEffect(() => {
     generatedRef.current = generated;
@@ -126,13 +127,14 @@ export default function MlKemKeyGenerator() {
       if (current) wipeMlKemKeyPair(current.keyPair);
       revokeDownloads();
       flushSync(() => {
+        announce("");
         setGenerated(null);
         setRevealed(false);
       });
     };
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
-  }, [revokeDownloads]);
+  }, [announce, revokeDownloads]);
 
   const publicKeyText = useMemo(
     () => (keyPair ? encodeMlKemKey(keyPair.publicKey, encoding) : ""),
@@ -290,6 +292,7 @@ export default function MlKemKeyGenerator() {
                 )}
                 <Textarea
                   id="ml-kem-public-key"
+                  name="ml-kem-public-key"
                   ref={resultRef}
                   readOnly
                   value={publicKeyText}
@@ -321,6 +324,7 @@ export default function MlKemKeyGenerator() {
                 {revealed ? (
                   <Textarea
                     id="ml-kem-private-key"
+                    name="ml-kem-private-key"
                     readOnly
                     value={secretKeyText}
                     rows={6}

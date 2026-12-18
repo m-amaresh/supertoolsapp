@@ -213,7 +213,10 @@ export default function MlKemEncapsulationPage() {
   // Leaving for another document can keep this one in the back/forward
   // cache, where unmount never runs. Wipe the secrets and drop them, and the
   // private key text, before the page is frozen, so Back shows none of them.
+  // A paste still waiting on the clipboard is cancelled, so it cannot land
+  // after Back, and the last announcement goes with the result it described.
   const secretsRef = useRef({ encapsulated, decapsulated });
+  const cancelPastesRef = useRef(() => {});
   useEffect(() => {
     secretsRef.current = { encapsulated, decapsulated };
   }, [encapsulated, decapsulated]);
@@ -221,7 +224,9 @@ export default function MlKemEncapsulationPage() {
     const onPageHide = () => {
       secretsRef.current.encapsulated?.sharedSecret.fill(0);
       secretsRef.current.decapsulated?.sharedSecret.fill(0);
+      cancelPastesRef.current();
       flushSync(() => {
+        announce("");
         setSecretKeyText("");
         setEncapsulated(null);
         setDecapsulated(null);
@@ -232,7 +237,7 @@ export default function MlKemEncapsulationPage() {
     };
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
-  }, []);
+  }, [announce]);
 
   const publicKeyStatus = useMemo(
     () => inspectMlKemInput(params, "publicKey", publicKeyText),
@@ -359,7 +364,7 @@ export default function MlKemEncapsulationPage() {
 
   // A test key pair in both key fields, so the tool can be tried end to end.
   // Results from the previous pair go, so its ciphertext is not offered to
-  // the new private key.
+  // the new private key. A ciphertext the user typed or pasted stays.
   const loadSample = useCallback(() => {
     let keyPair: MlKemKeyPair | undefined;
     try {
@@ -368,7 +373,6 @@ export default function MlKemEncapsulationPage() {
       edit("secretKey", encodeMlKemKey(keyPair.secretKey, encoding));
       setEncapsulated(null);
       setDecapsulated(null);
-      setCipherTextInput(null);
       setRunError(null);
       announce(`New ${params.name} test key pair loaded into both key fields.`);
     } catch (e) {
@@ -415,6 +419,9 @@ export default function MlKemEncapsulationPage() {
     pasteSecret.cancel();
     pasteCipherText.cancel();
   }, [pastePublic.cancel, pasteSecret.cancel, pasteCipherText.cancel]);
+  useEffect(() => {
+    cancelPastesRef.current = cancelPastes;
+  }, [cancelPastes]);
 
   const changeMode = (next: Mode) => {
     cancelPastes();
@@ -424,6 +431,7 @@ export default function MlKemEncapsulationPage() {
   };
   const changeParams = (next: MlKemParameterSetName) => {
     cancelPastes();
+    announce("");
     setParamsName(next);
   };
 
@@ -462,6 +470,7 @@ export default function MlKemEncapsulationPage() {
         {revealed ? (
           <Textarea
             id={id}
+            name={id}
             readOnly
             value={text}
             rows={2}
@@ -574,6 +583,7 @@ export default function MlKemEncapsulationPage() {
               </ToolFieldHeader>
               <Textarea
                 id="ml-kem-public-key-input"
+                name="ml-kem-public-key-input"
                 value={publicKeyText}
                 onChange={(e) => edit("publicKey", e.target.value)}
                 placeholder="The recipient's public key, as hex or Base64"
@@ -605,6 +615,7 @@ export default function MlKemEncapsulationPage() {
                 </ToolFieldHeader>
                 <Textarea
                   id="ml-kem-private-key-input"
+                  name="ml-kem-private-key-input"
                   value={secretKeyText}
                   onChange={(e) => edit("secretKey", e.target.value)}
                   placeholder="Your private key, as hex or Base64"
@@ -634,6 +645,7 @@ export default function MlKemEncapsulationPage() {
                 </ToolFieldHeader>
                 <Textarea
                   id="ml-kem-ciphertext-input"
+                  name="ml-kem-ciphertext-input"
                   value={cipherTextText}
                   onChange={(e) => edit("ciphertext", e.target.value)}
                   placeholder="The ciphertext the sender made, as hex or Base64"
@@ -696,6 +708,7 @@ export default function MlKemEncapsulationPage() {
                   )}
                   <Textarea
                     id="ml-kem-ciphertext-output"
+                    name="ml-kem-ciphertext-output"
                     ref={cipherTextRef}
                     readOnly
                     value={encodeMlKemKey(encapsulated.cipherText, encoding)}

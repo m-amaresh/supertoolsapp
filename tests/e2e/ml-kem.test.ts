@@ -292,12 +292,26 @@ describe("ML-KEM key generator", () => {
     expect(leaked(await page.content(), secretHex)).toBe(false);
 
     // And a real round trip through another document and Back.
-    await generatePair();
+    // No field may come back holding the private key (WebKit restores form
+    // fields into a reloaded page), and the announcement goes with the keys.
+    const again = await generatePair();
+    await button("Reveal").click();
     await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
     await page.goBack({ waitUntil: "networkidle" });
     expect(new URL(page.url()).pathname).toBe(ROUTE);
     expect(await publicKey().count()).toBe(0);
     expect(await button("Reveal").count()).toBe(0);
+    const values = await page.evaluate(() =>
+      [...document.querySelectorAll("textarea")].map((t) => t.value),
+    );
+    for (const value of values) {
+      expect(leaked(value, again.secretHex)).toBe(false);
+    }
+    expect(
+      await page
+        .locator('[data-slot="card"] [aria-live="polite"]')
+        .textContent(),
+    ).toBe("");
     expect(pageErrors).toEqual([]);
   });
 });

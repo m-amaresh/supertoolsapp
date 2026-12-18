@@ -206,6 +206,16 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     expect(await field("ml-kem-ciphertext-input").inputValue()).toBe("");
   });
 
+  it("keeps a ciphertext the user entered when a sample pair is loaded", async () => {
+    const typed = hex(ml_kem768.encapsulate(keys.publicKey).cipherText);
+    await radio("Decapsulate").click();
+    await field("ml-kem-ciphertext-input").fill(typed);
+    await button("Load sample key pair").click();
+    await radio("Encapsulate").click();
+    await radio("Decapsulate").click();
+    expect(await field("ml-kem-ciphertext-input").inputValue()).toBe(typed);
+  });
+
   it("clears its announcement with the result", async () => {
     await button("Load sample key pair").click();
     await button(/^Encapsulate/).click();
@@ -217,6 +227,13 @@ describe("ML-KEM encapsulate and decapsulate", () => {
       .locator('[data-slot="field-header"]', { hasText: "Ciphertext to" })
       .getByRole("button", { name: "Clear" })
       .click();
+    await expect.poll(() => live.textContent()).toBe("");
+
+    // A new parameter set outdates the result, and its announcement goes.
+    await radio("Encapsulate").click();
+    await button(/^Encapsulate/).click();
+    await expect.poll(() => live.textContent()).toMatch(/Encapsulated/);
+    await radio("1024").click();
     await expect.poll(() => live.textContent()).toBe("");
   });
 
@@ -245,7 +262,119 @@ describe("ML-KEM encapsulate and decapsulate", () => {
     expect(html.includes(sent)).toBe(false);
   });
 
+  it("restores no private key or secret into any field after leaving and coming Back", async () => {
+    await button("Load sample key pair").click();
+    const publicKey = await field("ml-kem-public-key-input").inputValue();
+    await button(/^Encapsulate/).click();
+    const sent = await revealSecret("sent");
+    await radio("Decapsulate").click();
+    const secretKey = await field("ml-kem-private-key-input").inputValue();
+    expect(secretKey).toHaveLength(4800);
+    await button(/^Decapsulate/).click();
+    const received = await revealSecret("received");
+    expect(received).toBe(sent);
+
+    // A real document navigation and Back: the page may come from the
+    // back/forward cache, or be reloaded with the browser restoring form
+    // fields. Either way no field may hold a private key or a secret, and
+    // a restored value must not sit in a field meant for something else.
+    await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+    const probes = [secretKey.slice(100, 164), sent];
+    const fieldValues = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("textarea")].map((t) => ({
+          id: t.id,
+          value: t.value,
+        })),
+      );
+    expect(
+      await page
+        .locator('[data-slot="card"] [aria-live="polite"]')
+        .textContent(),
+    ).toBe("");
+    for (const next of ["Encapsulate", "Decapsulate", "Encapsulate"]) {
+      for (const { id, value } of await fieldValues()) {
+        for (const probe of probes) expect(value.includes(probe)).toBe(false);
+        if (id === "ml-kem-public-key-input" && value) {
+          expect(value).toBe(publicKey);
+        }
+      }
+      await radio(next).click();
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
+  it("drops a paste still waiting on the clipboard when the page is left", async () => {
+    await radio("Decapsulate").click();
+    await page.evaluate(() => {
+      const control = { answer: null as ((text: string) => void) | null };
+      Object.assign(window, { __paste: control });
+      navigator.clipboard.readText = () =>
+        new Promise((resolve) => {
+          control.answer = resolve;
+        });
+    });
+    await page
+      .locator('[data-slot="field-header"]', { hasText: "Private Key to" })
+      .getByRole("button", { name: "Paste" })
+      .click();
+    // Playwright's browsers keep no back/forward cache, so send the event a
+    // browser sends before freezing the page, then let the read finish as
+    // it would after Back.
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    const answered = await page.evaluate(() => {
+      const control = (
+        window as { __paste?: { answer: ((text: string) => void) | null } }
+      ).__paste;
+      control?.answer?.("a".repeat(64));
+      return Boolean(control?.answer);
+    });
+    expect(answered).toBe(true);
+    await radio("Encapsulate").click();
+    await radio("Decapsulate").click();
+    expect(await field("ml-kem-private-key-input").inputValue()).toBe("");
+  });
+
   it("never lets a key or secret reach a request, the URL or storage", async () => {
+    // Its own run, in both encodings, so it holds without the tests above.
+    const own = new Set<string>();
+    const sent = ml_kem768.encapsulate(keys.publicKey);
+    const both = (bytes: Uint8Array) => {
+      own.add(hex(bytes));
+      own.add(Buffer.from(bytes).toString("base64"));
+    };
+    [keys.publicKey, keys.secretKey, sent.cipherText, sent.sharedSecret].map(
+      both,
+    );
+    await field("ml-kem-public-key-input").fill(hex(keys.publicKey));
+    await button(/^Encapsulate/).click();
+    own.add(await field("ml-kem-ciphertext-output").inputValue());
+    own.add(await revealSecret("sent"));
+    await radio("Base64").click();
+    own.add(await field("ml-kem-ciphertext-output").inputValue());
+    own.add(await field("ml-kem-shared-secret-sent").inputValue());
+    await radio("Decapsulate").click();
+    await field("ml-kem-private-key-input").fill(
+      Buffer.from(keys.secretKey).toString("base64"),
+    );
+    await field("ml-kem-ciphertext-input").fill(
+      Buffer.from(sent.cipherText).toString("base64"),
+    );
+    await button(/^Decapsulate/).click();
+    expect(await revealSecret("received")).toBe(
+      Buffer.from(sent.sharedSecret).toString("base64"),
+    );
+    await radio("Hex").click();
+    own.add(await field("ml-kem-shared-secret-received").inputValue());
+    // Leaving the page must not write anything either.
+    await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+
     const storage = await page.evaluate(() =>
       JSON.stringify([
         location.href,
@@ -254,10 +383,8 @@ describe("ML-KEM encapsulate and decapsulate", () => {
         document.cookie,
       ]),
     );
-    seen.add(hex(keys.publicKey));
-    seen.add(hex(keys.secretKey));
-    expect(seen.size).toBeGreaterThan(5);
-    for (const value of seen) {
+    expect(own.size).toBeGreaterThanOrEqual(10);
+    for (const value of [...own, ...seen]) {
       const probe = value.length > 64 ? value.slice(100, 164) : value;
       expect(storage.includes(probe)).toBe(false);
       expect(requests.some((request) => request.includes(probe))).toBe(false);
