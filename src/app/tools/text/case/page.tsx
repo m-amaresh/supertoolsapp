@@ -123,7 +123,7 @@ export default function CaseConverter() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className={`w-32 flex-shrink-0 justify-start px-2 ${
+                      className={`w-36 flex-shrink-0 justify-start px-2 ${
                         isActive
                           ? "text-foreground hover:text-foreground"
                           : "text-muted-foreground hover:text-foreground"

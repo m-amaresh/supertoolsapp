@@ -68,10 +68,19 @@ export function zoneParts(zone: string): {
   };
 }
 
-/** Fixed offsets display a UTC label, so preserve keyboard lookup by IANA name. */
-export function zoneAliases(zone: string): string[] | undefined {
+/**
+ * Fixed offsets display a UTC label, so keep keyboard lookup by IANA name
+ * ("Etc/GMT+8", "GMT+8"). The bare "Etc" and "GMT" find the visitor's own
+ * zone only: Firefox and Safari list every Etc/GMT zone, and a shared alias
+ * would jump to the first of them (Etc/GMT+1) instead.
+ */
+export function zoneAliases(
+  zone: string,
+  localZone?: string,
+): string[] | undefined {
   if (!zone.startsWith("Etc/GMT")) return undefined;
-  return ["Etc", "GMT", zone, zone.slice(4)];
+  const exact = [zone, zone.slice(4)];
+  return zone === localZone ? ["Etc", "GMT", ...exact] : exact;
 }
 
 /** "America/New_York" -> "New York (America)"; "UTC" stays "UTC". */

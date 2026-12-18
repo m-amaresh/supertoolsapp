@@ -13,6 +13,7 @@ import {
   timeInZone,
   toInputValue,
   wallTimeAt,
+  zoneAliases,
   zoneLabel,
   zoneParts,
 } from "./timezone";
@@ -272,5 +273,27 @@ it("preserves non-zero seconds when resolving a historical wall time", () => {
   expect(resolveWallTime(paris, "Europe/Paris")).toEqual({
     instant: noon,
     status: "exact",
+  });
+});
+
+describe("zoneAliases", () => {
+  it("finds a fixed-offset zone by its IANA name", () => {
+    expect(zoneAliases("Etc/GMT+8")).toEqual(["Etc/GMT+8", "GMT+8"]);
+  });
+
+  it("keeps the bare Etc and GMT for the visitor's own zone only", () => {
+    // Firefox and Safari list every Etc/GMT zone; a shared alias would
+    // jump to the first of them instead of the visitor's.
+    expect(zoneAliases("Etc/GMT+8", "Etc/GMT+8")).toEqual([
+      "Etc",
+      "GMT",
+      "Etc/GMT+8",
+      "GMT+8",
+    ]);
+    expect(zoneAliases("Etc/GMT+1", "Etc/GMT+8")).not.toContain("GMT");
+  });
+
+  it("gives named zones no aliases", () => {
+    expect(zoneAliases("Europe/London", "Europe/London")).toBeUndefined();
   });
 });

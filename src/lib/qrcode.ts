@@ -57,7 +57,14 @@ export async function generateQrPreview(
     margin: options.margin ?? 4,
   };
   const { modules } = qrcode.create(input, settings);
-  const svg = await qrcode.toString(input, { ...settings, type: "svg" });
+  // An explicit size, ten pixels per module: an SVG with only a viewBox has
+  // no intrinsic size, so Firefox (and apps opening the download) would draw
+  // it at 300 × 150 instead of square.
+  const svg = await qrcode.toString(input, {
+    ...settings,
+    type: "svg",
+    width: (modules.size + settings.margin * 2) * 10,
+  });
   return { size: modules.size, svg, errorCorrection, byteLength };
 }
 

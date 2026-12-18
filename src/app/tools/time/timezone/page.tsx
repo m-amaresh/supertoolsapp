@@ -69,14 +69,15 @@ function dayShiftLabel(shift: number): string | null {
 
 export default function TimeZoneConverter() {
   const [zones, setZones] = useState(() => listTimeZones());
+  const [localZone, setLocalZone] = useState<string>();
   const zoneOptions = useMemo(
     () =>
       zones.map((zone) => ({
         value: zone,
         label: zoneLabel(zone),
-        aliases: zoneAliases(zone),
+        aliases: zoneAliases(zone, localZone),
       })),
-    [zones],
+    [zones, localZone],
   );
   // Set after mount: the prerendered page cannot know the visitor's clock
   // or zone, and guessing would mismatch on hydration.
@@ -90,6 +91,7 @@ export default function TimeZoneConverter() {
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
     setZones(listTimeZones(local));
+    setLocalZone(local || undefined);
     setSource(local || "UTC");
   }, []);
 

@@ -40,6 +40,14 @@ describe("qrcode", () => {
     expect(svg).toContain(`viewBox="0 0 ${expectedSize} ${expectedSize}"`);
   });
 
+  it("gives the SVG a square intrinsic size, ten pixels per module", async () => {
+    // Without width and height, Firefox draws a viewBox-only SVG at 300 × 150.
+    const { svg, size } = await generateQrPreview("hello");
+    const px = (size + 8) * 10;
+    expect(svg).toMatch(new RegExp(`width="${px}"`));
+    expect(svg).toMatch(new RegExp(`height="${px}"`));
+  });
+
   it("ships sane preset and option lists", () => {
     expect(qrErrorCorrectionOptions).toHaveLength(4);
     expect(qrPresets.some((preset) => preset.name === "Wi-Fi")).toBe(true);
