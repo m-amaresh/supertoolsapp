@@ -15,18 +15,37 @@ export interface QrPreview {
 
 const MAX_INPUT_BYTES = 2953;
 
-// Lazy-load the qrcode module so it's only fetched when this tool is opened.
-let qrcodeModulePromise: Promise<typeof import("qrcode")> | null = null;
+/** The four-module quiet zone the QR specification asks for. */
+const DEFAULT_MARGIN = 4;
 
-async function getQrcodeModule() {
-  if (!qrcodeModulePromise) {
-    qrcodeModulePromise = import("qrcode").catch((err) => {
-      qrcodeModulePromise = null;
-      throw err;
-    });
-  }
-  return qrcodeModulePromise;
+/** Ten pixels per module in the SVG's intrinsic size. */
+const SVG_PIXELS_PER_MODULE = 10;
+
+/** The library's names for the four error correction levels. */
+const ECC_NAMES = {
+  L: "low",
+  M: "medium",
+  Q: "quartile",
+  H: "high",
+} as const;
+
+// Lazy-load the encoder, and the browser-only PNG renderer, so neither is
+// fetched until the tool needs it. A failed load is retried next time.
+function lazy<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (!pending) {
+      pending = load().catch((err) => {
+        pending = null;
+        throw err;
+      });
+    }
+    return pending;
+  };
 }
+
+const loadEncoder = lazy(() => import("qr"));
+const loadDom = lazy(() => import("qr/dom.js"));
 
 function validateInput(input: string): number {
   if (!input) throw new Error("Input is required");
@@ -43,42 +62,76 @@ function validateInput(input: string): number {
   return byteLength;
 }
 
-// Use the library's image renderer for both the preview and the SVG download.
-// The SVG stays an image resource and is never inserted into the page as markup.
-export async function generateQrPreview(
+/**
+ * The QR code as an SVG with a quiet zone of `margin` modules, sized ten
+ * pixels per module. The library's SVG has only a viewBox, which has no
+ * intrinsic size: Firefox (and apps opening the download) would draw it at
+ * 300 × 150 instead of square.
+ */
+async function renderSvg(
+  input: string,
+  options: QrRenderOptions,
+): Promise<QrPreview> {
+  const byteLength = validateInput(input);
+  const { encodeQR } = await loadEncoder();
+  const errorCorrection = options.errorCorrection ?? "M";
+  const margin = options.margin ?? DEFAULT_MARGIN;
+  let svg: string;
+  try {
+    svg = encodeQR(input, "svg", {
+      ecc: ECC_NAMES[errorCorrection],
+      border: margin,
+    });
+  } catch (e) {
+    // The library says only "Capacity overflow".
+    if (e instanceof Error && /capacity/i.test(e.message)) {
+      throw new Error(
+        `Input is too large for a QR code at level ${errorCorrection} (${byteLength} bytes). Choose a lower error correction level or shorten the text.`,
+      );
+    }
+    throw e;
+  }
+  const box = /^<svg viewBox="0 0 (\d+) \1"/.exec(svg);
+  if (!box) throw new Error("The QR encoder returned an unexpected SVG.");
+  const total = Number(box[1]);
+  const pixels = total * SVG_PIXELS_PER_MODULE;
+  // crispEdges keeps module edges sharp when the preview scales the image.
+  // The library leaves light modules transparent; paint them white, or the
+  // code is dark on dark (and unscannable) on a dark page or viewer.
+  svg = svg
+    .replace(
+      "<svg ",
+      `<svg width="${pixels}" height="${pixels}" shape-rendering="crispEdges" `,
+    )
+    .replace(
+      /^(<svg[^>]*>)/,
+      '$1<rect width="100%" height="100%" fill="white"/>',
+    );
+  return { svg, size: total - margin * 2, errorCorrection, byteLength };
+}
+
+// The SVG is an image resource for both the preview and the SVG download;
+// it is never inserted into the page as markup.
+export function generateQrPreview(
   input: string,
   options: QrRenderOptions = {},
 ): Promise<QrPreview> {
-  const byteLength = validateInput(input);
-  const qrcode = await getQrcodeModule();
-  const errorCorrection = options.errorCorrection ?? "M";
-  const settings = {
-    errorCorrectionLevel: errorCorrection,
-    margin: options.margin ?? 4,
-  };
-  const { modules } = qrcode.create(input, settings);
-  // An explicit size, ten pixels per module: an SVG with only a viewBox has
-  // no intrinsic size, so Firefox (and apps opening the download) would draw
-  // it at 300 × 150 instead of square.
-  const svg = await qrcode.toString(input, {
-    ...settings,
-    type: "svg",
-    width: (modules.size + settings.margin * 2) * 10,
-  });
-  return { size: modules.size, svg, errorCorrection, byteLength };
+  return renderSvg(input, options);
 }
 
+/**
+ * A PNG data URL of the same code, `scale` pixels per module. Drawn from
+ * the SVG on a canvas, so it needs a browser.
+ */
 export async function generateQrPngDataUrl(
   input: string,
   options: QrRenderOptions = {},
 ): Promise<string> {
-  validateInput(input);
-  const qrcode = await getQrcodeModule();
-  return qrcode.toDataURL(input, {
-    errorCorrectionLevel: options.errorCorrection ?? "M",
-    margin: options.margin ?? 4,
-    scale: options.scale ?? 12,
-  });
+  const { svg, size } = await renderSvg(input, options);
+  const margin = options.margin ?? DEFAULT_MARGIN;
+  const pixels = (size + margin * 2) * (options.scale ?? 12);
+  const { svgToPng } = await loadDom();
+  return svgToPng(svg, pixels, pixels);
 }
 
 export const qrErrorCorrectionOptions: {

@@ -153,9 +153,12 @@ while **Use as input** replaces it with the result and reverses direction.
   or timeout. The worker reports an omitted match so the page can disclose
   partial results. Global matches use `matchAll` to advance zero-length
   Unicode matches correctly.
-- QR previews and downloads use the local `qrcode` renderer. The preview
-  and SVG download share one blob URL, revoked on replacement or unmount.
-  The PNG is generated on request with the same error correction and margin.
+- QR codes come from `qr` (paulmillr, no dependencies), loaded only when
+  the tool is used. Its SVG gets an explicit size (ten pixels per module)
+  so every viewer draws it square. The preview and SVG download share one
+  blob URL, revoked on replacement or unmount. The PNG is drawn from the
+  same SVG on request (`qr/dom.js` `svgToPng`, twelve pixels per module).
+  Unit tests decode the SVG the tool produces with `qr/decode.js`.
 
 ## WebAssembly and the PDF Tools
 

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import decodeQR from "qr/decode.js";
 import { describe, expect, it } from "vitest";
 import { useFilledState } from "./filled-state-setup";
 
@@ -202,10 +203,40 @@ describe("live conversions", () => {
         ]);
         expect(file.suggestedFilename()).toBe(`qrcode.${format.toLowerCase()}`);
         const bytes = await readFile(await file.path());
-        if (format === "SVG")
+        if (format === "SVG") {
           expect(bytes.toString()).toContain('viewBox="0 0 33 33"');
-        else
+        } else {
           expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+          // The PNG itself scans back to the input: 33 modules at twelve
+          // pixels each, light modules opaque white.
+          const pixels = await page.evaluate(async (base64) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${base64}`;
+            await img.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Missing 2D canvas");
+            context.drawImage(img, 0, 0);
+            const { data } = context.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            );
+            return { width: canvas.width, data: Array.from(data) };
+          }, bytes.toString("base64"));
+          expect(pixels.width).toBe(33 * 12);
+          expect(pixels.data[3]).toBe(255);
+          expect(
+            decodeQR({
+              width: pixels.width,
+              height: pixels.width,
+              data: Uint8Array.from(pixels.data),
+            }),
+          ).toBe("private-test-value");
+        }
       }
       await page.getByRole("button", { name: "Clear", exact: true }).click();
       await image.waitFor({ state: "detached" });
