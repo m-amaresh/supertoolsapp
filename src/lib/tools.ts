@@ -56,7 +56,8 @@ export type ToolIconKey =
   | "atom"
   | "boxOpen"
   | "handshake"
-  | "penNib";
+  | "penNib"
+  | "fileSignature";
 
 export interface ToolDefinition {
   name: string;
@@ -331,6 +332,18 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "ML-DSA / SLH-DSA Keys",
     sidebarOrder: 4,
     icon: "penNib",
+  },
+  {
+    name: "PQC Sign & Verify",
+    description:
+      "Sign text or files with ML-DSA or SLH-DSA, or verify a signature",
+    href: "/tools/pqc/sign-verify",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "PQC Sign & Verify",
+    sidebarOrder: 5,
+    icon: "fileSignature",
   },
 
   // ── PDF ──

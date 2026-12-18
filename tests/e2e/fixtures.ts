@@ -1,4 +1,6 @@
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import acvpEncapDecap from "../../src/lib/__fixtures__/ml-kem/acvp-encap-decap.json";
+import acvpMlDsa from "../../src/lib/__fixtures__/pq-signature/acvp-ml-dsa.json";
 
 const ML_KEM_768 = acvpEncapDecap.sets.find(
   (set) => set.parameterSet === "ML-KEM-768",
@@ -13,6 +15,20 @@ const ML_KEM_768_PUBLIC_KEYS = (ML_KEM_768?.encapsulation ?? []).map(
 const ML_KEM_768_DECAPSULATION = ML_KEM_768?.decapsulation.find(
   (t) => t.reason === "valid decapsulation",
 );
+
+/**
+ * An official ML-DSA-65 key pair from NIST ACVP, and a signature over
+ * "abc" made with it here, for the Sign & Verify tool.
+ */
+const ML_DSA_65 = acvpMlDsa.sets.find((set) => set.parameterSet === "ML-DSA-65")
+  ?.keyGenFull ?? { pk: "", sk: "" };
+const ML_DSA_65_SIGNATURE = Buffer.from(
+  ml_dsa65.sign(
+    new TextEncoder().encode("abc"),
+    Uint8Array.from(Buffer.from(ML_DSA_65.sk, "hex")),
+    { extraEntropy: false },
+  ),
+).toString("hex");
 
 const TEST_CERTIFICATE = `-----BEGIN CERTIFICATE-----
 MIIDFTCCAf2gAwIBAgIUeNC73z9u0sgi1sPhs1ptH6br35kwDQYJKoZIhvcNAQEL
@@ -141,6 +157,26 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   // Every step at once, ending on Alice's shared secret.
   { route: "/tools/pqc/ml-kem-key-exchange", action: "Run All Steps" },
   { route: "/tools/pqc/ml-dsa-keygen", action: "Generate" },
+  {
+    route: "/tools/pqc/sign-verify",
+    prefill: [{ selector: "#sig-private-key", value: ML_DSA_65.sk }],
+    selector: "#sig-message",
+    fill: "abc",
+    refill: "abd",
+    action: "Sign",
+  },
+  {
+    route: "/tools/pqc/sign-verify",
+    mode: "Verify",
+    prefill: [
+      { selector: "#sig-public-key", value: ML_DSA_65.pk },
+      { selector: "#sig-signature-input", value: ML_DSA_65_SIGNATURE },
+    ],
+    selector: "#sig-message",
+    fill: "abc",
+    refill: "abd",
+    action: "Verify",
+  },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

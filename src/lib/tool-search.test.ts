@@ -60,6 +60,8 @@ describe("searchTools", () => {
     ["dilithium", "/tools/pqc/ml-dsa-keygen"],
     ["sphincs", "/tools/pqc/ml-dsa-keygen"],
     ["ml-dsa key pair", "/tools/pqc/ml-dsa-keygen"],
+    ["ml-dsa verify", "/tools/pqc/sign-verify"],
+    ["dilithium signature", "/tools/pqc/sign-verify"],
   ])("ranks %s to %s first", (query, href) => {
     expect(top(query)).toBe(href);
   });

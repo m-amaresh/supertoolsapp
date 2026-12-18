@@ -351,6 +351,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "slh-dsa key generator",
     "post-quantum signature keys",
   ],
+  "/tools/pqc/sign-verify": [
+    "ml-dsa sign and verify",
+    "post-quantum digital signature online",
+    "slh-dsa verify signature",
+    "dilithium sign file",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2677,6 +2683,53 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Are the keys sent or stored anywhere?",
         answer:
           "No. Keys are generated in a worker in this tab and are never sent, logged or saved. The private key is not put on the page until you click Reveal and has no Copy button. Clear both, a new Generate or leaving the page zeroes the private key bytes the tool holds. Text copies of a revealed key (the field, a downloaded file) cannot be wiped by a web page, so close the tab when you are done.",
+      },
+    ],
+  },
+  "/tools/pqc/sign-verify": {
+    about:
+      "Sign a message or a file with a post-quantum private key, or check a signature with the matching public key, in your browser. It supports ML-DSA (FIPS 204, from CRYSTALS-Dilithium) and SLH-DSA (FIPS 205, from SPHINCS+), all NIST parameter sets, with keys, signatures and an optional context string as hex or Base64. Signing runs in a Web Worker, so even SLH-DSA's slow small sets keep the page responsive. It is for testing implementations, checking interoperability and learning; everything stays in the tab and uses the open-source @noble/post-quantum library.",
+    howToUse: [
+      "Choose Sign or Verify, then ML-DSA or SLH-DSA and the parameter set.",
+      "Type the message or Upload a file, and add a context string if your application uses one.",
+      "To sign, paste a private key (or Load sample key pair) and click Sign, then Copy or Download the signature.",
+      "To verify, paste the public key and the signature and click Verify.",
+    ],
+    items: [
+      {
+        question: "What does a valid signature prove?",
+        answer:
+          "That the signature was made with the private key belonging to this public key, over exactly this message and context. Any change to the message, context, key or signature makes it invalid. It does not say who holds that private key: trust in a public key has to come from elsewhere, such as a certificate.",
+      },
+      {
+        question: "What is the context string?",
+        answer:
+          "An optional label of up to 255 bytes that FIPS 204 and FIPS 205 sign together with the message, so a signature made for one purpose cannot be reused for another. Applications that use one fix it in their specification. Verification must use exactly the same context, or the signature is invalid. Leave it empty if you do not need one.",
+      },
+      {
+        question: "Hedged or deterministic signing?",
+        answer:
+          "Hedged signing, the default, mixes fresh randomness into each signature, which protects against fault and side-channel attacks; signing the same message twice gives two different signatures, both valid. Deterministic signing always gives the same signature for the same key and message, which is useful for test vectors and reproducible builds.",
+      },
+      {
+        question: "Can I sign files?",
+        answer:
+          "Yes, up to 50 MB: the file's bytes are signed exactly as they are, and Download saves the signature as a raw .sig file. To verify, upload or paste the same file, the public key and the signature (a .sig file can be uploaded into the signature field).",
+      },
+      {
+        question: "Why is there no pre-hash (HashML-DSA) option?",
+        answer:
+          "The tool offers the pure signing mode FIPS 204 and 205 recommend for most uses. The pre-hash variants, HashML-DSA and HashSLH-DSA, sign a digest of the message instead and produce different signatures, so a signature from one mode never verifies in the other. If a system uses pre-hash signing, its signatures will show as invalid here.",
+      },
+      {
+        question: "How is it tested?",
+        answer:
+          "Signing and verification are tested against NIST's ACVP vectors for every ML-DSA and SLH-DSA parameter set, including signatures modified in each part and signatures of the wrong size. Key and signature sizes are checked before any work is done.",
+      },
+      {
+        question: "Are my keys and messages safe here?",
+        answer:
+          "They stay in this tab: nothing is sent, logged or saved. A private key is decoded only to sign, handed to the worker and zeroed there right after. The private key from Load sample key pair stays hidden until you click Reveal. Leaving the page clears the private key field. Text in the fields cannot be wiped by a web page, so close the tab when done, and use test keys rather than production keys. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
       },
     ],
   },

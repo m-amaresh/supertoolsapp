@@ -451,3 +451,17 @@ export function algorithmsWithLength(
 ): Readonly<SignatureAlgorithm>[] {
   return SIGNATURE_ALGORITHMS.filter((a) => a[KIND_BYTES[kind]] === length);
 }
+
+/** The largest message or file the signature tool signs or verifies. */
+export const MAX_SIGNATURE_MESSAGE_BYTES = 50 * 1024 * 1024;
+
+/**
+ * A context string typed as text, as the UTF-8 bytes FIPS 204 and 205
+ * sign over. Empty text is no context. Throws `SignatureError` past 255
+ * bytes, counting bytes rather than characters.
+ */
+export function encodeSignatureContext(text: string): Uint8Array {
+  const bytes = new TextEncoder().encode(text);
+  checkContext(bytes);
+  return bytes;
+}

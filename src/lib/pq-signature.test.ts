@@ -9,6 +9,7 @@ import slhSigVerShake from "./__fixtures__/pq-signature/acvp-slh-dsa-sigver-shak
 import {
   algorithmsWithLength,
   decodeSignatureInput,
+  encodeSignatureContext,
   generateSignatureKeyPair,
   MAX_CONTEXT_BYTES,
   MAX_SIGNATURE_INPUT_CHARS,
@@ -543,4 +544,43 @@ describe("a key pair that fails its size check", () => {
       expect(made[0].every((byte) => byte === 0)).toBe(true);
     },
   );
+});
+
+describe("encodeSignatureContext", () => {
+  it("is the UTF-8 bytes of the text, and empty text is no context", () => {
+    expect(encodeSignatureContext("")).toHaveLength(0);
+    expect(Array.from(encodeSignatureContext("é1"))).toEqual([
+      0xc3, 0xa9, 0x31,
+    ]);
+  });
+
+  it("counts bytes, not characters, against the 255-byte limit", () => {
+    expect(encodeSignatureContext("a".repeat(255))).toHaveLength(255);
+    expect(errorCode(() => encodeSignatureContext("a".repeat(256)))).toBe(
+      "context-length",
+    );
+    // 128 two-byte characters are 256 bytes.
+    expect(errorCode(() => encodeSignatureContext("é".repeat(128)))).toBe(
+      "context-length",
+    );
+  });
+
+  it("signs with a typed context that verifies only with the same text", () => {
+    const a = signatureAlgorithm("ML-DSA-44");
+    const pair = signatureKeyPairFromSeed(a, new Uint8Array(32).fill(5));
+    const message = new TextEncoder().encode("m");
+    const { signature } = signMessage(a, message, pair.secretKey, {
+      context: encodeSignatureContext("invoice-v2"),
+    });
+    expect(
+      verifySignature(a, signature, message, pair.publicKey, {
+        context: encodeSignatureContext("invoice-v2"),
+      }).valid,
+    ).toBe(true);
+    expect(
+      verifySignature(a, signature, message, pair.publicKey, {
+        context: encodeSignatureContext("invoice-v3"),
+      }).valid,
+    ).toBe(false);
+  });
 });

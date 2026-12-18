@@ -20,6 +20,7 @@ import { faFileCode } from "@fortawesome/free-solid-svg-icons/faFileCode";
 import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
 import { faFileLines } from "@fortawesome/free-solid-svg-icons/faFileLines";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
+import { faFileSignature } from "@fortawesome/free-solid-svg-icons/faFileSignature";
 import { faFingerprint } from "@fortawesome/free-solid-svg-icons/faFingerprint";
 import { faFont } from "@fortawesome/free-solid-svg-icons/faFont";
 import { faHandshake } from "@fortawesome/free-solid-svg-icons/faHandshake";
@@ -97,6 +98,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   boxOpen: faBoxOpen,
   handshake: faHandshake,
   penNib: faPenNib,
+  fileSignature: faFileSignature,
 };
 
 export function ToolIcon({

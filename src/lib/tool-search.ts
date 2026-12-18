@@ -108,6 +108,16 @@ const ALIASES: Record<string, string[]> = {
     "fips 205",
     "pqc signature",
   ],
+  "/tools/pqc/sign-verify": [
+    "pqc sign",
+    "ml-dsa sign",
+    "ml-dsa verify",
+    "dilithium signature",
+    "slh-dsa signature",
+    "sphincs signature",
+    "verify signature",
+    "sign file",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",
