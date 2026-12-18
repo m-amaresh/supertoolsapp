@@ -62,6 +62,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pdf/watermark": "2026-12-14",
   "/tools/pqc/ml-kem-encapsulation": "2026-12-18",
   "/tools/pqc/ml-kem-key-exchange": "2026-12-18",
+  "/tools/pqc/ml-dsa-keygen": "2026-12-18",
   "/tools/pqc/ml-kem-keygen": "2026-12-17",
   "/tools/text/case": "2026-12-15",
   "/tools/text/diff": "2026-12-15",

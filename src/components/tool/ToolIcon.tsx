@@ -36,6 +36,7 @@ import { faNetworkWired } from "@fortawesome/free-solid-svg-icons/faNetworkWired
 import { faPalette } from "@fortawesome/free-solid-svg-icons/faPalette";
 import { faParagraph } from "@fortawesome/free-solid-svg-icons/faParagraph";
 import { faPen } from "@fortawesome/free-solid-svg-icons/faPen";
+import { faPenNib } from "@fortawesome/free-solid-svg-icons/faPenNib";
 import { faQrcode } from "@fortawesome/free-solid-svg-icons/faQrcode";
 import { faRightLeft } from "@fortawesome/free-solid-svg-icons/faRightLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
@@ -95,6 +96,7 @@ const iconByKey: Record<ToolIconKey, IconDefinition> = {
   atom: faAtom,
   boxOpen: faBoxOpen,
   handshake: faHandshake,
+  penNib: faPenNib,
 };
 
 export function ToolIcon({

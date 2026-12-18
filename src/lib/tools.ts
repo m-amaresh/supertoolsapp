@@ -55,7 +55,8 @@ export type ToolIconKey =
   | "calendarWeek"
   | "atom"
   | "boxOpen"
-  | "handshake";
+  | "handshake"
+  | "penNib";
 
 export interface ToolDefinition {
   name: string;
@@ -319,6 +320,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarLabel: "ML-KEM Key Exchange",
     sidebarOrder: 3,
     icon: "handshake",
+  },
+  {
+    name: "ML-DSA & SLH-DSA Key Generator",
+    description: "Generate post-quantum ML-DSA and SLH-DSA signing key pairs",
+    href: "/tools/pqc/ml-dsa-keygen",
+    available: true,
+    featured: false,
+    sidebarCategory: "Post-Quantum Crypto",
+    sidebarLabel: "ML-DSA / SLH-DSA Keys",
+    sidebarOrder: 4,
+    icon: "penNib",
   },
 
   // ── PDF ──

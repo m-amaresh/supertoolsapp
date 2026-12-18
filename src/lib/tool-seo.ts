@@ -345,6 +345,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "post-quantum key exchange",
     "ml-kem implicit rejection demo",
   ],
+  "/tools/pqc/ml-dsa-keygen": [
+    "ml-dsa key generator",
+    "dilithium key pair generator",
+    "slh-dsa key generator",
+    "post-quantum signature keys",
+  ],
   "/tools/time/timezone": [
     "time zone converter",
     "convert time zones",
@@ -2623,6 +2629,54 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "How is this different from TLS's post-quantum key exchange?",
         answer:
           "Browsers combine ML-KEM-768 with classical X25519 in a hybrid called X25519MLKEM768, so the connection stays secure if either part holds. This simulator shows ML-KEM on its own, which is the post-quantum half of that exchange.",
+      },
+    ],
+  },
+  "/tools/pqc/ml-dsa-keygen": {
+    about:
+      "Generate a post-quantum signature key pair in your browser. ML-DSA (FIPS 204, from CRYSTALS-Dilithium) is NIST's main post-quantum signature scheme: lattice-based, with fast signing and signatures of a few kilobytes. SLH-DSA (FIPS 205, from SPHINCS+) is the conservative alternative: its security rests only on hash functions, at the cost of larger signatures and slower signing. The tool makes the public (verification) key and the private (signing) key as raw FIPS bytes in hex or Base64, checks their sizes and shows how long generation took. It is for testing, interoperability work and learning. Keys come from the open-source @noble/post-quantum library, seeded by crypto.getRandomValues, and never leave the tab.",
+    howToUse: [
+      "Choose ML-DSA or SLH-DSA, then the parameter set.",
+      "Choose Hex or Base64 for the keys.",
+      "Click Generate to create a key pair; click it again for a new one.",
+      "Click Copy for the public key; Reveal to see the private key, or Download to save it.",
+      "Click Clear both to discard the keys when you are done.",
+    ],
+    items: [
+      {
+        question: "ML-DSA or SLH-DSA: which should I choose?",
+        answer:
+          "ML-DSA for most uses: it is fast and its signatures are 2,420 to 4,627 bytes. SLH-DSA when you want a signature whose security depends only on well-studied hash functions, for example for firmware or long-lived roots of trust, and can afford signatures of 7,856 to 49,856 bytes and slower signing. Both are NIST standards.",
+      },
+      {
+        question: "Which parameter set should I pick?",
+        answer:
+          "ML-DSA-65 (NIST security category 3) is a common default; ML-DSA-44 is category 2 and ML-DSA-87 category 5, as CNSA 2.0 requires. SLH-DSA sets name their hash (SHA2 or SHAKE), their level (128, 192 or 256 for categories 1, 3 and 5) and a trade-off: s for small signatures with slow signing, f for fast signing with larger signatures.",
+      },
+      {
+        question: "How large are the keys and signatures?",
+        answer:
+          "Public key / private key / signature in bytes. ML-DSA-44: 1,312 / 2,560 / 2,420. ML-DSA-65: 1,952 / 4,032 / 3,309. ML-DSA-87: 2,592 / 4,896 / 4,627. SLH-DSA-128: 32 / 64 / 7,856 (s) or 17,088 (f). SLH-DSA-192: 48 / 96 / 16,224 or 35,664. SLH-DSA-256: 64 / 128 / 29,792 or 49,856.",
+      },
+      {
+        question: "Which formats can I export?",
+        answer:
+          "Raw FIPS 204 or FIPS 205 key bytes, as lowercase hex or as standard Base64 with padding. They are not wrapped in PEM, SPKI or PKCS#8. Copy puts the public key on the clipboard; Download saves the private key as a text file in the encoding you chose. Some formats store only the seed a key was derived from; this tool does not show that seed and zeroes it once the keys exist.",
+      },
+      {
+        question: "How is key generation checked?",
+        answer:
+          "Both keys must have exactly the size their parameter set defines. Key generation is tested against all 75 ML-DSA and all 120 SLH-DSA key-generation vectors from NIST's ACVP server, and signing and verification against NIST's signature vectors.",
+      },
+      {
+        question: "Can I use these keys in production?",
+        answer:
+          "Treat them as test keys. @noble/post-quantum is MIT-licensed and passes NIST's test vectors, but its authors report only a self-audit (of version 0.6.1), not an independent audit, and as pure JavaScript it makes no constant-time guarantee. It is not a FIPS 140-3 validated module. Generate production keys inside the system that will use them, with a vetted implementation or a hardware security module.",
+      },
+      {
+        question: "Are the keys sent or stored anywhere?",
+        answer:
+          "No. Keys are generated in a worker in this tab and are never sent, logged or saved. The private key is not put on the page until you click Reveal and has no Copy button. Clear both, a new Generate or leaving the page zeroes the private key bytes the tool holds. Text copies of a revealed key (the field, a downloaded file) cannot be wiped by a web page, so close the tab when you are done.",
       },
     ],
   },

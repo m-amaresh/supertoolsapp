@@ -140,6 +140,7 @@ export const TOOL_FIXTURES: ToolFixture[] = [
   },
   // Every step at once, ending on Alice's shared secret.
   { route: "/tools/pqc/ml-kem-key-exchange", action: "Run All Steps" },
+  { route: "/tools/pqc/ml-dsa-keygen", action: "Generate" },
   { route: "/tools/text/case", fill: "hello", refill: "world" },
   {
     route: "/tools/text/lines",

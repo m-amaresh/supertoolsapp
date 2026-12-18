@@ -97,6 +97,17 @@ const ALIASES: Record<string, string[]> = {
     "tamper ciphertext",
     "implicit rejection",
   ],
+  "/tools/pqc/ml-dsa-keygen": [
+    "dilithium",
+    "crystals dilithium",
+    "sphincs",
+    "sphincs+",
+    "slh-dsa",
+    "mldsa",
+    "fips 204",
+    "fips 205",
+    "pqc signature",
+  ],
   "/tools/pdf/unlock": [
     "pdf unlock",
     "unlock",
