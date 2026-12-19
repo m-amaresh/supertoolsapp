@@ -3,38 +3,59 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trackTool } from "@/lib/tool-events";
 
-// Wraps clipboard writes with a transient "copied" state that resets after a
-// timeout, so callers get feedback without managing timers. Reading goes
-// through useGuardedPaste below.
+// Wraps clipboard writes with a transient "copied" or "failed" state that
+// resets after a timeout, so callers get feedback without managing timers.
+// `reset` withdraws it, and drops a write still in progress, when the value
+// to copy changes: "Copied" must never sit beside a value that was not
+// copied. Reading goes through useGuardedPaste below.
 export function useClipboard(timeout = 2000) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped by every copy and reset, so a late write cannot set a status.
+  const tokenRef = useRef(0);
 
   useEffect(() => {
     return () => {
+      tokenRef.current += 1;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
 
+  const show = useCallback((next: "copied" | "failed", ms: number) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setStatus(next);
+    timerRef.current = setTimeout(() => setStatus("idle"), ms);
+  }, []);
+
+  const reset = useCallback(() => {
+    tokenRef.current += 1;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setStatus("idle");
+  }, []);
+
   const copy = useCallback(
     async (text: string) => {
+      const token = ++tokenRef.current;
       try {
         await navigator.clipboard.writeText(text);
-        trackTool("tool_copy", location.pathname);
-        setCopied(true);
-        if (timerRef.current) {
-          clearTimeout(timerRef.current);
-        }
-        timerRef.current = setTimeout(() => setCopied(false), timeout);
-        return true;
       } catch {
+        // A failure stays a little longer: it asks the user to act.
+        if (token === tokenRef.current) show("failed", 2 * timeout);
         return false;
       }
+      trackTool("tool_copy", location.pathname);
+      if (token === tokenRef.current) show("copied", timeout);
+      return true;
     },
-    [timeout],
+    [show, timeout],
   );
 
-  return { copied, copy };
+  return {
+    copied: status === "copied",
+    failed: status === "failed",
+    copy,
+    reset,
+  };
 }
 
 /**

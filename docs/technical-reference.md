@@ -68,7 +68,10 @@ File: [`src/hooks/useClipboard.ts`](../src/hooks/useClipboard.ts)
 
 Provides:
 
-- clipboard copy feedback
+- clipboard copy feedback: `copied` and `failed`, each for a few seconds,
+  and `reset`. `CopyButton` resets when its text changes, so "Copied" never
+  sits beside a value that was not copied, and a refused write says so
+  (visibly and to screen readers) with how to copy by hand.
 - clipboard read support
 - transient paste error state
 

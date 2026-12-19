@@ -181,6 +181,44 @@ describe("field actions", () => {
     });
   });
 
+  it("withdraws Copied as soon as the value to copy changes", async () => {
+    await open("/tools/encode/base64");
+    await page.locator("#base64-input").fill("a");
+    await page.getByRole("button", { name: "Copy to clipboard" }).click();
+    await expect
+      .poll(() => page.getByRole("button", { name: "Copied" }).count())
+      .toBe(1);
+    await page.locator("#base64-input").fill("b");
+    expect(await page.getByRole("button", { name: "Copied" }).count()).toBe(0);
+    expect(
+      await page.getByRole("button", { name: "Copy to clipboard" }).count(),
+    ).toBe(1);
+  });
+
+  it("says when the clipboard refuses a copy, and how to copy instead", async () => {
+    await open("/tools/encode/base64");
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () =>
+        Promise.reject(new DOMException("denied", "NotAllowedError"));
+    });
+    await page.locator("#base64-input").fill("a");
+    await page.getByRole("button", { name: "Copy to clipboard" }).click();
+    await expect
+      .poll(() => page.getByRole("button", { name: "Copy failed" }).count())
+      .toBe(1);
+    expect(
+      await page
+        .getByRole("status")
+        .filter({ hasText: /Select the text and press Ctrl\+C/ })
+        .count(),
+    ).toBe(1);
+    // A new value clears the failure too.
+    await page.locator("#base64-input").fill("b");
+    expect(
+      await page.getByRole("button", { name: "Copy failed" }).count(),
+    ).toBe(0);
+  });
+
   it("keeps split editors level when one header wraps", async () => {
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });
