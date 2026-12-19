@@ -37,8 +37,8 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
   "/tools/data/baseconv": "2026-12-15",
-  "/tools/data/csv": "2026-12-15",
-  "/tools/data/json": "2026-12-15",
+  "/tools/data/csv": "2026-12-19",
+  "/tools/data/json": "2026-12-19",
   "/tools/data/json-to-ts": "2026-12-14",
   "/tools/data/yaml": "2026-12-19",
   "/tools/encode/aes": "2026-12-19",
@@ -72,6 +72,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pqc/ml-kem-keygen": "2026-12-17",
   "/tools/text/case": "2026-12-19",
   "/tools/text/diff": "2026-12-15",
+  "/tools/text/lines": "2026-12-19",
   "/tools/text/lorem": "2026-12-15",
   "/tools/text/regex": "2026-12-15",
   "/tools/time/cron": "2026-12-19",

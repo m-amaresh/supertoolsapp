@@ -78,8 +78,14 @@ export function processLines(text: string, options: LineOptions): LineResult {
     lines = [...lines].reverse();
   }
 
+  // One trailing newline ends the text rather than adding a line (see
+  // splitLines), so an empty last line needs one more to read back.
+  const output =
+    lines.length > 0 && lines[lines.length - 1] === ""
+      ? `${lines.join("\n")}\n`
+      : lines.join("\n");
   return {
-    output: lines.join("\n"),
+    output,
     inputLines: original.length,
     outputLines: lines.length,
     duplicatesRemoved,

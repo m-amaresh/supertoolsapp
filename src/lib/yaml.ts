@@ -1,4 +1,4 @@
-import { checkJsonTree, jsonInteger, sortJsonKeys } from "./json";
+import { checkJsonTree, jsonInteger, stringifySortedJson } from "./json";
 
 export interface YamlError {
   message: string;
@@ -81,8 +81,9 @@ export async function convertJsonToYaml(
       },
     );
     checkJsonTree(parsed, 2);
-    const value = sortKeys ? sortJsonKeys(parsed) : parsed;
-    return { output: stringify(value) };
+    // The serializer sorts each map's entries by key as strings; a sorted
+    // plain object would still list integer-like keys first.
+    return { output: stringify(parsed, { sortMapEntries: sortKeys }) };
   } catch (error) {
     if (error instanceof Error) {
       return { error: { message: error.message } };
@@ -201,13 +202,12 @@ export async function convertYamlToJson(
     checkJsonProjection(yaml, doc, input);
     const parsed: unknown = doc.toJS({ maxAliasCount: 100 });
     checkJsonTree(parsed, indent);
-    const value = sortKeys ? sortJsonKeys(parsed) : parsed;
+    const replacer = (_key: string, item: unknown) =>
+      typeof item === "bigint" ? jsonInteger(item) : item;
     return {
-      output: JSON.stringify(
-        value,
-        (_key, item) => (typeof item === "bigint" ? jsonInteger(item) : item),
-        indent,
-      ),
+      output: sortKeys
+        ? stringifySortedJson(parsed, indent, replacer)
+        : JSON.stringify(parsed, replacer, indent),
     };
   } catch (error) {
     return { error: toYamlError(error) };

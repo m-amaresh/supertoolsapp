@@ -187,3 +187,64 @@ it("preserves exact JSON number tokens in cells and rejects numeric rows", () =>
     /objects or only arrays/,
   );
 });
+
+describe("csv round trips keep every row and character", () => {
+  for (const format of ["csv", "tsv"] as const) {
+    it(`${format}: keeps a first cell that starts with U+FEFF`, () => {
+      const json = JSON.stringify([["\ufeffok", "b"]]);
+      const text = convertJsonToDelimited(json, {
+        format,
+        includeHeader: false,
+      });
+      expect(text.startsWith('"\ufeffok"')).toBe(true);
+      const back = convertDelimitedToJson(text, {
+        format,
+        hasHeader: false,
+        indent: 0,
+      });
+      expect(JSON.parse(back)).toEqual([["\ufeffok", "b"]]);
+    });
+  }
+
+  it("still strips a real byte-order mark before the first cell", () => {
+    expect(
+      JSON.parse(
+        convertDelimitedToJson("\ufeffa,b", {
+          format: "csv",
+          hasHeader: false,
+          indent: 0,
+        }),
+      ),
+    ).toEqual([["a", "b"]]);
+  });
+
+  it.each([
+    [[["x"], []], 2],
+    [[[], ["y"], []], 1],
+  ])("refuses an empty array row in %j, naming row %i", (rows, row) => {
+    expect(() =>
+      convertJsonToDelimited(JSON.stringify(rows), {
+        format: "csv",
+        includeHeader: false,
+      }),
+    ).toThrow(
+      `Row ${row} is an empty array: CSV cannot hold a row with no fields.`,
+    );
+  });
+
+  it("still writes a row of one empty field so it reads back", () => {
+    const text = convertJsonToDelimited('[["x"],[""]]', {
+      format: "csv",
+      includeHeader: false,
+    });
+    expect(
+      JSON.parse(
+        convertDelimitedToJson(text, {
+          format: "csv",
+          hasHeader: false,
+          indent: 0,
+        }),
+      ),
+    ).toEqual([["x"], [""]]);
+  });
+});

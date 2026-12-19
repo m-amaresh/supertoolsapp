@@ -96,3 +96,14 @@ describe("YAML to JSON never drops data silently", () => {
     ).toBeDefined();
   });
 });
+
+describe("YAML Sort Keys orders integer-like keys as strings", () => {
+  it("in both directions", async () => {
+    expect(
+      (await convertYamlToJson('"2": a\n"10": b\n"1": c', 0, true)).output,
+    ).toBe('{"1":"c","10":"b","2":"a"}');
+    expect((await convertJsonToYaml('{"2":1,"10":2,"1":3}', true)).output).toBe(
+      '"1": 3\n"10": 2\n"2": 1\n',
+    );
+  });
+});

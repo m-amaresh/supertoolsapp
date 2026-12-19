@@ -99,3 +99,19 @@ describe("processLines", () => {
     expect(result.duplicatesRemoved).toBe(2);
   });
 });
+
+describe("processLines keeps an empty last line on reuse", () => {
+  it.each([
+    ["\na", { ...DEFAULT_LINE_OPTIONS, sort: "desc" as const }],
+    ["a\n\n", DEFAULT_LINE_OPTIONS],
+    ["\n\n", DEFAULT_LINE_OPTIONS],
+    ["b\n\na", { ...DEFAULT_LINE_OPTIONS, reverse: true }],
+  ])("%j: the output reads back as the lines it reports", (input, options) => {
+    const result = processLines(input, options);
+    expect(splitLines(result.output)).toHaveLength(result.outputLines);
+    // Using the output as input changes nothing more.
+    expect(processLines(result.output, DEFAULT_LINE_OPTIONS).output).toBe(
+      result.output,
+    );
+  });
+});

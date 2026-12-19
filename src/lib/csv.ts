@@ -48,6 +48,9 @@ function stringifyCell(value: unknown): string {
 
 function encodeField(field: string, delimiter: string): string {
   const needsQuote =
+    // Unquoted, a leading U+FEFF at the start of the file would be read
+    // back as a byte-order mark and dropped.
+    field.startsWith("\uFEFF") ||
     field.includes('"') ||
     field.includes("\n") ||
     field.includes("\r") ||
@@ -225,6 +228,14 @@ function objectRecordsToRows(
   if (value.length === 0) return [];
 
   if (value.every(Array.isArray)) {
+    // A row with no fields would be an empty line, which reads back as
+    // nothing (or as one empty field): refuse it rather than lose it.
+    const empty = value.findIndex((row) => (row as unknown[]).length === 0);
+    if (empty !== -1) {
+      throw new Error(
+        `Row ${empty + 1} is an empty array: CSV cannot hold a row with no fields.`,
+      );
+    }
     return value.map((row) =>
       (row as unknown[]).map((cell) => stringifyCell(cell)),
     );

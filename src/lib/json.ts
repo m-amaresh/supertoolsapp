@@ -137,10 +137,11 @@ export function formatJson(
   if (!validation.valid) return { error: validation.error };
   try {
     checkJsonTree(validation.parsed, indent);
-    const value = sortKeys
-      ? sortJsonKeys(validation.parsed)
-      : validation.parsed;
-    return { output: JSON.stringify(value, null, indent) };
+    return {
+      output: sortKeys
+        ? stringifySortedJson(validation.parsed, indent)
+        : JSON.stringify(validation.parsed, null, indent),
+    };
   } catch (error) {
     return {
       error: {
@@ -157,6 +158,69 @@ export function shouldShowValidJsonStatus(args: {
   oversized: boolean;
 }): boolean {
   return args.input.trim().length > 0 && !args.hasError && !args.oversized;
+}
+
+/**
+ * JSON text with every object's keys in alphabetical (UTF-16) order, laid
+ * out exactly as JSON.stringify(value, replacer, indent) would. A sorted
+ * plain object cannot do this: JavaScript always lists integer-like keys
+ * ("2", "10") first, in numeric order. `replacer` is called like
+ * JSON.stringify's, with each key and value.
+ */
+export function stringifySortedJson(
+  value: unknown,
+  indent: number | string,
+  replacer?: (key: string, value: unknown) => unknown,
+): string {
+  const gap =
+    typeof indent === "number"
+      ? " ".repeat(Math.min(10, Math.max(0, Math.floor(indent))))
+      : indent.slice(0, 10);
+
+  function serialize(
+    key: string,
+    raw: unknown,
+    outer: string,
+  ): string | undefined {
+    let node = raw;
+    if (
+      node !== null &&
+      typeof node === "object" &&
+      !isRawNumber(node) &&
+      typeof (node as { toJSON?: unknown }).toJSON === "function"
+    ) {
+      node = (node as { toJSON: (key: string) => unknown }).toJSON(key);
+    }
+    if (replacer) node = replacer(key, node);
+    if (node === null || typeof node !== "object" || isRawNumber(node)) {
+      // Primitives and raw number tokens: JSON.stringify's own output
+      // (undefined for functions and undefined, a TypeError for bigint).
+      return JSON.stringify(node);
+    }
+    const inner = outer + gap;
+    const open = gap ? `\n${inner}` : "";
+    const close = gap ? `\n${outer}` : "";
+    const separator = gap ? `,\n${inner}` : ",";
+    if (Array.isArray(node)) {
+      if (node.length === 0) return "[]";
+      const items = node.map(
+        (item, index) => serialize(String(index), item, inner) ?? "null",
+      );
+      return `[${open}${items.join(separator)}${close}]`;
+    }
+    const record = node as Record<string, unknown>;
+    const members: string[] = [];
+    for (const name of Object.keys(record).sort()) {
+      const text = serialize(name, record[name], inner);
+      if (text !== undefined) {
+        members.push(`${JSON.stringify(name)}:${gap ? " " : ""}${text}`);
+      }
+    }
+    if (members.length === 0) return "{}";
+    return `{${open}${members.join(separator)}${close}}`;
+  }
+
+  return serialize("", value, "") ?? "undefined";
 }
 
 // Recursively sort object keys alphabetically. Arrays are traversed but
