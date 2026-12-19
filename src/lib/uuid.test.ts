@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { formatUuid, generateBulkUuids, generateUuid } from "./uuid";
 
 describe("uuid", () => {
@@ -35,5 +35,25 @@ describe("uuid", () => {
       braces: false,
     });
     expect(new Set(batch).size).toBe(100);
+  });
+});
+
+describe("generateUuid without crypto.randomUUID", () => {
+  it("sets the version 4 and RFC 9562 variant bits itself", () => {
+    const real = globalThis.crypto;
+    for (const [fill, expected] of [
+      [0xff, "ffffffff-ffff-4fff-bfff-ffffffffffff"],
+      [0x00, "00000000-0000-4000-8000-000000000000"],
+    ] as const) {
+      vi.stubGlobal("crypto", {
+        getRandomValues: (bytes: Uint8Array) => bytes.fill(fill),
+      });
+      try {
+        expect(generateUuid()).toBe(expected);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+    expect(globalThis.crypto).toBe(real);
   });
 });

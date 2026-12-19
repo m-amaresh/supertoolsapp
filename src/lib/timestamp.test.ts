@@ -39,3 +39,17 @@ it("updates relative time symmetrically at whole seconds", () => {
     "1 second from now",
   );
 });
+
+describe("parseTimestamp: the seconds/milliseconds boundary", () => {
+  it("reads 32503680000 (year 3000 in seconds) as seconds", () => {
+    expect(parseTimestamp("32503680000")?.toISOString()).toBe(
+      "3000-01-01T00:00:00.000Z",
+    );
+  });
+
+  it("reads one more than that as milliseconds", () => {
+    expect(parseTimestamp("32503680001")?.toISOString()).toBe(
+      "1971-01-12T04:48:00.001Z",
+    );
+  });
+});

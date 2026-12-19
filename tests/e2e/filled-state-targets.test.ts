@@ -21,7 +21,7 @@ describe("filled-state guards (24px targets)", () => {
       });
       await fill(s.page(), f);
 
-      const small = await s.page().evaluate(() => {
+      const result = await s.page().evaluate(() => {
         // Deliberately includes tabIndex=-1: excluding it is what hid the hash
         // tooltip badges, which were 34x16 and keyboard-unreachable.
         // Bare <label> is excluded: it is a convenience target beside a
@@ -30,12 +30,18 @@ describe("filled-state guards (24px targets)", () => {
         // hash badges from the original probe.
         const sel =
           'button,a[href],input,select,textarea,[role=radio],[role=button],[data-slot="tooltip-trigger"]';
+        const card = document.querySelector('[data-slot="card"]');
+        if (!card) return { small: ["no tool card on the page"], checked: 0 };
         const out: string[] = [];
+        let checked = 0;
+        // :is() scopes every selector in the list to the card; a plain
+        // comma list would scope only the first.
         for (const el of document.querySelectorAll<HTMLElement>(
-          `[data-slot="card"] ${sel}`,
+          `[data-slot="card"] :is(${sel})`,
         )) {
           const b = el.getBoundingClientRect();
           if (b.width === 0 || b.height === 0) continue;
+          checked++;
           const pb = getComputedStyle(el, "::before");
           let w = b.width;
           let h = b.height;
@@ -54,9 +60,16 @@ describe("filled-state guards (24px targets)", () => {
             );
           }
         }
-        return out;
+        return { small: out, checked };
       });
-      expect(small, `${f.name}: targets under 24x24 (WCAG 2.5.8)`).toEqual([]);
+      expect(
+        result.checked,
+        `${f.name}: no visible target in the tool card to measure`,
+      ).toBeGreaterThan(0);
+      expect(
+        result.small,
+        `${f.name}: targets under 24x24 (WCAG 2.5.8)`,
+      ).toEqual([]);
     },
     45_000,
   );

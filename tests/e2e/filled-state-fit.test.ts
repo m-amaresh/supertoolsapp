@@ -24,8 +24,14 @@ describe("filled-state guards (phone widths)", () => {
       for (const width of [375, 360, 320]) {
         await s.page().setViewportSize({ width, height: 812 });
         const overflow = await s.page().evaluate(() => {
+          // A missing or collapsed card must fail, not pass with nothing
+          // to measure.
           const card = document.querySelector('[data-slot="card"]');
-          if (!card) return [];
+          if (!card) return ["no tool card on the page"];
+          const box = card.getBoundingClientRect();
+          if (box.width === 0 || box.height === 0) {
+            return ["the tool card is not visible"];
+          }
           const out: string[] = [];
           for (const el of card.querySelectorAll<HTMLElement>("*")) {
             if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
