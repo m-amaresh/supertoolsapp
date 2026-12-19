@@ -7,7 +7,6 @@ import { faFileZipper } from "@fortawesome/free-solid-svg-icons/faFileZipper";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import JSZip from "jszip";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -324,6 +323,9 @@ export default function PdfToImageTool() {
     if (attempt !== attemptRef.current) return;
 
     try {
+      // Loaded on first use: most runs never build an archive.
+      const { default: JSZip } = await import("jszip");
+      if (attempt !== attemptRef.current) return;
       const zip = new JSZip();
       for (const image of result.images) zip.file(image.name, image.blob);
       zipRunRef.current = zip.generateAsync({

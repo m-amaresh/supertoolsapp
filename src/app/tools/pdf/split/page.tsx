@@ -6,7 +6,6 @@ import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import JSZip from "jszip";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -514,6 +513,9 @@ export default function PdfSplitTool() {
     const attempt = attemptRef.current;
 
     try {
+      // Loaded on first use: most runs never build an archive.
+      const { default: JSZip } = await import("jszip");
+      if (attempt !== attemptRef.current) return;
       const zip = new JSZip();
       for (const piece of result.pieces) zip.file(piece.name, piece.blob);
       const blob = await zip.generateAsync({
