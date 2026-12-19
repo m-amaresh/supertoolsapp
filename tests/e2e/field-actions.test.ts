@@ -219,6 +219,51 @@ describe("field actions", () => {
     ).toBe(0);
   });
 
+  it("shows an HMAC key's decode error once and keeps the digests", async () => {
+    await open("/tools/encode/hash");
+    await page.locator("#hash-input-text").fill("abc");
+    await page.getByRole("checkbox", { name: "Enable HMAC" }).click();
+    await page.click("#hash-hmac-key-encoding");
+    await page.getByRole("option", { name: "Hex" }).click();
+    await page.locator("#hash-hmac-key").fill("zz");
+    await expect
+      .poll(() =>
+        page
+          .getByRole("alert")
+          .filter({ hasText: /^HMAC key: / })
+          .count(),
+      )
+      .toBe(1);
+    expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
+    // The plain digests are still there.
+    expect(
+      await page
+        .getByText(
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        )
+        .count(),
+    ).toBe(1);
+
+    await page.locator("#hash-hmac-key").fill("6b6579");
+    await expect
+      .poll(() =>
+        page
+          .getByRole("alert")
+          .filter({ hasText: /^HMAC key: / })
+          .count(),
+      )
+      .toBe(0);
+    // HMAC is offered for SHA-1, SHA-256, SHA-512 and SHA3-256, not MD5.
+    expect(
+      await page
+        .getByText(
+          "9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab",
+        )
+        .count(),
+    ).toBe(1);
+    expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
+  });
+
   it("keeps split editors level when one header wraps", async () => {
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });

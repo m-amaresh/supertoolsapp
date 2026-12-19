@@ -47,7 +47,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/base58": "2026-12-15",
   "/tools/encode/base64": "2026-12-15",
   "/tools/encode/crc32": "2026-12-14",
-  "/tools/encode/hash": "2026-12-14",
+  "/tools/encode/hash": "2026-12-19",
   "/tools/encode/hex": "2026-12-15",
   "/tools/encode/jwt": "2026-12-19",
   "/tools/encode/jwt-verify": "2026-12-19",

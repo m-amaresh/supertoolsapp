@@ -49,7 +49,9 @@ import {
   type HashAlgorithm,
   type HashOutputEncoding,
   type HashTextEncoding,
+  type HmacAlgorithm,
   hashAlgorithms,
+  hmacAlgorithms,
 } from "@/lib/hash";
 import { toolName } from "@/lib/tools";
 
@@ -73,7 +75,7 @@ export default function HashGenerator() {
     null,
   );
 
-  const [hmacs, setHmacs] = useState<Record<HashAlgorithm, string> | null>(
+  const [hmacs, setHmacs] = useState<Record<HmacAlgorithm, string> | null>(
     null,
   );
   const [hmacEnabled, setHmacEnabled] = useState(false);
@@ -129,23 +131,34 @@ export default function HashGenerator() {
         sourceMode === "file" && fileBytes
           ? generateAllHashesFromBytes(fileBytes, { outputEncoding })
           : generateAllHashes(input, { inputEncoding, outputEncoding }),
+        // A key that does not decode is the HMAC's own error: the digests
+        // still show, and the key's message goes in the status stack.
         hmacEnabled && hmacKey
-          ? sourceMode === "file" && fileBytes
-            ? generateAllHmacsFromBytes(fileBytes, hmacKey, {
-                keyEncoding,
-                outputEncoding,
-              })
-            : generateAllHmacs(input, hmacKey, {
-                inputEncoding,
-                keyEncoding,
-                outputEncoding,
-              })
+          ? (sourceMode === "file" && fileBytes
+              ? generateAllHmacsFromBytes(fileBytes, hmacKey, {
+                  keyEncoding,
+                  outputEncoding,
+                })
+              : generateAllHmacs(input, hmacKey, {
+                  inputEncoding,
+                  keyEncoding,
+                  outputEncoding,
+                })
+            ).then(
+              (digests) => ({ digests, keyError: null }),
+              (e: unknown) => ({
+                digests: null,
+                keyError:
+                  e instanceof Error ? e.message : "The HMAC key is invalid",
+              }),
+            )
           : null,
       ])
         .then(([hashResult, hmacResult]) => {
           if (hashSeqRef.current === seq) {
             setHashes(hashResult);
-            setHmacs(hmacResult);
+            setHmacs(hmacResult?.digests ?? null);
+            setError(hmacResult?.keyError ?? null);
           }
         })
         .catch((e) => {
@@ -279,7 +292,7 @@ export default function HashGenerator() {
     : "";
 
   const allHmacText = hmacs
-    ? hashAlgorithms
+    ? hmacAlgorithms
         .map((alg) => `HMAC-${alg}: ${formatHash(hmacs[alg])}`)
         .join("\n")
     : "";
@@ -517,7 +530,7 @@ export default function HashGenerator() {
             {hmacs ? (
               <TooltipProvider>
                 <div className="divide-y divide-border">
-                  {hashAlgorithms.map((alg) => (
+                  {hmacAlgorithms.map((alg) => (
                     <div
                       key={`hmac-${alg}`}
                       className="flex items-start gap-4 px-4 py-3"

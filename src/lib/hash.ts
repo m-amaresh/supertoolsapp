@@ -223,16 +223,18 @@ export async function generateHash(
   });
 }
 
-// Collect results from Promise.allSettled into a HashAlgorithm-keyed record,
-// substituting a fallback string for any rejected promise.
-async function settleAllAlgorithms(
-  tasks: Promise<string>[],
-): Promise<Record<HashAlgorithm, string>> {
-  const results = await Promise.allSettled(tasks);
-  const output = {} as Record<HashAlgorithm, string>;
-  for (let i = 0; i < hashAlgorithms.length; i++) {
+// Collect results from Promise.allSettled into a record keyed by algorithm,
+// substituting a fallback string for any rejected promise. Only failures of
+// the browser's crypto reach here: input and key decoding happen first.
+async function settleAllAlgorithms<A extends HashAlgorithm>(
+  algorithms: readonly A[],
+  run: (algorithm: A) => Promise<string>,
+): Promise<Record<A, string>> {
+  const results = await Promise.allSettled(algorithms.map(run));
+  const output = {} as Record<A, string>;
+  for (let i = 0; i < algorithms.length; i++) {
     const result = results[i];
-    output[hashAlgorithms[i]] =
+    output[algorithms[i]] =
       result.status === "fulfilled"
         ? result.value
         : "Unavailable in this browser/context";
@@ -279,10 +281,8 @@ export async function generateAllHashesFromBytes(
   inputBytes: Uint8Array,
   options: ByteHashOptions = {},
 ): Promise<Record<HashAlgorithm, string>> {
-  return settleAllAlgorithms(
-    hashAlgorithms.map((algorithm) =>
-      generateHashFromBytes(inputBytes, algorithm, options),
-    ),
+  return settleAllAlgorithms(hashAlgorithms, (algorithm) =>
+    generateHashFromBytes(inputBytes, algorithm, options),
   );
 }
 
@@ -292,20 +292,38 @@ export async function generateHmac(
   algorithm: HashAlgorithm,
   options: HmacOptions = {},
 ): Promise<string> {
-  const { inputEncoding = "utf8", ...byteOptions } = options;
+  const {
+    inputEncoding = "utf8",
+    keyEncoding = "utf8",
+    outputEncoding,
+  } = options;
+  if (algorithm === "MD5") {
+    throw new Error("HMAC-MD5 is not supported in this tool");
+  }
   return generateHmacFromBytes(
     textToBytes(input, inputEncoding),
-    key,
+    decodeHmacKey(key, keyEncoding),
     algorithm,
-    byteOptions,
+    outputEncoding,
   );
+}
+
+/** The key in its chosen encoding, or an error that names the key. */
+function decodeHmacKey(key: string, keyEncoding: HashTextEncoding) {
+  try {
+    return textToBytes(key, keyEncoding);
+  } catch (error) {
+    throw new Error(
+      `HMAC key: ${error instanceof Error ? error.message : "it does not decode"}`,
+    );
+  }
 }
 
 export async function generateAllHmacs(
   input: string,
   key: string,
   options: HmacOptions = {},
-): Promise<Record<HashAlgorithm, string>> {
+): Promise<Record<HmacAlgorithm, string>> {
   const { inputEncoding = "utf8", ...byteOptions } = options;
   return generateAllHmacsFromBytes(
     textToBytes(input, inputEncoding),
@@ -316,18 +334,10 @@ export async function generateAllHmacs(
 
 async function generateHmacFromBytes(
   inputBytes: Uint8Array,
-  key: string,
-  algorithm: HashAlgorithm,
-  options: ByteHmacOptions = {},
+  keyData: Uint8Array,
+  algorithm: HmacAlgorithm,
+  outputEncoding: HashOutputEncoding = "hex",
 ): Promise<string> {
-  const { keyEncoding = "utf8", outputEncoding = "hex" } = options;
-
-  if (algorithm === "MD5") {
-    throw new Error("HMAC-MD5 is not supported in this tool");
-  }
-
-  const keyData = textToBytes(key, keyEncoding);
-
   if (algorithm === "SHA3-256") {
     return encodeDigest(
       await computeHmacSha3(keyData, inputBytes),
@@ -356,20 +366,32 @@ async function generateHmacFromBytes(
   return encodeDigest(new Uint8Array(signature), outputEncoding);
 }
 
+// The key is decoded once, so a key that is not valid in its encoding
+// rejects the whole call with that error instead of marking every
+// algorithm "unavailable".
 export async function generateAllHmacsFromBytes(
   inputBytes: Uint8Array,
   key: string,
   options: ByteHmacOptions = {},
-): Promise<Record<HashAlgorithm, string>> {
-  return settleAllAlgorithms(
-    hashAlgorithms.map((algorithm) =>
-      generateHmacFromBytes(inputBytes, key, algorithm, options),
-    ),
+): Promise<Record<HmacAlgorithm, string>> {
+  const { keyEncoding = "utf8", outputEncoding = "hex" } = options;
+  const keyData = decodeHmacKey(key, keyEncoding);
+  return settleAllAlgorithms(hmacAlgorithms, (algorithm) =>
+    generateHmacFromBytes(inputBytes, keyData, algorithm, outputEncoding),
   );
 }
 
 export const hashAlgorithms: HashAlgorithm[] = [
   "MD5",
+  "SHA-1",
+  "SHA-256",
+  "SHA-512",
+  "SHA3-256",
+];
+
+/** HMAC is not offered with MD5. */
+export type HmacAlgorithm = Exclude<HashAlgorithm, "MD5">;
+export const hmacAlgorithms: HmacAlgorithm[] = [
   "SHA-1",
   "SHA-256",
   "SHA-512",

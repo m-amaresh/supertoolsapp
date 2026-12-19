@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { generateHash, generateHmac } from "./hash";
+import {
+  generateAllHmacs,
+  generateAllHmacsFromBytes,
+  generateHash,
+  generateHmac,
+  hmacAlgorithms,
+} from "./hash";
 
 describe("hash", () => {
   it("matches known SHA-256 vector", async () => {
@@ -51,5 +57,31 @@ describe("hash", () => {
     await expect(
       generateHash("€", "SHA-256", { inputEncoding: "latin1" }),
     ).rejects.toThrow(/Latin-1 range/);
+  });
+});
+
+describe("generateAllHmacs", () => {
+  it("lists only the algorithms HMAC is offered for, with real digests", async () => {
+    const result = await generateAllHmacs("abc", "key");
+    expect(Object.keys(result)).toEqual(hmacAlgorithms);
+    expect(hmacAlgorithms).not.toContain("MD5");
+    // Python: hmac.new(b"key", b"abc", hashlib.sha256).hexdigest()
+    expect(result["SHA-256"]).toBe(
+      "9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab",
+    );
+    for (const digest of Object.values(result)) {
+      expect(digest).toMatch(/^[0-9a-f]+$/);
+    }
+  });
+
+  it("rejects once with the key's own error when the key does not decode", async () => {
+    await expect(
+      generateAllHmacs("abc", "zz", { keyEncoding: "hex" }),
+    ).rejects.toThrow(/^HMAC key: /);
+    await expect(
+      generateAllHmacsFromBytes(new Uint8Array([1]), "zz", {
+        keyEncoding: "hex",
+      }),
+    ).rejects.toThrow(/^HMAC key: /);
   });
 });

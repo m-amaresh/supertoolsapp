@@ -782,7 +782,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How do I create an HMAC?",
         answer:
-          "Turn on Enable HMAC, enter the HMAC Key and provide your message or file. Copy the keyed digest for the algorithm you need.",
+          "Turn on Enable HMAC, enter the HMAC Key and provide your message or file. Copy the keyed digest for the algorithm you need: HMAC is computed with SHA-1, SHA-256, SHA-512 and SHA3-256, not MD5. A key that is not valid in its chosen Key Encoding is reported as such.",
       },
     ],
   },
