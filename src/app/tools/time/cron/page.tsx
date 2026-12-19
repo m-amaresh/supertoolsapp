@@ -30,7 +30,13 @@ import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
-import { cronPresets, parseCron } from "@/lib/cron";
+import {
+  type CronFields,
+  cronExpression,
+  cronFields,
+  cronPresets,
+  parseCron,
+} from "@/lib/cron";
 import { toolName } from "@/lib/tools";
 
 function formatDate(date: Date): string {
@@ -97,13 +103,7 @@ const dayOfWeekBuilderOptions = [
   { value: "6", label: "Saturday" },
 ];
 
-interface CronBuilderState {
-  minute: string;
-  hour: string;
-  dayOfMonth: string;
-  month: string;
-  dayOfWeek: string;
-}
+type CronBuilderState = CronFields;
 
 interface CronBuilderTemplate {
   name: string;
@@ -200,34 +200,21 @@ export default function CronParser() {
     [setInput],
   );
 
+  const builderExpression = cronExpression(builder);
   const handleBuilderApply = useCallback(() => {
-    const expression = [
-      builder.minute,
-      builder.hour,
-      builder.dayOfMonth,
-      builder.month,
-      builder.dayOfWeek,
-    ].join(" ");
     setViewMode("parser");
-    setInput(expression);
-  }, [builder, setInput]);
+    setInput(builderExpression);
+  }, [builderExpression, setInput]);
 
   const handleBuilderTemplate = useCallback((template: CronBuilderTemplate) => {
     setBuilder(template.fields);
   }, []);
 
-  // Sync the builder dropdowns when the user types a valid 5-field
-  // expression in parser mode, keeping both views consistent.
+  // Sync the builder dropdowns when the user types a valid expression in
+  // parser mode, keeping both views consistent. Invalid text leaves them.
   useEffect(() => {
-    const parts = input.trim().split(/\s+/);
-    if (parts.length !== 5) return;
-    setBuilder({
-      minute: parts[0],
-      hour: parts[1],
-      dayOfMonth: parts[2],
-      month: parts[3],
-      dayOfWeek: parts[4],
-    });
+    const parsed = cronFields(input);
+    if (parsed) setBuilder(parsed);
   }, [input]);
 
   const applyPaste = useCallback(
@@ -241,13 +228,6 @@ export default function CronParser() {
 
   const fields = input.trim().split(/\s+/);
   const hasFields = fields.length === 5 && input.trim().length > 0;
-  const builderExpression = [
-    builder.minute,
-    builder.hour,
-    builder.dayOfMonth,
-    builder.month,
-    builder.dayOfWeek,
-  ].join(" ");
   const builderResult = useMemo(
     () => parseCron(builderExpression),
     [builderExpression],

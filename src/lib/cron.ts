@@ -4,7 +4,7 @@ export interface CronResult {
   error: string | null;
 }
 
-interface CronFields {
+export interface CronFields {
   minute: string;
   hour: string;
   dayOfMonth: string;
@@ -37,6 +37,110 @@ const DAY_NAMES = [
   "Friday",
   "Saturday",
 ];
+
+/** Three-letter names cron accepts (Vixie cron, cronie), case-insensitive. */
+const MONTH_ABBREVIATIONS = MONTH_NAMES.map((name) =>
+  name.slice(0, 3).toLowerCase(),
+);
+const DAY_ABBREVIATIONS = DAY_NAMES.map((name) =>
+  name.slice(0, 3).toLowerCase(),
+);
+
+/**
+ * Replaces names with their numbers ("MON-FRI" → "1-5", "jan,Jul" → "1,7").
+ * An unknown word is left for parseField to refuse.
+ */
+function numberNames(field: string, names: string[]): string {
+  return field.replace(/[a-z]+/gi, (word) => {
+    const index = names.indexOf(word.toLowerCase());
+    return index > 0 || (index === 0 && names[0] !== "") ? String(index) : word;
+  });
+}
+
+/** The standard macros and the five fields each stands for. */
+const MACROS: Record<string, string> = {
+  "@yearly": "0 0 1 1 *",
+  "@annually": "0 0 1 1 *",
+  "@monthly": "0 0 1 * *",
+  "@weekly": "0 0 * * 0",
+  "@daily": "0 0 * * *",
+  "@midnight": "0 0 * * *",
+  "@hourly": "0 * * * *",
+};
+
+type Fields = { ok: true; fields: CronFields } | { ok: false; error: string };
+
+/**
+ * The five fields of an expression, with macros expanded and names turned
+ * into numbers, each checked; or what is wrong with it.
+ */
+function readFields(expression: string): Fields {
+  let text = expression.trim();
+  if (text.startsWith("@")) {
+    const macro = text.toLowerCase();
+    if (macro === "@reboot") {
+      return {
+        ok: false,
+        error:
+          "@reboot runs once when cron starts, not on a schedule, so it has no next runs.",
+      };
+    }
+    if (!MACROS[macro]) {
+      return {
+        ok: false,
+        error: `Unknown macro ${text}. Use @yearly, @annually, @monthly, @weekly, @daily, @midnight or @hourly.`,
+      };
+    }
+    text = MACROS[macro];
+  }
+  const parts = text.split(/\s+/);
+  if (parts.length !== 5) {
+    return {
+      ok: false,
+      error: `Expected 5 fields (minute hour day month weekday), got ${parts.length}`,
+    };
+  }
+  const fields: CronFields = {
+    minute: parts[0],
+    hour: parts[1],
+    dayOfMonth: parts[2],
+    month: numberNames(parts[3], MONTH_ABBREVIATIONS),
+    dayOfWeek: numberNames(parts[4], DAY_ABBREVIATIONS),
+  };
+  const checks: [string, number, number, string][] = [
+    [fields.minute, 0, 59, "minute"],
+    [fields.hour, 0, 23, "hour"],
+    [fields.dayOfMonth, 1, 31, "day-of-month"],
+    [fields.month, 1, 12, "month"],
+    [fields.dayOfWeek, 0, 7, "day-of-week"],
+  ];
+  for (const [field, min, max, name] of checks) {
+    if (!parseField(field, min, max)) {
+      return { ok: false, error: `Invalid ${name} field` };
+    }
+  }
+  return { ok: true, fields };
+}
+
+/** The builder's five fields as one expression, in cron order. */
+export function cronExpression(fields: CronFields): string {
+  return [
+    fields.minute,
+    fields.hour,
+    fields.dayOfMonth,
+    fields.month,
+    fields.dayOfWeek,
+  ].join(" ");
+}
+
+/**
+ * The five fields of a valid expression, macros expanded and names as
+ * numbers, for the builder to show; null when the expression is invalid.
+ */
+export function cronFields(expression: string): CronFields | null {
+  const read = readFields(expression);
+  return read.ok ? read.fields : null;
+}
 
 // Parse a single cron field (e.g. "1,3-5", "*/15", "*") into a sorted list
 // of matching values. Returns null if the field is invalid.
@@ -127,15 +231,44 @@ function describeField(
   return parts.join(", ");
 }
 
+/**
+ * Whether a stepped part of the field starts again at each new hour, day,
+ * month, year or week, so its runs are not evenly spaced: a step of 45 in
+ * minutes runs at :00 and :45. `span` is how many values the field cycles,
+ * or 0 when that varies (days of the month).
+ */
+function stepRestarts(field: string, span: number, min: number): boolean {
+  return field.split(",").some((part) => {
+    const match = part.match(/^(\*|\d+)\/(\d+)$/);
+    if (!match) return false;
+    const step = Number.parseInt(match[2], 10);
+    // "N/step" runs from N to the maximum, then from N again: even only when
+    // N is the first value of a step from the field's minimum.
+    const offset = match[1] === "*" ? 0 : Number.parseInt(match[1], 10) - min;
+    return step > 1 && (span === 0 || span % step !== 0 || offset >= step);
+  });
+}
+
+const restarting = (
+  field: string,
+  span: number,
+  min: number,
+  period: string,
+) => (stepRestarts(field, span, min) ? `, restarting each ${period}` : "");
+
 function buildDescription(fields: CronFields): string {
   const parts: string[] = [];
 
   if (fields.minute === "*" && fields.hour === "*") {
     parts.push("Every minute");
   } else if (fields.minute.match(/^\*\/\d+$/) && fields.hour === "*") {
-    parts.push(`Every ${fields.minute.split("/")[1]} minutes`);
+    parts.push(
+      `Every ${fields.minute.split("/")[1]} minutes${restarting(fields.minute, 60, 0, "hour")}`,
+    );
   } else if (fields.hour.match(/^\*\/\d+$/) && fields.minute === "0") {
-    parts.push(`Every ${fields.hour.split("/")[1]} hours`);
+    parts.push(
+      `Every ${fields.hour.split("/")[1]} hours${restarting(fields.hour, 24, 0, "day")}`,
+    );
   } else if (fields.minute !== "*" && fields.hour !== "*") {
     const hourDesc = describeField(fields.hour, null, "hour");
     const minDesc = fields.minute.padStart(2, "0");
@@ -155,7 +288,11 @@ function buildDescription(fields: CronFields): string {
     }
   } else if (fields.minute.includes("/")) {
     const minuteDesc = describeField(fields.minute, null, "minute");
-    parts.push(minuteDesc[0].toUpperCase() + minuteDesc.slice(1));
+    parts.push(
+      minuteDesc[0].toUpperCase() +
+        minuteDesc.slice(1) +
+        (fields.hour === "*" ? restarting(fields.minute, 60, 0, "hour") : ""),
+    );
   } else if (fields.minute !== "*") {
     parts.push(`At minute ${describeField(fields.minute, null, "minute")}`);
   } else {
@@ -166,20 +303,25 @@ function buildDescription(fields: CronFields): string {
 
   // Stepped fields describe themselves ("every 2 months from January
   // through November"); plain ones need a preposition.
+  let dayOfMonthDesc: string | null = null;
   if (fields.dayOfMonth !== "*") {
     const desc = describeField(fields.dayOfMonth, null, "day");
-    parts.push(
-      fields.dayOfMonth.includes("/")
+    dayOfMonthDesc =
+      (fields.dayOfMonth.includes("/")
         ? `${desc} of the month`
-        : `on day ${desc} of the month`,
-    );
+        : `on day ${desc} of the month`) +
+      restarting(fields.dayOfMonth, 0, 1, "month");
   }
 
+  let monthDesc: string | null = null;
   if (fields.month !== "*") {
     const desc = describeField(fields.month, MONTH_NAMES, "month");
-    parts.push(fields.month.includes("/") ? desc : `in ${desc}`);
+    monthDesc =
+      (fields.month.includes("/") ? desc : `in ${desc}`) +
+      restarting(fields.month, 12, 1, "year");
   }
 
+  let dayOfWeekDesc: string | null = null;
   if (fields.dayOfWeek !== "*") {
     const desc = describeField(
       fields.dayOfWeek,
@@ -187,7 +329,25 @@ function buildDescription(fields: CronFields): string {
       "day",
       normalizeDayOfWeek,
     );
-    parts.push(fields.dayOfWeek.includes("/") ? desc : `on ${desc}`);
+    dayOfWeekDesc =
+      (fields.dayOfWeek.includes("/") ? desc : `on ${desc}`) +
+      restarting(fields.dayOfWeek, 7, 0, "week");
+  }
+
+  // When both day fields are restricted, a day matching either one runs
+  // (see getNextRuns), so say "or" rather than listing them as if both held.
+  const eitherDay =
+    dayOfMonthDesc !== null &&
+    dayOfWeekDesc !== null &&
+    !fields.dayOfMonth.startsWith("*") &&
+    !fields.dayOfWeek.startsWith("*");
+  if (eitherDay) {
+    parts.push(`${dayOfMonthDesc} or ${dayOfWeekDesc}`);
+    if (monthDesc) parts.push(monthDesc);
+  } else {
+    for (const desc of [dayOfMonthDesc, monthDesc, dayOfWeekDesc]) {
+      if (desc) parts.push(desc);
+    }
   }
 
   return parts.join(", ");
@@ -198,7 +358,11 @@ function buildDescription(fields: CronFields): string {
 // Day matching follows Vixie cron and cronie: when both day fields are
 // restricted, either may match (OR). A field whose text starts with "*"
 // (including "*/2") counts as unrestricted, and then both must match (AND).
-function getNextRuns(fields: CronFields, count: number): Date[] | null {
+function getNextRuns(
+  fields: CronFields,
+  count: number,
+  now: Date,
+): Date[] | null {
   const minutes = parseField(fields.minute, 0, 59);
   const hours = parseField(fields.hour, 0, 23);
   const daysOfMonth = parseField(fields.dayOfMonth, 1, 31);
@@ -218,7 +382,6 @@ function getNextRuns(fields: CronFields, count: number): Date[] | null {
     fields.dayOfMonth.startsWith("*") || fields.dayOfWeek.startsWith("*");
 
   const runs: Date[] = [];
-  const now = new Date();
   const candidate = new Date(now);
   candidate.setSeconds(0, 0);
   candidate.setMinutes(candidate.getMinutes() + 1);
@@ -263,68 +426,17 @@ function getNextRuns(fields: CronFields, count: number): Date[] | null {
   return runs;
 }
 
-export function parseCron(expression: string): CronResult {
-  const trimmed = expression.trim();
-  if (!trimmed) {
+/** `now` is when the next runs are counted from; tests pass a fixed one. */
+export function parseCron(expression: string, now = new Date()): CronResult {
+  if (!expression.trim()) {
     return { description: "", nextRuns: [], error: null };
   }
-
-  const parts = trimmed.split(/\s+/);
-  if (parts.length !== 5) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: `Expected 5 fields (minute hour day month weekday), got ${parts.length}`,
-    };
+  const read = readFields(expression);
+  if (!read.ok) {
+    return { description: "", nextRuns: [], error: read.error };
   }
-
-  const fields: CronFields = {
-    minute: parts[0],
-    hour: parts[1],
-    dayOfMonth: parts[2],
-    month: parts[3],
-    dayOfWeek: parts[4],
-  };
-
-  if (!parseField(fields.minute, 0, 59)) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: "Invalid minute field",
-    };
-  }
-  if (!parseField(fields.hour, 0, 23)) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: "Invalid hour field",
-    };
-  }
-  if (!parseField(fields.dayOfMonth, 1, 31)) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: "Invalid day-of-month field",
-    };
-  }
-  if (!parseField(fields.month, 1, 12)) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: "Invalid month field",
-    };
-  }
-  if (!parseField(fields.dayOfWeek, 0, 7, normalizeDayOfWeek)) {
-    return {
-      description: "",
-      nextRuns: [],
-      error: "Invalid day-of-week field",
-    };
-  }
-
-  const description = buildDescription(fields);
-  const nextRuns = getNextRuns(fields, 5) || [];
-
+  const description = buildDescription(read.fields);
+  const nextRuns = getNextRuns(read.fields, 5, now) || [];
   return { description, nextRuns, error: null };
 }
 

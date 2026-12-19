@@ -1342,7 +1342,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What cron format is supported?",
         answer:
-          "The parser accepts standard five-field cron expressions: minute (0-59), hour (0-23), day of month (1-31), month (1-12), and day of week (0-6, where 0 is Sunday).",
+          "The parser accepts standard five-field cron expressions: minute (0-59), hour (0-23), day of month (1-31), month (1-12 or JAN-DEC), and day of week (0-7 or SUN-SAT, where 0 and 7 are Sunday). The macros @yearly, @annually, @monthly, @weekly, @daily, @midnight and @hourly work too; @reboot has no schedule, so it has no run times. When both day fields are restricted, a day matching either one runs, as in Vixie cron and cronie.",
       },
       {
         question: "Can I preview upcoming run times?",
@@ -1352,7 +1352,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What do special characters mean in cron?",
         answer:
-          "* means every value, , separates list items, - defines ranges, and / defines step values. For example, */5 in the minute field means every 5 minutes.",
+          "* means every value, , separates list items, - defines ranges, and / defines step values. For example, */5 in the minute field means every 5 minutes. A step counts within its field, so */45 runs at minutes 0 and 45 of each hour, not every 45 minutes around the clock; the description says when a step restarts like this.",
       },
       {
         question: "Can I use this for Kubernetes CronJobs?",
