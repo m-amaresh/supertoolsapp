@@ -1,10 +1,10 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faStamp } from "@fortawesome/free-solid-svg-icons/faStamp";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
+import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { ToolActions } from "@/components/tool/ToolFields";
 import {
@@ -12,18 +12,16 @@ import {
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeFlatten,
   flattenedFileName,
-  formatBytes,
   runFlatten,
   validateRequest,
   validateRequestMetadata,
@@ -40,41 +38,14 @@ interface FlattenedResult {
 
 export default function PdfFlattenTool() {
   const [file, setFile] = useState<File | null>(null);
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<FlattenedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<FlattenedResult>();
+  const { isWorking, error, errorDetail, result, resultRef, showError } =
+    output;
+  const resetOutput = output.reset;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
-  const resultUrlRef = useRef<string | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  /** Invalidates asynchronous results after any input change or unmount. */
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      cancelRef.current?.();
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-    };
-  }, []);
-
-  const resetOutput = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, []);
 
   const selectFile = useCallback(
     (next: File | null) => {
@@ -82,65 +53,46 @@ export default function PdfFlattenTool() {
       setFile(next);
       if (next) {
         const invalid = validateRequestMetadata(next.size);
-        if (invalid) setError(invalid.message);
+        if (invalid) showError(invalid.message);
       }
     },
-    [resetOutput],
+    [resetOutput, showError],
   );
 
   const handleFlatten = useCallback(async () => {
     if (!file || isWorking) return;
-    resetOutput();
+    const run = output.begin();
     const invalidMetadata = validateRequestMetadata(file.size);
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
 
-    const attempt = attemptRef.current;
-    setIsWorking(true);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
       const invalid = validateRequest(bytes);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
-      const run = runFlatten(bytes);
-      cancelRef.current = run.cancel;
-      const response = await run.promise;
-      if (attempt !== attemptRef.current) return;
-      cancelRef.current = null;
-      setIsWorking(false);
+      const job = runFlatten(bytes);
+      run.setCancel(job.cancel);
+      const response = await job.promise;
 
-      if (!response.ok) {
-        setError(response.message);
-        setErrorDetail(response.detail);
-        return;
-      }
+      if (!response.ok) return run.fail(response.message, response.detail);
 
-      const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-        type: "application/pdf",
-      });
-      const url = URL.createObjectURL(blob);
-      resultUrlRef.current = url;
-      setResult({
-        url,
-        name: flattenedFileName(file.name),
-        size: blob.size,
-        summary: describeFlatten(response.info),
-        warnings: response.warnings,
-      });
-      requestFocus();
+      run.succeed(
+        new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
+        }),
+        (url, size) => ({
+          url,
+          name: flattenedFileName(file.name),
+          size,
+          summary: describeFlatten(response.info),
+          warnings: response.warnings,
+        }),
+      );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [file, isWorking, resetOutput, requestFocus]);
+  }, [file, isWorking, output]);
 
   let liveMessage = "";
   if (isWorking) {
@@ -238,27 +190,11 @@ export default function PdfFlattenTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Flattened PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <PdfDownloadRow
+              label="Flattened PDF"
+              result={result}
+              resultRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>

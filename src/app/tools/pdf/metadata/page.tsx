@@ -1,10 +1,10 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
+import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { ToolActions } from "@/components/tool/ToolFields";
 import {
@@ -14,19 +14,18 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { type PdfDocumentProxy, usePdfDocument } from "@/hooks/usePdfDocument";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   cleanedFileName,
   collectMetadataFields,
   describeRemoval,
-  formatBytes,
   type MetadataField,
   runStripMetadata,
   validateRequest,
@@ -51,42 +50,21 @@ export default function PdfMetadataTool() {
   const { file, previewFile } = checked;
   /** Null while unread; an empty list means the document carries none. */
   const [fields, setFields] = useState<MetadataField[] | null>(null);
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<CleanedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<CleanedResult>();
+  const { isWorking, error, errorDetail, result, resultRef, showError } =
+    output;
+  const resetOutput = output.reset;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
-  const resultUrlRef = useRef<string | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  const attemptRef = useRef(0);
   /** Guards the metadata read against a newer file. */
   const readTokenRef = useRef(0);
 
   useEffect(() => {
     return () => {
-      attemptRef.current += 1;
       readTokenRef.current += 1;
-      cancelRef.current?.();
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     };
-  }, []);
-
-  const resetOutput = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
   }, []);
 
   const { select } = checked;
@@ -107,7 +85,7 @@ export default function PdfMetadataTool() {
         const permissions = await document.getPermissions?.();
         if (token !== readTokenRef.current) return;
         if (permissions) {
-          setError(ENCRYPTED);
+          showError(ENCRYPTED);
           return;
         }
         const metadata = await document.getMetadata?.();
@@ -129,12 +107,15 @@ export default function PdfMetadataTool() {
         setFields([]);
       }
     },
-    [],
+    [showError],
   );
 
-  const handleFailed = useCallback((message: string, encrypted: boolean) => {
-    setError(encrypted ? ENCRYPTED : message);
-  }, []);
+  const handleFailed = useCallback(
+    (message: string, encrypted: boolean) => {
+      showError(encrypted ? ENCRYPTED : message);
+    },
+    [showError],
+  );
 
   const { status } = usePdfDocument(previewFile, {
     onLoaded: (count, document) => void handleLoaded(count, document),
@@ -145,60 +126,41 @@ export default function PdfMetadataTool() {
     if (!previewFile || isWorking || fields === null) return;
     const file = previewFile;
 
-    resetOutput();
+    const run = output.begin();
     const invalidMetadata = validateRequestMetadata(file.size);
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
 
-    const attempt = attemptRef.current;
     const found = fields;
-    setIsWorking(true);
 
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
 
       const invalid = validateRequest(bytes);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
-      const run = runStripMetadata(bytes);
-      cancelRef.current = run.cancel;
-      const response = await run.promise;
-      if (attempt !== attemptRef.current) return;
-      cancelRef.current = null;
-      setIsWorking(false);
+      const job = runStripMetadata(bytes);
+      run.setCancel(job.cancel);
+      const response = await job.promise;
 
-      if (!response.ok) {
-        setError(response.message);
-        setErrorDetail(response.detail);
-        return;
-      }
+      if (!response.ok) return run.fail(response.message, response.detail);
 
-      const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-        type: "application/pdf",
-      });
-      const url = URL.createObjectURL(blob);
-      resultUrlRef.current = url;
-      setResult({
-        url,
-        name: cleanedFileName(file.name),
-        size: blob.size,
-        summary: describeRemoval(found),
-        warnings: response.warnings,
-      });
-      requestFocus();
+      run.succeed(
+        new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
+        }),
+        (url, size) => ({
+          url,
+          name: cleanedFileName(file.name),
+          size,
+          summary: describeRemoval(found),
+          warnings: response.warnings,
+        }),
+      );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [fields, isWorking, previewFile, resetOutput, requestFocus]);
+  }, [fields, isWorking, output, previewFile]);
 
   const shownError = error ?? checked.error;
   const shownDetail = error ? errorDetail : checked.errorDetail;
@@ -366,27 +328,11 @@ export default function PdfMetadataTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Cleaned PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <PdfDownloadRow
+              label="Cleaned PDF"
+              result={result}
+              resultRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>

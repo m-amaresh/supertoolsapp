@@ -3,14 +3,14 @@
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons/faArrowRight";
 import { faClone } from "@fortawesome/free-solid-svg-icons/faClone";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFloppyDisk } from "@fortawesome/free-solid-svg-icons/faFloppyDisk";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faTrashCan } from "@fortawesome/free-solid-svg-icons/faTrashCan";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
+import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPageCanvas } from "@/components/tool/PdfPageCanvas";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
@@ -24,7 +24,6 @@ import {
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolPage,
@@ -33,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   deletePage,
@@ -80,11 +80,9 @@ export default function PdfOrganizeTool() {
   const [pageCount, setPageCount] = useState(0);
   const [tooLong, setTooLong] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<OrganizedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<OrganizedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  const resetOutput = output.reset;
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
   const { status, documentRef } = usePdfDocument(previewFile, {
@@ -100,32 +98,6 @@ export default function PdfOrganizeTool() {
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const gridRef = useRef<HTMLOListElement>(null);
-  const resultUrlRef = useRef<string | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  /** Invalidates asynchronous results after any edit, new file or unmount. */
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      cancelRef.current?.();
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-    };
-  }, []);
-
-  const resetOutput = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, []);
 
   const selectFile = useCallback(
     (next: File | null) => {
@@ -206,54 +178,36 @@ export default function PdfOrganizeTool() {
   const handleSave = useCallback(async () => {
     if (!previewFile || isWorking || pages.length === 0) return;
     const source = previewFile;
-    resetOutput();
+    const run = output.begin();
     const invalidMetadata = validateRequestMetadata(source.size);
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
-    const attempt = attemptRef.current;
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
+
     const plan = pages;
-    setIsWorking(true);
     try {
       const bytes = new Uint8Array(await source.arrayBuffer());
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
       const invalid = validateRequest(bytes);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
-      const run = runOrganize(plan, bytes);
-      cancelRef.current = run.cancel;
-      const response = await run.promise;
-      if (attempt !== attemptRef.current) return;
-      cancelRef.current = null;
-      setIsWorking(false);
-      if (!response.ok) {
-        setError(response.message);
-        setErrorDetail(response.detail);
-        return;
-      }
-      const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-        type: "application/pdf",
-      });
-      const url = URL.createObjectURL(blob);
-      resultUrlRef.current = url;
-      setResult({
-        url,
-        name: organizedFileName(source.name),
-        size: blob.size,
-        summary: describeOrganize(plan, pageCount),
-        warnings: response.warnings,
-      });
-      requestFocus();
+      if (invalid) return run.fail(invalid.message);
+      const job = runOrganize(plan, bytes);
+      run.setCancel(job.cancel);
+      const response = await job.promise;
+      if (!response.ok) return run.fail(response.message, response.detail);
+      run.succeed(
+        new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
+        }),
+        (url, size) => ({
+          url,
+          name: organizedFileName(source.name),
+          size,
+          summary: describeOrganize(plan, pageCount),
+          warnings: response.warnings,
+        }),
+      );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [isWorking, pageCount, pages, previewFile, resetOutput, requestFocus]);
+  }, [isWorking, output, pageCount, pages, previewFile]);
 
   const shownError = error ?? loadError ?? checked.error;
   const shownDetail = error
@@ -475,27 +429,11 @@ export default function PdfOrganizeTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Organized PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <PdfDownloadRow
+              label="Organized PDF"
+              result={result}
+              resultRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>

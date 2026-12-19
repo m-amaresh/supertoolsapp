@@ -1,11 +1,11 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
+import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
@@ -18,7 +18,6 @@ import {
   ToolHint,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -26,10 +25,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeRotation,
-  formatBytes,
   type RotateDirection,
   type RotateScope,
   resolveRotatePages,
@@ -70,44 +69,15 @@ export default function PdfRotateTool() {
   const [direction, setDirection] = useState<RotateDirection>("right");
   const [scope, setScope] = useState<RotateScope>("all");
   const [spec, setSpec] = useState("");
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<RotatedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<RotatedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  const resetOutput = output.reset;
   const [viewerPage, setViewerPage] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const specInputRef = useRef<HTMLInputElement>(null);
-  const resultUrlRef = useRef<string | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  /** Invalidates asynchronous results after any input change or unmount. */
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      cancelRef.current?.();
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-    };
-  }, []);
-
-  const resetOutput = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, []);
-
   const { select } = checked;
   const selectFile = useCallback(
     (next: File | null) => {
@@ -123,9 +93,11 @@ export default function PdfRotateTool() {
     setPageCount(count);
   }, []);
 
-  const handleFailed = useCallback((message: string) => {
-    setError(message);
-  }, []);
+  const { showError } = output;
+  const handleFailed = useCallback(
+    (message: string) => showError(message),
+    [showError],
+  );
 
   // Once a range is wanted and the document is open, put the cursor there.
   useEffect(() => {
@@ -142,70 +114,39 @@ export default function PdfRotateTool() {
       return;
     }
     const file = previewFile;
-
-    resetOutput();
+    const run = output.begin();
     const invalidMetadata = validateRequestMetadata(file.size);
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
 
-    const attempt = attemptRef.current;
     const pages = selection.pages;
     const runDirection = direction;
-    setIsWorking(true);
-
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (attempt !== attemptRef.current) return;
-
+      if (!run.isCurrent()) return;
       const invalid = validateRequest(bytes);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
-      const run = runRotate(runDirection, pages, pageCount, bytes);
-      cancelRef.current = run.cancel;
-      const response = await run.promise;
-      if (attempt !== attemptRef.current) return;
-      cancelRef.current = null;
-      setIsWorking(false);
+      const job = runRotate(runDirection, pages, pageCount, bytes);
+      run.setCancel(job.cancel);
+      const response = await job.promise;
+      if (!response.ok) return run.fail(response.message, response.detail);
 
-      if (!response.ok) {
-        setError(response.message);
-        setErrorDetail(response.detail);
-        return;
-      }
-
-      const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-        type: "application/pdf",
-      });
-      const url = URL.createObjectURL(blob);
-      resultUrlRef.current = url;
-      setResult({
-        url,
-        name: rotatedFileName(file.name),
-        size: blob.size,
-        summary: describeRotation(runDirection, pages.length, pageCount),
-        warnings: response.warnings,
-      });
-      requestFocus();
+      run.succeed(
+        new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
+        }),
+        (url, size) => ({
+          url,
+          name: rotatedFileName(file.name),
+          size,
+          summary: describeRotation(runDirection, pages.length, pageCount),
+          warnings: response.warnings,
+        }),
+      );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [
-    direction,
-    isWorking,
-    pageCount,
-    previewFile,
-    resetOutput,
-    selection,
-    requestFocus,
-  ]);
+  }, [direction, isWorking, output, pageCount, previewFile, selection]);
 
   const shownError = error ?? checked.error;
   const shownDetail = error ? errorDetail : checked.errorDetail;
@@ -390,27 +331,11 @@ export default function PdfRotateTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Rotated PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <PdfDownloadRow
+              label="Rotated PDF"
+              result={result}
+              resultRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
