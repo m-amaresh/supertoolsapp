@@ -32,3 +32,35 @@ describe("inspectTlsCertificates", () => {
     ]);
   });
 });
+
+describe("inspectTlsCertificates: bounds and dates", () => {
+  it("reads two-digit UTCTime years with the 50-year pivot", async () => {
+    const [cert] = await inspectTlsCertificates(fixture("utctime"));
+    // 500101000000Z is 1950; 491231235959Z is 2049 (RFC 5280 4.1.2.5.1).
+    expect(cert.notBefore).toBe("1950-01-01T00:00:00.000Z");
+    expect(cert.notAfter).toBe("2049-12-31T23:59:59.000Z");
+  });
+
+  it("refuses deeply nested DER with a clear error, not a stack overflow", async () => {
+    // 20,000 nested SEQUENCE headers, each with a 3-byte long-form length.
+    const depth = 20_000;
+    const der = new Uint8Array(depth * 5);
+    for (let i = 0; i < depth; i++) {
+      const remaining = (depth - i - 1) * 5;
+      der.set(
+        [
+          0x30,
+          0x83,
+          (remaining >> 16) & 0xff,
+          (remaining >> 8) & 0xff,
+          remaining & 0xff,
+        ],
+        i * 5,
+      );
+    }
+    const pem = `-----BEGIN CERTIFICATE-----\n${Buffer.from(der).toString("base64")}\n-----END CERTIFICATE-----`;
+    await expect(inspectTlsCertificates(pem)).rejects.toThrow(
+      /nested more than 64 levels deep/,
+    );
+  });
+});

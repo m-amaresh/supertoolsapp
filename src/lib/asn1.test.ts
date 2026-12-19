@@ -311,3 +311,41 @@ describe("decodeAsn1Text and decodeAsn1File", () => {
     });
   });
 });
+
+describe("formatAsn1 summaries keep what the DER says", () => {
+  const summary = (hex: string) =>
+    formatAsn1(parseDer(Buffer.from(hex, "hex")).nodes);
+
+  it("keeps GeneralizedTime fractional seconds", () => {
+    // tag 18, length 17: "20260102030405.5Z"
+    const text = Buffer.from("20260102030405.5Z").toString("hex");
+    expect(summary(`1811${text}`)).toContain("2026-01-02 03:04:05.5 UTC");
+    const millis = Buffer.from("20260102030405.123Z").toString("hex");
+    expect(summary(`1813${millis}`)).toContain("2026-01-02 03:04:05.123 UTC");
+  });
+
+  it("reads two-digit UTCTime years with the 50-year pivot", () => {
+    const utc = (text: string) =>
+      summary(`170d${Buffer.from(text).toString("hex")}`);
+    expect(utc("491231235959Z")).toContain("2049-12-31 23:59:59 UTC");
+    expect(utc("500101000000Z")).toContain("1950-01-01 00:00:00 UTC");
+  });
+
+  it("counts a large positive integer's significant bits", () => {
+    // 0x01000000000000 has bit length 49, stored in 7 bytes.
+    expect(summary("020701000000000000")).toContain("(49 bits)");
+    // A leading 0x00 sign byte is not counted.
+    // 0x00 then 0x8000000000000000: 64 significant bits.
+    expect(summary(`020900${"80"}${"00".repeat(7)}`)).toContain("(64 bits)");
+  });
+
+  it("labels a large negative integer's width as two's complement", () => {
+    expect(summary("020780000000000000")).toContain(
+      "(56-bit two's complement)",
+    );
+  });
+
+  it("keeps a leading U+FEFF in a UTF8String and shows it", () => {
+    expect(summary("0c04efbbbf41")).toContain('"\\ufeffA"');
+  });
+});

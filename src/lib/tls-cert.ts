@@ -88,9 +88,18 @@ function decodeString(tag: number, bytes: Uint8Array): string {
   return decodeAscii(bytes);
 }
 
+/** Deeper than any real certificate; bounds the recursion below. */
+const MAX_DER_DEPTH = 64;
+
 // Recursively parse one ASN.1 TLV (tag-length-value) node from DER-encoded data.
-// Constructed nodes (sequences, sets) have their children parsed inline.
-function parseAsn1Node(data: Uint8Array, offset: number): Asn1Node {
+// Constructed nodes (sequences, sets) have their children parsed inline, at
+// most MAX_DER_DEPTH levels deep, so crafted input cannot exhaust the stack.
+function parseAsn1Node(data: Uint8Array, offset: number, depth = 0): Asn1Node {
+  if (depth > MAX_DER_DEPTH) {
+    throw new Error(
+      `The certificate's DER is nested more than ${MAX_DER_DEPTH} levels deep.`,
+    );
+  }
   if (offset >= data.length) {
     throw new Error("Unexpected end of ASN.1 input");
   }
@@ -153,7 +162,7 @@ function parseAsn1Node(data: Uint8Array, offset: number): Asn1Node {
   if (constructed) {
     let childOffset = valueStart;
     while (childOffset < valueEnd) {
-      const child = parseAsn1Node(data, childOffset);
+      const child = parseAsn1Node(data, childOffset, depth + 1);
       node.children.push(child);
       if (child.end <= childOffset) {
         throw new Error("Invalid ASN.1 child length");

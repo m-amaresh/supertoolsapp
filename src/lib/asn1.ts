@@ -210,8 +210,16 @@ function decodeInteger(content: Uint8Array): string {
     if (negative) n -= 2 ** (8 * content.length);
     return String(n);
   }
-  const bits = content.length * 8 - (content[0] === 0 ? 8 : 0);
-  return `${negative ? "negative " : ""}${hexPreview(content)} (${plural(bits, "bit")})`;
+  if (negative) {
+    // The magnitude is not the stored width; say what the width is.
+    return `negative ${hexPreview(content)} (${content.length * 8}-bit two's complement)`;
+  }
+  // Significant bits: skip leading zero bytes, then the first byte's
+  // leading zero bits, as Python's int.bit_length() counts them.
+  let first = 0;
+  while (first < content.length - 1 && content[first] === 0) first++;
+  const bits = (content.length - first) * 8 - (Math.clz32(content[first]) - 24);
+  return `${hexPreview(content)} (${plural(bits, "bit")})`;
 }
 
 function decodeText(tagNumber: number, content: Uint8Array): string {
@@ -223,20 +231,36 @@ function decodeText(tagNumber: number, content: Uint8Array): string {
     }
     return units.join("");
   }
-  if (tagNumber === 12) return new TextDecoder("utf-8").decode(content);
+  // The string's length is explicit, so a leading U+FEFF is a character,
+  // not a byte-order mark to drop.
+  if (tagNumber === 12) {
+    return new TextDecoder("utf-8", { ignoreBOM: true }).decode(content);
+  }
   // One byte per character (Latin-1), without spreading a large array.
   return new TextDecoder("latin1").decode(content);
+}
+
+/**
+ * Escapes characters that render as nothing (zero-width, direction marks,
+ * U+FEFF) so a string's summary shows they are there.
+ */
+function showInvisible(text: string): string {
+  return text.replace(
+    /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g,
+    (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }
 
 function describeTime(tagNumber: number, text: string): string {
   const m =
     tagNumber === 23
       ? /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?Z$/.exec(text)
-      : /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\.\d+)?Z$/.exec(text);
+      : /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(\.\d+)?Z$/.exec(text);
   if (!m) return JSON.stringify(text);
   const year =
     tagNumber === 23 ? (Number(m[1]) < 50 ? `20${m[1]}` : `19${m[1]}`) : m[1];
-  return `${year}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6] ?? "00"} UTC`;
+  // GeneralizedTime may carry fractional seconds; keep them as written.
+  return `${year}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6] ?? "00"}${m[7] ?? ""} UTC`;
 }
 
 function summarise(
@@ -273,7 +297,7 @@ function summarise(
     case 22:
     case 26:
     case 30:
-      return JSON.stringify(decodeText(tagNumber, content));
+      return showInvisible(JSON.stringify(decodeText(tagNumber, content)));
     default:
       return content.length ? hexPreview(content) : undefined;
   }
