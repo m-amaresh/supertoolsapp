@@ -177,12 +177,25 @@ function fromRgb({ r, g, b }: RGB): ColorResult {
 const decimal = String.raw`(?:\d+(?:\.\d+)?|\.\d+)`;
 const separator = `(?: *, *| )`;
 const alpha = `(?: *[,/] *${decimal}%?)?`;
+// Each channel is a number (0–255) or a percentage, decimals allowed.
+const channel = `(${decimal})(%?)`;
 const rgbPattern = new RegExp(
-  String.raw`^rgba?\( *(\d{1,3})${separator}(\d{1,3})${separator}(\d{1,3})${alpha} *\)$`,
+  String.raw`^rgba?\( *${channel}${separator}${channel}${separator}${channel}${alpha} *\)$`,
 );
+// Hue in degrees by default, or with a CSS angle unit; any angle, wrapped.
 const hslPattern = new RegExp(
-  String.raw`^hsla?\( *(\d{1,3})${separator}(\d{1,3})%?${separator}(\d{1,3})%?${alpha} *\)$`,
+  String.raw`^hsla?\( *(-?${decimal})(deg|grad|rad|turn)?${separator}(${decimal})%?${separator}(${decimal})%?${alpha} *\)$`,
 );
+// #rgba and #rrggbbaa: the alpha digits are dropped, as rgba() alpha is.
+const alphaHexPattern =
+  /^#?([a-f0-9]{3})[a-f0-9]$|^#?([a-f0-9]{6})[a-f0-9]{2}$/i;
+
+const DEGREES_PER: Record<string, number> = {
+  deg: 1,
+  grad: 0.9,
+  rad: 180 / Math.PI,
+  turn: 360,
+};
 const oklchPattern = new RegExp(
   String.raw`^oklch\( *(${decimal})(%?)${separator}(${decimal})${separator}(${decimal})(?:deg)? *\)$`,
 );
@@ -206,21 +219,37 @@ export function parseColor(input: string): ColorResult {
     return { ...errorResult, error: null };
   }
 
-  const rgb = hexToRgb(trimmed);
+  const alphaHex = trimmed.match(alphaHexPattern);
+  const rgb = hexToRgb(alphaHex ? (alphaHex[1] ?? alphaHex[2]) : trimmed);
   if (rgb) return fromRgb(rgb);
 
-  const rgbMatch =
-    trimmed.match(rgbPattern) ??
-    trimmed.match(/^(\d{1,3}) *, *(\d{1,3}) *, *(\d{1,3})$/);
+  const rgbMatch = trimmed.match(rgbPattern);
   if (rgbMatch) {
-    const [r, g, b] = rgbMatch.slice(1).map(Number);
+    const channels = [1, 3, 5].map((i) => {
+      const value = Number(rgbMatch[i]);
+      if (rgbMatch[i + 1] === "%")
+        return value <= 100 ? (value * 255) / 100 : null;
+      return value <= 255 ? value : null;
+    });
+    if (channels.every((value) => value !== null)) {
+      const [r, g, b] = channels.map((value) => Math.round(value as number));
+      return fromRgb({ r, g, b });
+    }
+  }
+
+  const bareMatch = trimmed.match(/^(\d{1,3}) *, *(\d{1,3}) *, *(\d{1,3})$/);
+  if (bareMatch) {
+    const [r, g, b] = bareMatch.slice(1).map(Number);
     if (r <= 255 && g <= 255 && b <= 255) return fromRgb({ r, g, b });
   }
 
   const hslMatch = trimmed.match(hslPattern);
   if (hslMatch) {
-    const [h, s, l] = hslMatch.slice(1).map(Number);
-    if (h <= 360 && s <= 100 && l <= 100) {
+    const degrees = Number(hslMatch[1]) * DEGREES_PER[hslMatch[2] ?? "deg"];
+    const h = ((degrees % 360) + 360) % 360;
+    const s = Number(hslMatch[3]);
+    const l = Number(hslMatch[4]);
+    if (Number.isFinite(h) && s <= 100 && l <= 100) {
       return { ...fromRgb(hslToRgb(h, s, l)), hsl: { h, s, l } };
     }
   }

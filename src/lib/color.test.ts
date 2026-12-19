@@ -147,3 +147,33 @@ it("rejects partially parsed channels and malformed alpha values", () => {
   expect(parseColor("rgba(1,2,3,.75)").hex).toBe("#010203");
   expect(parseColor("hsl(24 100% 50% / 33%)").hex).toBe("#ff6600");
 });
+
+describe("parseColor: CSS forms copied from DevTools and design tools", () => {
+  it.each([
+    ["#ff000080", "#ff0000"],
+    ["#f008", "#ff0000"],
+    ["ff000080", "#ff0000"],
+    ["rgb(100%, 0%, 0%)", "#ff0000"],
+    ["rgb(100% 50% 0%)", "#ff8000"],
+    ["rgb(255 127.6 0 / 50%)", "#ff8000"],
+    ["hsl(120deg 50% 50%)", "#40bf40"],
+    ["hsl(120.5, 50%, 50%)", "#40bf41"],
+    ["hsl(0.3333turn 50% 50%)", "#40bf40"],
+    ["hsl(-240 50% 50%)", "#40bf40"],
+    ["hsla(120, 50%, 50%, 0.3)", "#40bf40"],
+  ])("reads %s as %s (alpha is ignored)", (input, hex) => {
+    const result = parseColor(input);
+    expect(result.error).toBeNull();
+    expect(result.hex).toBe(hex);
+  });
+
+  it.each([
+    "rgb(101%, 0%, 0%)",
+    "rgb(256 0 0)",
+    "hsl(120 101% 50%)",
+    "#ff00008",
+    "hsl(120foo 50% 50%)",
+  ])("still refuses %s", (input) => {
+    expect(parseColor(input).error).toBe("Unrecognized color format");
+  });
+});

@@ -1221,7 +1221,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which colour formats are supported?",
         answer:
-          "HEX (#RRGGBB, #RGB), RGB (rgb(r, g, b)), HSL (hsl(h, s%, l%)), and OKLCH (oklch(L C H)) inputs are all parsed and converted between formats.",
+          "HEX (#RRGGBB, #RGB, and #RRGGBBAA or #RGBA), RGB (rgb(r, g, b) with numbers or percentages, commas or spaces), HSL (hsl(h, s%, l%) with decimals and deg, grad, rad or turn hue units), and OKLCH (oklch(L C H)) inputs are all parsed and converted between formats. An alpha value is accepted but ignored: outputs are for the opaque colour.",
       },
       {
         question: "Can I generate a related palette?",
@@ -1241,7 +1241,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Does the contrast checker handle transparent colours?",
         answer:
-          "No. The alpha value in rgba() and hsla() is ignored, so the result is for the opaque colour. To check a semi-transparent colour, work out the colour it produces over its background and enter that instead.",
+          "No. The alpha value in rgba(), hsla() and eight- or four-digit hex is ignored, so the result is for the opaque colour. To check a semi-transparent colour, work out the colour it produces over its background and enter that instead.",
       },
       {
         question: "Can I use the output directly in CSS?",

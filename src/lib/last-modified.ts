@@ -37,6 +37,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
   "/tools/data/baseconv": "2026-12-15",
+  "/tools/data/color": "2026-12-19",
   "/tools/data/csv": "2026-12-19",
   "/tools/data/json": "2026-12-19",
   "/tools/data/json-to-ts": "2026-12-14",
