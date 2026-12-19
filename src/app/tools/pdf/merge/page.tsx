@@ -2,14 +2,13 @@
 
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons/faArrowRight";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { PdfCoverThumbnail } from "@/components/tool/PdfCoverThumbnail";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
@@ -17,6 +16,7 @@ import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
   ToolAction,
   ToolActions,
+  ToolDownload,
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
@@ -32,7 +32,8 @@ import {
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
-import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { usePdfResult } from "@/hooks/usePdfResult";
+import { useRunShortcut } from "@/hooks/useRunShortcut";
 import {
   describeMerge,
   formatBytes,
@@ -85,11 +86,10 @@ export default function PdfMergeTool() {
    * cover preview leaves its page count absent without blocking the merge.
    */
   const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const output = usePdfResult<MergedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  /** Which kind of failure, for the guidance shown with it. */
   const [errorCode, setErrorCode] = useState<PdfMergeErrorCode | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<MergedResult | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   /** Shown persistently so skipped files cannot go unnoticed. */
   const [skippedFiles, setSkippedFiles] = useState<string[]>([]);
@@ -97,57 +97,25 @@ export default function PdfMergeTool() {
   const [viewerId, setViewerId] = useState<string | null>(null);
 
   const [liveMessage, announce] = useAnnouncer();
-  const [resultRef, focusResultOnNextRender] =
-    useFocusResult<HTMLAnchorElement>();
 
-  const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const resultUrlRef = useRef<string | null>(null);
   const nextIdRef = useRef(0);
-  /** Invalidates asynchronous results after any list change or unmount. */
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      if (resultUrlRef.current) {
-        URL.revokeObjectURL(resultUrlRef.current);
-        resultUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  /** Clear working state here; ignored callbacks cannot reset it later. */
-  const abandonAttempt = useCallback(() => {
-    attemptRef.current += 1;
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    setIsWorking(false);
-  }, []);
-
-  const clearResult = useCallback(() => {
-    abandonAttempt();
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, [abandonAttempt]);
+  /** Drops the result, the error and a run in flight, worker included. */
+  const { reset: resetRun, showError } = output;
+  const resetOutput = useCallback(() => {
+    setErrorCode(null);
+    resetRun();
+  }, [resetRun]);
 
   const editList = useCallback(
     (update: (current: QueuedFile[]) => QueuedFile[]) => {
-      setError(null);
-      setErrorCode(null);
-      setErrorDetail("");
       setSkippedFiles([]);
-      clearResult();
+      resetOutput();
       // Prevent a stale viewer id after a list edit.
       setViewerId(null);
       setFiles(update);
     },
-    [clearResult],
+    [resetOutput],
   );
 
   /** Apply merge size limits before a cover reads the entire file. */
@@ -167,7 +135,7 @@ export default function PdfMergeTool() {
       const skipped = added.length - accepted.length;
 
       if (accepted.length === 0) {
-        setError(`The list is full at ${MAX_MERGE_FILES} files.`);
+        showError(`The list is full at ${MAX_MERGE_FILES} files.`);
         setErrorCode("too-many-files");
         announce(
           `No files added. The list is full at ${MAX_MERGE_FILES} files.`,
@@ -188,7 +156,7 @@ export default function PdfMergeTool() {
         }`,
       );
     },
-    [announce, editList, files.length],
+    [announce, editList, files.length, showError],
   );
 
   /** The visible button opens the hidden input so keyboard users can reach it. */
@@ -253,18 +221,20 @@ export default function PdfMergeTool() {
   const handleMerge = useCallback(async () => {
     if (!canMerge) return;
 
-    setError(null);
     setErrorCode(null);
-    setErrorDetail("");
-    clearResult();
+    const run = output.begin();
 
     const queued = files;
     const names = queued.map((item) => item.file.name);
 
-    const failWith = (message: string, code: PdfMergeErrorCode) => {
-      setError(message);
+    const failWith = (
+      message: string,
+      code: PdfMergeErrorCode,
+      detail = "",
+    ) => {
+      if (!run.isCurrent()) return;
       setErrorCode(code);
-      setIsWorking(false);
+      run.fail(message, detail);
       announce(`Merge failed. ${message}`);
     };
 
@@ -277,8 +247,6 @@ export default function PdfMergeTool() {
       return;
     }
 
-    const attempt = attemptRef.current;
-    setIsWorking(true);
     announce(`Merging ${queued.length} PDFs, please wait.`);
 
     try {
@@ -288,7 +256,7 @@ export default function PdfMergeTool() {
         const bytes = new Uint8Array(await item.file.arrayBuffer());
 
         // Ignore a read completed after a list change or unmount.
-        if (attempt !== attemptRef.current) return;
+        if (!run.isCurrent()) return;
 
         const badFile = validateBytes(bytes, item.file.name);
         if (badFile) {
@@ -300,23 +268,18 @@ export default function PdfMergeTool() {
 
       // A fresh worker drops its WASM memory after each run. Its /pdf/ URL
       // confines the required CSP relaxation to that path.
-      workerRef.current?.terminate();
-      // qpdf's UMD bundle requires a classic worker.
+      // qpdf's UMD bundle requires a classic worker. Superseding the run
+      // (a list change, another run or leaving) terminates it.
       const worker = new Worker(WORKER_URL);
-      workerRef.current = worker;
+      run.setCancel(() => worker.terminate());
 
       worker.onmessage = (event: MessageEvent<PdfMergeWorkerResponse>) => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
+        if (!run.isCurrent()) return;
 
         const outcome = interpretMergeResponse(event.data, names);
         if (!outcome.ok) {
-          setError(outcome.message);
-          setErrorCode(outcome.code);
-          setErrorDetail(outcome.detail);
-          announce(`Merge failed. ${outcome.message}`);
+          failWith(outcome.message, outcome.code, outcome.detail);
           return;
         }
 
@@ -324,19 +287,16 @@ export default function PdfMergeTool() {
         const blob = new Blob([outcome.bytes.buffer as ArrayBuffer], {
           type: "application/pdf",
         });
-        const url = URL.createObjectURL(blob);
-        resultUrlRef.current = url;
         const name = mergedFileName(names[0]);
-        setResult({
+        run.succeed(blob, (url, size) => ({
           url,
           name,
-          size: blob.size,
+          size,
           fileCount: names.length,
           pageCount: outcome.pageCount,
           warnings: outcome.warnings,
           decrypted: outcome.decrypted,
-        });
-        focusResultOnNextRender();
+        }));
         announce(
           `${names.length} PDFs merged. ${describeMerge(names.length, outcome.pageCount, blob.size)}. ${name} is ready to download.${
             outcome.warnings.length > 0
@@ -348,8 +308,6 @@ export default function PdfMergeTool() {
 
       worker.onerror = () => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
         failWith(
           "The PDF engine failed to load. Reload the page and try again.",
           "worker-failed",
@@ -358,13 +316,12 @@ export default function PdfMergeTool() {
 
       worker.postMessage({ buffers } satisfies PdfMergeWorkerRequest, buffers);
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
       failWith(
         e instanceof Error ? e.message : "Could not read those files.",
         "unknown",
       );
     }
-  }, [announce, canMerge, clearResult, files, focusResultOnNextRender]);
+  }, [announce, canMerge, files, output]);
 
   const runMerge = useCallback(() => {
     void handleMerge();
@@ -703,42 +660,29 @@ export default function PdfMergeTool() {
             </Button>
           </ToolActions>
 
-          <div>
-            <ToolLabel>Merged PDF</ToolLabel>
-            {result ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>
-                    {describeMerge(
-                      result.fileCount,
-                      result.pageCount,
-                      result.size,
-                    )}
-                  </ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            ) : (
+          {result ? (
+            <ToolDownload
+              label="Merged PDF"
+              href={result.url}
+              name={result.name}
+              meta={describeMerge(
+                result.fileCount,
+                result.pageCount,
+                result.size,
+              )}
+              linkRef={resultRef}
+            />
+          ) : (
+            <div>
+              <ToolLabel>Merged PDF</ToolLabel>
               <div className="rounded-md border border-border bg-muted/25 px-4 py-3">
                 <ToolMeta className="text-sm font-normal">
                   Add {MIN_MERGE_FILES} or more PDFs, then click Merge PDFs to
                   combine them into one document.
                 </ToolMeta>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </ToolBody>
       </ToolCard>
 
