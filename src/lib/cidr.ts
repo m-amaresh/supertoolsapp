@@ -18,6 +18,8 @@ export interface CidrInfo {
   hexNetwork: string;
   ipClass: string | null;
   isPrivate: boolean;
+  /** RFC 6598 shared address space (carrier-grade NAT), not RFC 1918. */
+  isShared: boolean;
   isLoopback: boolean;
   isLinkLocal: boolean;
   isMulticast: boolean;
@@ -39,7 +41,8 @@ function parseIpv4(input: string): bigint | null {
 
   let value = 0n;
   for (const part of parts) {
-    if (!/^\d+$/.test(part)) return null;
+    // A leading zero is ambiguous: inet_aton reads 010 as octal 8.
+    if (!/^(0|[1-9]\d{0,2})$/.test(part)) return null;
     const octet = Number.parseInt(part, 10);
     if (octet < 0 || octet > 255) return null;
     value = (value << 8n) | BigInt(octet);
@@ -85,6 +88,8 @@ function parseIpv6(input: string): bigint | null {
   const targetGroupCount = embeddedV4 !== null ? 6 : 8;
   const filledCount = leftGroups.length + rightGroups.length;
   if (filledCount > targetGroupCount) return null;
+  // "::" stands for one or more groups of zeros (RFC 4291 section 2.2).
+  if (doubleColonCount === 1 && filledCount === targetGroupCount) return null;
   if (doubleColonCount === 0 && filledCount !== targetGroupCount) return null;
 
   const missing = targetGroupCount - filledCount;
@@ -193,15 +198,22 @@ function ipv4Class(value: bigint): string {
   return "E (reserved)";
 }
 
-// RFC 1918 + RFC 6598 carrier-grade NAT ranges.
+// RFC 1918 private ranges.
 function ipv4IsPrivate(value: bigint): boolean {
   const a = Number((value >> 24n) & 0xffn);
   const b = Number((value >> 16n) & 0xffn);
   if (a === 10) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
   return false;
+}
+
+// RFC 6598 shared address space, 100.64.0.0/10, for carrier-grade NAT. It
+// is explicitly not private space.
+function ipv4IsShared(value: bigint): boolean {
+  const a = Number((value >> 24n) & 0xffn);
+  const b = Number((value >> 16n) & 0xffn);
+  return a === 100 && b >= 64 && b <= 127;
 }
 
 function ipv4IsLoopback(value: bigint): boolean {
@@ -273,6 +285,7 @@ function buildIpv4Info(address: bigint, prefix: number): CidrInfo {
     hexNetwork: network.toString(16).padStart(8, "0").toUpperCase(),
     ipClass: ipv4Class(address),
     isPrivate: ipv4IsPrivate(address),
+    isShared: ipv4IsShared(address),
     isLoopback: ipv4IsLoopback(address),
     isLinkLocal: ipv4IsLinkLocal(address),
     isMulticast: ipv4IsMulticast(address),
@@ -303,6 +316,7 @@ function buildIpv6Info(address: bigint, prefix: number): CidrInfo {
     hexNetwork: network.toString(16).padStart(32, "0").toUpperCase(),
     ipClass: null,
     isPrivate: ipv6IsPrivate(address),
+    isShared: false,
     isLoopback: ipv6IsLoopback(address),
     isLinkLocal: ipv6IsLinkLocal(address),
     isMulticast: ipv6IsMulticast(address),
@@ -346,7 +360,12 @@ export function parseCidr(input: string): CidrResult {
 
   const addr = parseIpv4(addressPart);
   if (addr === null) {
-    return { info: null, error: "Invalid IPv4 address" };
+    return {
+      info: null,
+      error: /^(\d+\.){0,3}0\d/.test(addressPart)
+        ? "IPv4 octets cannot have leading zeros: 010 means 10 to some tools and 8 (octal) to others. Remove the zeros."
+        : "Invalid IPv4 address",
+    };
   }
 
   let prefix = 32;

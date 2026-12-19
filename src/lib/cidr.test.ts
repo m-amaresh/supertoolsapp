@@ -256,3 +256,58 @@ describe("splitCidr (VLSM)", () => {
     ]);
   });
 });
+
+describe("parseCidr: ambiguous and malformed addresses", () => {
+  it.each(["010.001.002.003/8", "010.0.0.1", "192.168.01.1", "00.0.0.0"])(
+    "refuses %s, whose leading zeros could be read as octal",
+    (input) => {
+      const result = parseCidr(input);
+      expect(result.info).toBeNull();
+      expect(result.error).toBe(
+        "IPv4 octets cannot have leading zeros: 010 means 10 to some tools and 8 (octal) to others. Remove the zeros.",
+      );
+    },
+  );
+
+  it("still accepts a single 0 octet", () => {
+    expect(parseCidr("10.0.0.0/8").info?.network).toBe("10.0.0.0");
+  });
+
+  it.each([
+    "1:2:3:4::5:6:7:8",
+    "::1:2:3:4:5:6:7:8",
+    "1:2:3:4:5:6:7:8::",
+    "1:2:3:4:5:6::1.2.3.4",
+  ])("refuses %s, where :: would stand for no groups", (input) => {
+    expect(parseCidr(input).error).toBe("Invalid IPv6 address");
+  });
+
+  it("still accepts :: standing for one group", () => {
+    expect(parseCidr("1:2:3:4::6:7:8").info?.address).toBe("1:2:3:4:0:6:7:8");
+    expect(parseCidr("1:2:3:4:5::1.2.3.4").info).not.toBeNull();
+  });
+});
+
+describe("parseCidr: shared address space", () => {
+  it("flags 100.64.0.0/10 as shared (RFC 6598), not private", () => {
+    for (const address of ["100.64.0.1", "100.127.255.254"]) {
+      const info = parseCidr(address).info;
+      expect(info?.isPrivate).toBe(false);
+      expect(info?.isShared).toBe(true);
+    }
+  });
+
+  it("does not flag the addresses around it", () => {
+    for (const address of ["100.63.255.255", "100.128.0.0"]) {
+      expect(parseCidr(address).info?.isShared).toBe(false);
+    }
+  });
+
+  it("keeps the RFC 1918 ranges private", () => {
+    for (const address of ["10.0.0.1", "172.16.0.1", "192.168.1.1"]) {
+      const info = parseCidr(address).info;
+      expect(info?.isPrivate).toBe(true);
+      expect(info?.isShared).toBe(false);
+    }
+  });
+});

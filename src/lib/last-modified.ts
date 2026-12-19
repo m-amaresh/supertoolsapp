@@ -42,6 +42,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/data/json-to-ts": "2026-12-14",
   "/tools/data/yaml": "2026-12-19",
   "/tools/encode/aes": "2026-12-19",
+  "/tools/network/cidr": "2026-12-19",
   "/tools/encode/base32": "2026-12-15",
   "/tools/encode/base58": "2026-12-15",
   "/tools/encode/base64": "2026-12-15",

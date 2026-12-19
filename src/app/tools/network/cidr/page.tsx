@@ -508,6 +508,7 @@ function SubnetRow({
 function FlagList({ info }: { info: CidrInfo }) {
   const flags: string[] = [];
   if (info.isPrivate) flags.push("private");
+  if (info.isShared) flags.push("shared (CGNAT)");
   if (info.isLoopback) flags.push("loopback");
   if (info.isLinkLocal) flags.push("link-local");
   if (info.isMulticast) flags.push("multicast");
