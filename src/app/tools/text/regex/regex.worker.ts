@@ -37,3 +37,7 @@ self.onmessage = (event: MessageEvent<WorkerPayload>) => {
 
   self.postMessage(matchRegex(pattern, flags, testString));
 };
+
+// Loaded and listening: the page starts the pattern's time budget now, so
+// fetching and starting this script never counts against it.
+self.postMessage({ ready: true });

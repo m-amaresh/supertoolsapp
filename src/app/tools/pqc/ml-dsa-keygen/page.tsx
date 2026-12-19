@@ -176,7 +176,20 @@ export default function SignatureKeyGenerator() {
     setError(null);
     setGenerating(true);
     const algorithm = selected;
-    const worker = new Worker(new URL("./keygen.worker.ts", import.meta.url));
+    const failed = () => {
+      announce("");
+      setError("Key generation failed to start in this browser.");
+    };
+    // Construction itself can throw (a blocked or unsupported worker),
+    // before any error handler exists.
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./keygen.worker.ts", import.meta.url));
+    } catch {
+      setGenerating(false);
+      failed();
+      return;
+    }
     workerRef.current = worker;
     const finish = () => {
       worker.terminate();
@@ -214,10 +227,14 @@ export default function SignatureKeyGenerator() {
     worker.onerror = () => {
       if (workerRef.current !== worker) return;
       finish();
-      announce("");
-      setError("Key generation failed to start in this browser.");
+      failed();
     };
-    worker.postMessage({ algorithm: algorithm.name });
+    try {
+      worker.postMessage({ algorithm: algorithm.name });
+    } catch {
+      finish();
+      failed();
+    }
   }, [
     announce,
     cancelGeneration,

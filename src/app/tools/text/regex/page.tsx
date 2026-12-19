@@ -40,6 +40,11 @@ const EMPTY_RESULT: RegexResult = {
   truncated: false,
 };
 const REGEX_TIMEOUT_MS = 500;
+/** How long the worker's script may take to load before it is given up. */
+const REGEX_STARTUP_TIMEOUT_MS = 10_000;
+
+/** What the worker posts: "ready" once loaded, then the result. */
+type RegexWorkerMessage = { ready: true } | RegexResult;
 
 export default function RegexTester() {
   const [pattern, setPattern] = useState("");
@@ -86,9 +91,22 @@ export default function RegexTester() {
   useEffect(() => {
     setCompleted(null);
     if (oversized || !request.pattern) return;
+    const failure = {
+      ...EMPTY_RESULT,
+      error: "Regex worker failed to execute",
+    };
     // A new handler on a reused worker could receive the previous answer.
-    const worker = new Worker(new URL("./regex.worker.ts", import.meta.url));
+    // Construction itself can throw (a blocked or unsupported worker); the
+    // error is shown rather than thrown from this effect.
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./regex.worker.ts", import.meta.url));
+    } catch {
+      setCompleted({ request, result: failure });
+      return;
+    }
     let active = true;
+    let timeoutId: number | undefined;
     function stop() {
       active = false;
       window.clearTimeout(timeoutId);
@@ -99,18 +117,36 @@ export default function RegexTester() {
       stop();
       setCompleted({ request, result });
     }
-    const timeoutId = window.setTimeout(
-      () =>
-        finish({
-          ...EMPTY_RESULT,
-          error: `Regex execution timed out after ${REGEX_TIMEOUT_MS}ms`,
-        }),
-      REGEX_TIMEOUT_MS,
+    function deadline(ms: number, error: string) {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(
+        () => finish({ ...EMPTY_RESULT, error }),
+        ms,
+      );
+    }
+    // Loading the worker's script is not the pattern's time: the execution
+    // budget starts when the worker says it is ready, under its own
+    // start-up deadline.
+    deadline(
+      REGEX_STARTUP_TIMEOUT_MS,
+      "The regex worker took too long to start. Try again.",
     );
-    worker.onmessage = (event: MessageEvent<RegexResult>) => finish(event.data);
-    worker.onerror = () =>
-      finish({ ...EMPTY_RESULT, error: "Regex worker failed to execute" });
-    worker.postMessage(request);
+    worker.onmessage = (event: MessageEvent<RegexWorkerMessage>) => {
+      if ("ready" in event.data) {
+        deadline(
+          REGEX_TIMEOUT_MS,
+          `Regex execution timed out after ${REGEX_TIMEOUT_MS}ms`,
+        );
+        return;
+      }
+      finish(event.data);
+    };
+    worker.onerror = () => finish(failure);
+    try {
+      worker.postMessage(request);
+    } catch {
+      finish(failure);
+    }
     return stop;
   }, [oversized, request]);
 

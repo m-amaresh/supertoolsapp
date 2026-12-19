@@ -443,7 +443,18 @@ export default function PqcSignVerifyPage() {
     ) => {
       cancelWork();
       setBusy(request.op);
-      const worker = new Worker(new URL("./sign.worker.ts", import.meta.url));
+      const failed = () =>
+        fail(key, "The signature worker failed to start in this browser.");
+      // Construction itself can throw (a blocked or unsupported worker),
+      // before any error handler exists.
+      let worker: Worker;
+      try {
+        worker = new Worker(new URL("./sign.worker.ts", import.meta.url));
+      } catch {
+        setBusy(null);
+        failed();
+        return;
+      }
       workerRef.current = worker;
       worker.onmessage = (event: MessageEvent<SignResponse>) => {
         worker.terminate();
@@ -457,9 +468,16 @@ export default function PqcSignVerifyPage() {
         if (workerRef.current !== worker) return;
         workerRef.current = null;
         setBusy(null);
-        fail(key, "The signature worker failed to start in this browser.");
+        failed();
       };
-      worker.postMessage(request, transfer);
+      try {
+        worker.postMessage(request, transfer);
+      } catch {
+        worker.terminate();
+        workerRef.current = null;
+        setBusy(null);
+        failed();
+      }
     },
     [cancelWork, fail],
   );
@@ -618,9 +636,20 @@ export default function PqcSignVerifyPage() {
     setRunError(null);
     setBusy("sample");
     const used = algorithm;
-    const worker = new Worker(
-      new URL("../ml-dsa-keygen/keygen.worker.ts", import.meta.url),
-    );
+    const failed = () =>
+      fail(inputKey, "Key generation failed to start in this browser.");
+    // Construction itself can throw (a blocked or unsupported worker),
+    // before any error handler exists.
+    let worker: Worker;
+    try {
+      worker = new Worker(
+        new URL("../ml-dsa-keygen/keygen.worker.ts", import.meta.url),
+      );
+    } catch {
+      setBusy(null);
+      failed();
+      return;
+    }
     workerRef.current = worker;
     worker.onmessage = (event: MessageEvent<KeygenResponse>) => {
       worker.terminate();
@@ -649,9 +678,16 @@ export default function PqcSignVerifyPage() {
       if (workerRef.current !== worker) return;
       workerRef.current = null;
       setBusy(null);
-      fail(inputKey, "Key generation failed to start in this browser.");
+      failed();
     };
-    worker.postMessage({ algorithm: used.name });
+    try {
+      worker.postMessage({ algorithm: used.name });
+    } catch {
+      worker.terminate();
+      workerRef.current = null;
+      setBusy(null);
+      failed();
+    }
   }, [algorithm, announce, cancelWork, editField, encoding, fail, inputKey]);
 
   const changeMode = (next: Mode) => {

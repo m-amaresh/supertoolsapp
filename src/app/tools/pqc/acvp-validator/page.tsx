@@ -154,7 +154,19 @@ export default function AcvpValidator() {
     setReport(null);
     announce("");
     setRunning(true);
-    const worker = new Worker(new URL("./validate.worker.ts", import.meta.url));
+    const failed = () => {
+      stop();
+      setError("The validator failed to start in this browser.");
+    };
+    // Construction itself can throw (a blocked or unsupported worker),
+    // before any error handler exists.
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./validate.worker.ts", import.meta.url));
+    } catch {
+      failed();
+      return;
+    }
     workerRef.current = worker;
     worker.onmessage = (event: MessageEvent<ValidateResponse>) => {
       if (workerRef.current !== worker) {
@@ -183,14 +195,17 @@ export default function AcvpValidator() {
     };
     worker.onerror = () => {
       if (workerRef.current !== worker) return;
-      stop();
-      setError("The validator failed to start in this browser.");
+      failed();
     };
-    worker.postMessage({
-      results: files.results.text,
-      expected: files.expected.text,
-      prompt: files.prompt?.text ?? null,
-    });
+    try {
+      worker.postMessage({
+        results: files.results.text,
+        expected: files.expected.text,
+        prompt: files.prompt?.text ?? null,
+      });
+    } catch {
+      failed();
+    }
   }, [announce, files, focusReport, stop]);
 
   useRunShortcut(validate);
