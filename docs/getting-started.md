@@ -39,16 +39,20 @@ engine and the pdf.js worker into `public/` (see
 | `pnpm browsers:install` | Download Firefox and WebKit              |
 | `pnpm typecheck`        | Type-check without emitting              |
 
-`test:e2e` refuses to run against `next dev`: the layout defects it guards are
-properties of the built CSS. It runs in Chromium unless `E2E_BROWSER` says
-`firefox` or `webkit`; those three engines cover Chrome, Edge, Firefox,
-Safari and every iOS browser. Install Chromium with
-`pnpm exec playwright-core install chromium`, and the other two with
-`pnpm browsers:install` (WebKit on Linux may also need
-`sudo pnpm exec playwright-core install-deps webkit`). The real-touch sidebar
-test needs the Chrome DevTools Protocol and runs in Chromium only. In WebKit
-the tests drop `upgrade-insecure-requests` from responses, because WebKit,
-unlike the others, upgrades plain `http://localhost` to HTTPS.
+Browser tests:
+
+- `test:e2e` refuses to run against `next dev`: the layout defects it guards
+  are properties of the built CSS.
+- It runs in Chromium unless `E2E_BROWSER` says `firefox` or `webkit`; the
+  three engines cover Chrome, Edge, Firefox, Safari and every iOS browser.
+- Install Chromium with `pnpm exec playwright-core install chromium` and the
+  other two with `pnpm browsers:install` (WebKit on Linux may also need
+  `sudo pnpm exec playwright-core install-deps webkit`).
+- The real-touch sidebar tests need the Chrome DevTools Protocol and run in
+  Chromium only.
+- In WebKit the tests drop `upgrade-insecure-requests` from responses,
+  because WebKit, unlike the others, upgrades plain `http://localhost` to
+  HTTPS.
 
 ## Required Validation
 
@@ -60,9 +64,11 @@ pnpm build
 pnpm test:e2e
 ```
 
-All five must pass before merging. `test:e2e` comes last because it serves the
-build from the step before it. A green `test:run` on its own says nothing about
-layout, focus or announcements.
+The first four must pass locally. `test:e2e` comes last because it serves the
+build from the step before it: run the browser tests the change affects
+([Agent Guide §3.10](agent-guide.md#310-validate) says which), and CI runs the
+full suite in all three engines, which must be green before merging. A green
+`test:run` on its own says nothing about layout, focus or announcements.
 
 ## Stack
 

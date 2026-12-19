@@ -1,12 +1,10 @@
 # Tool Catalog
 
-This is the current public tool inventory in the repo. It is useful both as a product snapshot and as a quick check when editing navigation, SEO coverage, or homepage ordering.
+The public tools by category, what makes a good tool here, and what SuperTools will not do. The source of truth for routes is [`src/lib/tools.ts`](../src/lib/tools.ts); keep this list in step with it.
 
 ## Product Direction
 
-SuperTools is trying to be a dependable toolkit for everyday developer tasks, not an endless warehouse of loosely maintained utilities.
-
-The rough product goals are:
+A dependable toolkit for everyday developer tasks, not a warehouse of loosely maintained utilities. The goals:
 
 - fast local processing
 - trustworthy defaults
@@ -19,7 +17,7 @@ The rough product goals are:
 
 ## Routes by Category
 
-Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route's folder is historical and does not always match its category — the Lorem Ipsum generator lives under `/tools/text/`, and the crypto tools under `/tools/encode/`. The source of truth is [`src/lib/tools.ts`](../src/lib/tools.ts).
+Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route's folder is historical and does not always match its category — the Lorem Ipsum generator lives under `/tools/text/`, and the crypto tools under `/tools/encode/`.
 
 ### Generators (`/tools/category/generators`)
 

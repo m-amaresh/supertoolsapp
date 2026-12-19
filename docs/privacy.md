@@ -1,26 +1,51 @@
 # Privacy and Data Handling
 
-Privacy is a product feature in SuperTools, not a marketing footnote. This page explains what that means in concrete terms.
+What SuperTools does with your data, in concrete terms: what stays in the
+browser, what the tools hold and wipe, what is stored, and what analytics
+may receive.
 
 ## Core Promise
 
-For normal tool usage, SuperTools is designed so the content you provide is processed locally in the browser rather than being sent to a backend service for transformation.
+The content you give a tool is processed in your browser, not sent to a
+server to be transformed. That covers:
 
-Examples include:
-
-- pasted text
+- pasted text, and JSON, YAML, CSV and diff input
 - uploaded files handled by local tools
-- JSON, YAML, CSV, and diff input
-- tokens, secrets, ciphertext, and passphrases, including TOTP (2FA) secrets (the TOTP field and its codes are cleared when the page is left, including into the back/forward cache)
-- generated passwords, passphrases, UUIDs and Nano IDs (the passphrase wordlist is a script chunk served from this origin, fetched when Passphrase mode is first chosen; which words you get is never sent anywhere)
-- generated ML-KEM key pairs: the private key is not rendered until Reveal, has no Copy button, leaves the page only through an explicit Download, and the tool zeroes the private key bytes it holds and drops the keys on Clear both, a new Generate or leaving the page, including when the browser keeps the page for Back; ML-KEM shared secrets, and the private key Load sample key pair makes in Encapsulate & Decapsulate, are likewise hidden until Reveal; secrets are zeroed when replaced or left, a pasted private key is decoded only to check or use it and its bytes zeroed straight after, and a private key pasted into the public key or ciphertext field is named as one and that field emptied when the page is left. A web page cannot wipe text: what is in a field, strings JavaScript makes from it, downloaded files and other copies the browser keeps
-- the ML-KEM key exchange simulator's throwaway keys and secrets: both shared secrets are shown so they can be compared, Alice's private key stays hidden until Reveal and has no Copy button, and starting over, changing the parameter set or leaving the page zeroes the key and secret bytes the tool holds
-- generated ML-DSA and SLH-DSA key pairs, handled like ML-KEM key pairs: the private key is not rendered until Reveal, has no Copy button, leaves the page only through an explicit Download, and is zeroed on Clear both, a new Generate or leaving the page. Keys are made in a Web Worker in the same tab, and their bytes are moved to the page rather than copied
-- messages, files, keys and signatures in PQC Sign & Verify: a pasted private key is decoded as it is typed only to check its length, and those bytes are zeroed at once; to sign it is decoded again, transferred to the signing worker and zeroed there once the signature exists; the private key from Load sample key pair stays hidden until Reveal, and leaving the page clears the private key field
-- X-Wing keys and secrets, handled as in ML-KEM Encapsulate & Decapsulate: shared secrets and a sample private key are hidden until Reveal, secret bytes are zeroed after use, and leaving the page drops the private key, the results, and a private key pasted into the wrong field
-- keys, certificates and other DER decoded by the ASN.1 / DER Decoder, which parses them in the page; a pasted private key is shown in full, as text the page cannot wipe
-- ACVP vector and result files checked by the NIST ACVP Test Vector Validator, read and compared in a Web Worker in the tab
-- PDF files, the passwords used to unlock or protect them, and the documents merged or split
+- tokens, secrets, ciphertext and passphrases, including TOTP (2FA) secrets
+  (the TOTP field and its codes are cleared when you leave the page,
+  including into the back/forward cache)
+- generated passwords, passphrases, UUIDs and Nano IDs (the passphrase
+  wordlist is a script chunk from this origin, fetched when Passphrase mode
+  is first chosen; which words you get is never sent anywhere)
+- keys, certificates and other DER decoded by the ASN.1 / DER Decoder, which
+  parses them in the page; a pasted private key is shown in full, as text the
+  page cannot wipe
+- ACVP vector and result files checked by the NIST ACVP Test Vector
+  Validator, read and compared in a Web Worker in the tab
+- PDF files, the passwords used to unlock or protect them, and the documents
+  merged or split
+- post-quantum keys and secrets, handled as below
+
+### Post-quantum keys and secrets
+
+A private key the tools generate has no Copy button. In the key generators
+it leaves the page only through an explicit Download; the simulator offers
+no download at all. "Leaving the page" includes the browser keeping it for
+Back.
+
+| Tool                             | Hidden until Reveal                                                                          | Zeroed or dropped                                                                                                                                                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ML-KEM Key Generator             | The private key                                                                              | The private key bytes are zeroed and the keys dropped on Clear both, a new Generate or leaving the page                                                                                                                                                       |
+| ML-KEM Encapsulate & Decapsulate | Shared secrets; the private key Load sample key pair makes                                   | Secrets are zeroed when replaced or on leaving. A pasted private key is decoded only to check or use it, and its bytes zeroed straight after. A private key pasted into the public key or ciphertext field is named as one, and that field emptied on leaving |
+| ML-KEM Key Exchange Simulator    | Alice's private key. Both shared secrets are shown, so they can be compared (throwaway keys) | Key and secret bytes are zeroed on Start Over, a parameter-set change or leaving                                                                                                                                                                              |
+| ML-DSA & SLH-DSA Key Generator   | The private key                                                                              | Zeroed on Clear both, a new Generate or leaving. Keys are made in a Web Worker in the same tab, and their bytes moved to the page rather than copied                                                                                                          |
+| PQC Sign & Verify                | The private key Load sample key pair makes                                                   | A pasted private key is decoded as typed only to check its length, and those bytes zeroed at once; to sign it is decoded again, transferred to the signing worker and zeroed there once the signature exists. Leaving clears the private key field            |
+| X-Wing                           | Shared secrets; a sample private key                                                         | Secret bytes are zeroed after use. Leaving drops the private key, the results, and a private key pasted into the wrong field                                                                                                                                  |
+
+Zeroing covers the bytes a tool holds. A web page cannot wipe text: what is
+in a field, strings JavaScript makes from it, downloaded files and other
+copies the browser keeps stay until the browser discards them, so close the
+tab when done.
 
 ## What This Promise Does Mean
 
@@ -172,8 +197,6 @@ SuperTools keeps browser-stored state minimal. In practice that means:
 
 and, only if you accept analytics, Google Analytics' own cookies. Tool input is
 never stored — it lives in page memory and is gone when you close the tab.
-
-That does not change the privacy model, but it is still worth being explicit about what the app stores locally.
 
 ## Contributor Rules
 
