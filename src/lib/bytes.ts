@@ -41,6 +41,13 @@ export function textToBytes(
   encoding: ByteTextEncoding,
 ): Uint8Array {
   if (encoding === "utf8") {
+    // TextEncoder would silently write U+FFFD (EF BF BD) for a lone
+    // surrogate, so the bytes would not be the text that was entered.
+    if (!input.isWellFormed()) {
+      throw new Error(
+        "Text contains an unpaired surrogate character, which UTF-8 cannot encode.",
+      );
+    }
     return new TextEncoder().encode(input);
   }
   if (encoding === "latin1") {

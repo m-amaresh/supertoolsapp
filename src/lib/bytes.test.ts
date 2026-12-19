@@ -20,3 +20,17 @@ describe("byte conversions", () => {
     );
   });
 });
+
+describe("textToBytes: text UTF-8 cannot encode", () => {
+  it("refuses a lone surrogate instead of writing U+FFFD", () => {
+    for (const input of ["a\uD800b", "\uDC00", "x\uD83D"]) {
+      expect(() => textToBytes(input, "utf8")).toThrow(
+        "Text contains an unpaired surrogate character, which UTF-8 cannot encode.",
+      );
+    }
+  });
+
+  it("still encodes a properly paired surrogate", () => {
+    expect(bytesToHex(textToBytes("\u{1F600}", "utf8"))).toBe("f09f9880");
+  });
+});

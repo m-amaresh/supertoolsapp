@@ -5,7 +5,11 @@ import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved
 import { useCallback, useMemo, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
-import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
+import {
+  SegmentedControl,
+  ToolbarGroup,
+  ToolbarSelect,
+} from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
 import {
   ToolAction,
@@ -30,6 +34,7 @@ import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   ESCAPE_MODE_LABELS,
+  EscapeError,
   type EscapeMode,
   escapeString,
   unescapeString,
@@ -43,7 +48,9 @@ const modeOptions = [
   { value: "regex", label: "Regex" },
 ];
 
-const directionOptions = [
+type Direction = "escape" | "unescape";
+
+const directionOptions: { value: Direction; label: string }[] = [
   { value: "escape", label: "Escape" },
   { value: "unescape", label: "Unescape" },
 ];
@@ -52,15 +59,29 @@ export default function StringEscape() {
   const [{ input }, { setInput, handleClear }] = useToolState();
 
   const [mode, setMode] = useState<EscapeMode>("html");
-  const [direction, setDirection] = useState<"escape" | "unescape">("escape");
+  const [direction, setDirection] = useState<Direction>("escape");
 
   const oversized = input.length > MAX_INPUT_SIZE;
 
-  const output = useMemo(() => {
-    if (!input || oversized) return "";
-    return direction === "escape"
-      ? escapeString(input, mode)
-      : unescapeString(input, mode);
+  // Input the mode cannot handle (a lone surrogate for URL, a malformed
+  // escape) is reported in the status stack rather than thrown.
+  const { output, error } = useMemo((): {
+    output: string;
+    error: string | null;
+  } => {
+    if (!input || oversized) return { output: "", error: null };
+    try {
+      return {
+        output:
+          direction === "escape"
+            ? escapeString(input, mode)
+            : unescapeString(input, mode),
+        error: null,
+      };
+    } catch (e) {
+      if (e instanceof EscapeError) return { output: "", error: e.message };
+      throw e;
+    }
   }, [direction, input, mode, oversized]);
 
   const announcement = useAnnouncement(
@@ -97,11 +118,11 @@ export default function StringEscape() {
                   options={modeOptions}
                 />
               </ToolbarGroup>
-              <ToolbarGroup label="Direction" htmlFor="escape-direction">
-                <ToolbarSelect
-                  id="escape-direction"
+              <ToolbarGroup label="Direction">
+                <SegmentedControl
                   value={direction}
-                  onChange={(v) => setDirection(v as "escape" | "unescape")}
+                  onChange={setDirection}
+                  ariaLabel="Direction"
                   options={directionOptions}
                 />
               </ToolbarGroup>
@@ -122,6 +143,11 @@ export default function StringEscape() {
               <span>
                 Input exceeds 1MB — processing disabled to prevent UI freezing.
               </span>
+            </AlertBox>
+          )}
+          {error && (
+            <AlertBox variant="error">
+              <span>{error}</span>
             </AlertBox>
           )}
         </ToolStatusStack>

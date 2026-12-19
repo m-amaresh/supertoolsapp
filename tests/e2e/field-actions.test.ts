@@ -264,6 +264,39 @@ describe("field actions", () => {
     expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
   });
 
+  it("shows an Escape error, not the error page, for a lone surrogate in URL mode", async () => {
+    await open("/tools/encode/escape");
+    await page.click("#escape-mode");
+    await page.getByRole("option", { name: "JSON" }).click();
+    await page.getByRole("radio", { name: "Unescape" }).click();
+    await page.locator("#escape-input").fill("x\\ud83dy");
+    await expect.poll(() => page.inputValue("#escape-output")).not.toBe("");
+    await page.getByRole("button", { name: "Swap" }).click();
+    expect(
+      await page.evaluate(() =>
+        (
+          document.querySelector("#escape-input") as HTMLTextAreaElement
+        ).value.isWellFormed(),
+      ),
+    ).toBe(false);
+    await page.click("#escape-mode");
+    await page.getByRole("option", { name: "URL (Percent)" }).click();
+    await expect
+      .poll(() =>
+        page
+          .getByRole("alert")
+          .filter({ hasText: "Text contains an unpaired surrogate character" })
+          .count(),
+      )
+      .toBe(1);
+    expect(await page.getByText("Something went wrong").count()).toBe(0);
+    expect(
+      await page
+        .getByRole("radio", { name: "Escape", exact: true })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
   it("keeps split editors level when one header wraps", async () => {
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });

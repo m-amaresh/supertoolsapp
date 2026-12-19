@@ -1189,7 +1189,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can escaped strings be reversed?",
         answer:
-          "Yes. Unescape mode is available for all supported formats to convert escaped strings back to their original form.",
+          "Yes. Unescape converts escaped text back in every mode. HTML decodes numeric references (&#60; and &#x3C;), the five entities Escape writes and common named ones such as &nbsp;, &apos;, &copy; and &mdash;; other names are left as written. A malformed percent sequence or an invalid JSON escape such as \\x41 is reported as an error instead of being passed through unchanged, and URL escaping refuses text with an unpaired surrogate, which UTF-8 cannot represent.",
       },
       {
         question: "When should I use HTML escaping?",
