@@ -69,7 +69,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/asn1": "2026-12-18",
   "/tools/pqc/acvp-validator": "2026-12-19",
   "/tools/pqc/ml-kem-keygen": "2026-12-17",
-  "/tools/text/case": "2026-12-15",
+  "/tools/text/case": "2026-12-19",
   "/tools/text/diff": "2026-12-15",
   "/tools/text/lorem": "2026-12-15",
   "/tools/text/regex": "2026-12-15",

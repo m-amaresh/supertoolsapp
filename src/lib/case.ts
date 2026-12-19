@@ -25,14 +25,17 @@ export const caseOptions: CaseOption[] = [
   { value: "title", label: "Title Case", example: "My Variable Name" },
 ];
 
-// Split input into words by detecting boundaries in any naming convention.
-// 1. Insert a split before uppercase after lowercase/digit (camelCase → camel Case)
-// 2. Insert a split inside runs of capitals (XMLParser → XML Parser)
+// Split input into words by detecting boundaries in any naming convention,
+// in any script with case (Latin with accents, Greek, Cyrillic, Deseret…):
+// 1. Split before an uppercase letter after a lowercase letter or digit
+//    (camelCase → camel Case, caféPrice → café Price). Combining marks
+//    stay with the letter they follow.
+// 2. Split inside runs of capitals (XMLParser → XML Parser)
 // 3. Treat common separators (_-./\) as word boundaries
 function splitIntoWords(input: string): string[] {
   return input
-    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replace(/([\p{Ll}\p{N}]\p{M}*)(\p{Lu})/gu, "$1 $2")
+    .replace(/(\p{Lu}\p{M}*)(\p{Lu}\p{M}*\p{Ll})/gu, "$1 $2")
     .replace(/[_\-./\\]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -40,8 +43,12 @@ function splitIntoWords(input: string): string[] {
     .filter((w) => w.length > 0);
 }
 
+// Uppercase the first code point, not the first UTF-16 unit, so a letter
+// outside the Basic Multilingual Plane (𐐨 → 𐐀) is capitalized too.
 function capitalize(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  if (!word) return word;
+  const first = String.fromCodePoint(word.codePointAt(0) ?? 0);
+  return first.toUpperCase() + word.slice(first.length).toLowerCase();
 }
 
 function convertCase(input: string, targetCase: CaseType): string {
