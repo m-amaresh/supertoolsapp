@@ -1,7 +1,8 @@
 "use client";
 
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
@@ -94,6 +95,29 @@ export default function TotpGenerator() {
     [input, parsed, secret],
   );
   const key = decoded?.ok ? decoded.key : null;
+
+  // A replaced key is zeroed. Zeroing in the effect's own cleanup would
+  // also run on React's development re-mount and leave a zeroed key in use,
+  // so the previous key is wiped when the next one arrives, and on unmount
+  // only once no re-mount followed. Web Crypto copies the key when it is
+  // imported, so a computation already started is unaffected. The text in
+  // the field is a string, which a page cannot wipe.
+  const keyRef = useRef<Uint8Array | null>(null);
+  useEffect(() => {
+    const previous = keyRef.current;
+    if (previous && previous !== key) previous.fill(0);
+    keyRef.current = key;
+  }, [key]);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      queueMicrotask(() => {
+        if (!mountedRef.current) keyRef.current?.fill(0);
+      });
+    };
+  }, []);
   const inputError =
     parsed && !parsed.ok
       ? parsed.message
@@ -191,7 +215,28 @@ export default function TotpGenerator() {
     shown ? `${shown.counter}|${shown.current}` : "",
   );
 
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, update);
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, update);
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Drop the secret, its codes and their
+  // announcement before the page is frozen, synchronously, so Back shows an
+  // empty field. The settings are the user's and stay.
+  useEffect(() => {
+    const onPageHide = () => {
+      cancelPaste();
+      keyRef.current?.fill(0);
+      flushSync(() => {
+        setInput("");
+        setComputed(null);
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [cancelPaste]);
 
   // Only the field: the options are the user's, even when a link set them.
   const clear = useCallback(() => setInput(""), []);
@@ -331,7 +376,7 @@ export default function TotpGenerator() {
             </ToolEmptyState>
           )
         )}
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion message={key ? announcement : ""} />
       </ToolCard>
 
       <ToolFootnote>

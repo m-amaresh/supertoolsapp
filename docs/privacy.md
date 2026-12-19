@@ -11,7 +11,7 @@ Examples include:
 - pasted text
 - uploaded files handled by local tools
 - JSON, YAML, CSV, and diff input
-- tokens, secrets, ciphertext, and passphrases, including TOTP (2FA) secrets
+- tokens, secrets, ciphertext, and passphrases, including TOTP (2FA) secrets (the TOTP field and its codes are cleared when the page is left, including into the back/forward cache)
 - generated passwords, passphrases, UUIDs and Nano IDs (the passphrase wordlist is a script chunk served from this origin, fetched when Passphrase mode is first chosen; which words you get is never sent anywhere)
 - generated ML-KEM key pairs: the private key is not rendered until Reveal, has no Copy button, leaves the page only through an explicit Download, and the tool zeroes the private key bytes it holds and drops the keys on Clear both, a new Generate or leaving the page, including when the browser keeps the page for Back; ML-KEM shared secrets, and the private key Load sample key pair makes in Encapsulate & Decapsulate, are likewise hidden until Reveal; secrets are zeroed when replaced or left, a pasted private key is decoded only to check or use it and its bytes zeroed straight after, and a private key pasted into the public key or ciphertext field is named as one and that field emptied when the page is left. A web page cannot wipe text: what is in a field, strings JavaScript makes from it, downloaded files and other copies the browser keeps
 - the ML-KEM key exchange simulator's throwaway keys and secrets: both shared secrets are shown so they can be compared, Alice's private key stays hidden until Reveal and has no Copy button, and starting over, changing the parameter set or leaving the page zeroes the key and secret bytes the tool holds

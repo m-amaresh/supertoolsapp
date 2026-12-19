@@ -52,7 +52,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/jwt-verify": "2026-12-19",
   "/tools/encode/rsa": "2026-12-14",
   "/tools/encode/tls-cert": "2026-12-14",
-  "/tools/encode/totp": "2026-12-14",
+  "/tools/encode/totp": "2026-12-19",
   "/tools/encode/url": "2026-12-15",
   "/tools/encode/url-parser": "2026-12-15",
   "/tools/ids/password": "2026-12-15",

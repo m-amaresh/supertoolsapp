@@ -233,4 +233,39 @@ describe("totp", () => {
     }, RFC_SECRET);
     await expect.poll(() => secret().inputValue()).toBe(RFC_SECRET);
   });
+
+  it("drops the secret, codes and announcement when the page is hidden for the back/forward cache", async () => {
+    await secret().fill(RFC_SECRET);
+    await expectCode("287 082");
+    const live = page.locator('[data-slot="card"] [aria-live="polite"]');
+    // The announcement waits 300 ms; stay inside the same time step.
+    await page.clock.runFor(400);
+    await expect.poll(() => live.textContent()).toMatch(/Code/);
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    expect(await secret().inputValue()).toBe("");
+    expect(await code().count()).toBe(0);
+    expect(await live.textContent()).toBe("");
+    expect((await page.content()).includes(RFC_SECRET)).toBe(false);
+    expect(pageErrors).toEqual([]);
+  });
+
+  it("drops a paste still pending when the page is hidden", async () => {
+    await page.getByRole("button", { name: "Paste" }).click();
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    await page.evaluate((text) => {
+      (
+        window as unknown as { __control: { paste: (t: string) => void } }
+      ).__control.paste(text);
+    }, RFC_SECRET);
+    await page.waitForTimeout(100);
+    expect(await secret().inputValue()).toBe("");
+  });
 });

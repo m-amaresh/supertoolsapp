@@ -2494,7 +2494,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is it safe to paste my 2FA secret here?",
         answer:
-          "The secret stays in this browser tab: it is not saved, logged or sent anywhere, and the page works without a server. But anyone with the secret can generate your codes, so treat it like a password and do not paste a real secret on a shared or untrusted computer.",
+          "The secret stays in this browser tab: it is not saved, logged or sent anywhere, and the page works without a server. Leaving the page clears the field and its codes, including when the browser keeps the page for the Back button, and the decoded key bytes are zeroed when replaced. But anyone with the secret can generate your codes, so treat it like a password and do not paste a real secret on a shared or untrusted computer.",
       },
       {
         question: "What is an otpauth:// link?",
