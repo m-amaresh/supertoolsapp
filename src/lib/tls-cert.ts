@@ -1,4 +1,5 @@
 import { base64ToBytes, bytesToHex, sha256 } from "./bytes";
+import { decodePemBody, pemBlocks } from "./pem";
 
 interface Asn1Node {
   tagClass: number;
@@ -515,16 +516,10 @@ function parsePemBlocks(
   input: string,
 ): Array<{ label: string; der: Uint8Array }> {
   const matches: Array<{ label: string; der: Uint8Array }> = [];
-  const regex = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]+?)-----END \1-----/g;
-
-  for (;;) {
-    const match = regex.exec(input);
-    if (!match) break;
-    const label = match[1].trim();
-    const body = match[2].replace(/\s+/g, "");
-    if (!body) continue;
+  for (const { label, body } of pemBlocks(input)) {
+    if (!body.trim()) continue;
     if (!label.includes("CERTIFICATE")) continue;
-    matches.push({ label, der: base64ToBytes(body) });
+    matches.push({ label, der: decodePemBody(body, label) });
   }
 
   if (matches.length > 0) {

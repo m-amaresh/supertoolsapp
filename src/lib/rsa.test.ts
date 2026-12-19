@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bytesToBase64 } from "./bytes";
-import { signRsaSha256, verifyRsaSha256 } from "./rsa";
+import { parsePem, signRsaSha256, verifyRsaSha256 } from "./rsa";
 
 function derToPem(label: string, der: Uint8Array): string {
   const b64 = bytesToBase64(der);
@@ -73,5 +73,29 @@ describe("rsa", () => {
     const ok = await verifyRsaSha256("tampered", signature, publicPem);
 
     expect(ok).toBe(false);
+  });
+});
+
+describe("parsePem", () => {
+  const body = Buffer.from(
+    Uint8Array.from({ length: 48 }, (_, i) => i),
+  ).toString("base64");
+
+  it("reads CRLF line endings and indented lines", () => {
+    const pem = `-----BEGIN PRIVATE KEY-----\r\n  ${body.slice(0, 32)}\r\n  ${body.slice(32)}\r\n-----END PRIVATE KEY-----\r\n`;
+    expect(parsePem(pem)).toEqual({
+      label: "PRIVATE KEY",
+      der: Uint8Array.from({ length: 48 }, (_, i) => i),
+    });
+  });
+
+  it("names the block when its Base64 is broken, not the browser's atob", () => {
+    expect(() =>
+      parsePem("-----BEGIN PRIVATE KEY-----\nAB!D\n-----END PRIVATE KEY-----"),
+    ).toThrow("The PRIVATE KEY block is not valid Base64.");
+  });
+
+  it("still says when there is no PEM block", () => {
+    expect(() => parsePem("not a key")).toThrow("Invalid PEM format");
   });
 });

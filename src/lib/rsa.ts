@@ -9,6 +9,7 @@ import {
   textToBytes,
   toArrayBuffer,
 } from "./bytes";
+import { decodePemBody, pemBlocks } from "./pem";
 
 export type RsaSignatureEncoding = "base64" | "base64url" | "hex";
 
@@ -27,28 +28,13 @@ function requireSubtle() {
   return subtle;
 }
 
-// Extract the label and DER-encoded bytes from a PEM block.
+// Extract the label and DER-encoded bytes from the first PEM block.
 export function parsePem(pem: string): { label: string; der: Uint8Array } {
-  const trimmed = pem.trim();
-  const match = trimmed.match(
-    /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]+?)-----END \1-----/,
-  );
-
-  if (!match) {
+  const [first] = pemBlocks(pem);
+  if (!first) {
     throw new Error("Invalid PEM format");
   }
-
-  const label = match[1];
-  const base64Body = match[2].replace(/\s+/g, "");
-
-  if (!base64Body) {
-    throw new Error("PEM body is empty");
-  }
-
-  return {
-    label,
-    der: base64ToBytes(base64Body),
-  };
+  return { label: first.label, der: decodePemBody(first.body, first.label) };
 }
 
 async function importRsaPrivateKeyFromPem(pem: string): Promise<CryptoKey> {

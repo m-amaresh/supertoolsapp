@@ -1,4 +1,5 @@
 import { base64ToBytes, bytesToHex } from "./bytes";
+import { pemBlocks } from "./pem";
 
 /**
  * ASN.1 DER decoding for inspecting keys, certificates and other
@@ -512,8 +513,6 @@ export interface Asn1Input {
   blocks?: number;
 }
 
-const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
-
 function strictBase64(text: string, what: string): Uint8Array {
   const compact = text.replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(compact) || compact.length % 4 !== 0) {
@@ -531,17 +530,14 @@ export function decodeAsn1Text(text: string): Asn1Input {
   const trimmed = text.trim();
   if (!trimmed) throw new Asn1Error("Nothing to decode", 0);
   if (trimmed.includes("-----BEGIN ")) {
-    const blocks = [...trimmed.matchAll(PEM_BLOCK)];
+    // pemBlocks also drops RFC 1421 headers (Proc-Type and the like).
+    const blocks = pemBlocks(trimmed);
     if (blocks.length === 0) {
       throw new Asn1Error("A PEM block has no matching END line", 0);
     }
-    const [, label, body] = blocks[0];
-    // Skip RFC 1421 headers (Proc-Type and the like) before the Base64.
-    const base64 = body.replace(/^[\s\S]*?\n\s*\n/, (headers) =>
-      headers.includes(":") ? "" : headers,
-    );
+    const { label, body } = blocks[0];
     return {
-      bytes: strictBase64(base64, `The ${label} block`),
+      bytes: strictBase64(body, `The ${label} block`),
       format: "pem",
       label,
       blocks: blocks.length,

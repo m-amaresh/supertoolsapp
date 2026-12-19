@@ -64,3 +64,20 @@ describe("inspectTlsCertificates: bounds and dates", () => {
     );
   });
 });
+
+describe("inspectTlsCertificates: PEM text", () => {
+  it("reads a certificate with CRLF line endings", async () => {
+    const [cert] = await inspectTlsCertificates(
+      fixture("p256").replace(/\n/g, "\r\n"),
+    );
+    expect(cert.publicKeyAlgorithm).toBe("ecPublicKey");
+  });
+
+  it("names the block when its Base64 is broken", async () => {
+    await expect(
+      inspectTlsCertificates(
+        "-----BEGIN CERTIFICATE-----\nAB!D\n-----END CERTIFICATE-----",
+      ),
+    ).rejects.toThrow("The CERTIFICATE block is not valid Base64.");
+  });
+});
