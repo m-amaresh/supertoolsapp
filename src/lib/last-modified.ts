@@ -59,7 +59,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/ids/qrcode": "2026-12-15",
   "/tools/pdf/flatten": "2026-12-14",
   "/tools/pdf/page-numbers": "2026-12-14",
-  "/tools/pdf/split": "2026-12-15",
+  "/tools/pdf/split": "2026-12-19",
   "/tools/pdf/watermark": "2026-12-14",
   "/tools/pqc/ml-kem-encapsulation": "2026-12-18",
   "/tools/pqc/ml-kem-key-exchange": "2026-12-18",

@@ -33,6 +33,12 @@ export const MAX_SPLIT_OUTPUTS = 200;
 
 /** Largest chunk size worth offering; beyond this, extract is the better tool. */
 export const MAX_CHUNK_SIZE = 1000;
+/**
+ * Pages one range may list beyond the document's own page count, counting
+ * repeats and exclusions: "1-z" repeated a few hundred times would otherwise
+ * build millions of entries on the page's thread before anything checks.
+ */
+export const MAX_RANGE_PAGES = 100_000;
 
 export type PdfSplitMode = "extract" | "chunks";
 
@@ -151,6 +157,10 @@ export function parsePageRange(
   const selected: number[] = [];
   // Pages of the latest inclusion, which any following exclusions trim.
   let group: number[] = [];
+  // Each term is sized before it is expanded, so the work stays bounded.
+  // A pass over the whole document ("1-z") always fits, with room to spare.
+  const budget = totalPages + MAX_RANGE_PAGES;
+  let listed = 0;
 
   for (const [index, term] of terms.entries()) {
     if (term.length === 0) {
@@ -169,6 +179,16 @@ export function parsePageRange(
     }
 
     const body = isExclusion ? term.slice(1) : term;
+    const size = termSize(body, totalPages);
+    if (size !== null) {
+      listed += size;
+      if (listed > budget) {
+        return fail(
+          "bad-range",
+          `That range lists more than ${budget.toLocaleString("en-US")} pages, counting repeats and exclusions. Use fewer or shorter ranges.`,
+        );
+      }
+    }
     const resolved = resolveTerm(body, totalPages);
     if (!resolved.ok) return fail("bad-range", resolved.message);
 
@@ -196,6 +216,21 @@ export function parsePageRange(
 // stack on very long documents (1-z on ~150k pages), so append in a loop.
 function appendPages(target: number[], pages: number[]): void {
   for (const page of pages) target.push(page);
+}
+
+/**
+ * How many pages a term names, without listing them; null when the term is
+ * invalid, which resolveTerm then reports.
+ */
+function termSize(term: string, totalPages: number): number | null {
+  const parts = term.split("-");
+  if (parts.length > 2) return null;
+  const from = resolvePage(parts[0], totalPages);
+  if (!from.ok) return null;
+  if (parts.length === 1) return 1;
+  const to = resolvePage(parts[1], totalPages);
+  if (!to.ok) return null;
+  return Math.abs(to.page - from.page) + 1;
 }
 
 /** Expand one comma-free term into the pages it names. */

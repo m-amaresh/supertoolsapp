@@ -1983,7 +1983,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What page ranges can I use?",
         answer:
-          "A single page (5), a range (2-6), or a comma-separated list (1,3,5). Use z for the last page and rN to count back from it, so 4-z means page four to the end and r2 is the second from last. Prefix a range with x to exclude it from the range just before it, as in 1-z,x3 for every page except the third. An exclusion cannot come first, because it would have nothing to subtract from.",
+          "A single page (5), a range (2-6), or a comma-separated list (1,3,5). Use z for the last page and rN to count back from it, so 4-z means page four to the end and r2 is the second from last. Prefix a range with x to exclude it from the range just before it, as in 1-z,x3 for every page except the third. An exclusion cannot come first, because it would have nothing to subtract from. A selection may list up to 100,000 pages more than the document has, counting repeats and exclusions, so the browser never stalls expanding it.",
       },
       {
         question: "Can I reorder pages while extracting?",

@@ -16,6 +16,7 @@ import {
   isNotEncrypted,
   MAX_CHUNK_SIZE,
   MAX_PDF_BYTES,
+  MAX_RANGE_PAGES,
   MAX_SPLIT_OUTPUTS,
   type PdfSplitWorkerResponse,
   parsePageCount,
@@ -628,5 +629,37 @@ describe("pdf-split: fast encryption detection", () => {
 
   it("says no for an empty chunk", () => {
     expect(declaresEncryption(new Uint8Array(0))).toBe(false);
+  });
+});
+
+describe("parsePageRange: bounded work", () => {
+  it("refuses a short spec that would list millions of pages", () => {
+    const spec = Array.from({ length: 500 }, () => "1-z").join(",");
+    expect(spec.length).toBeLessThan(2_000);
+    const started = performance.now();
+    const result = parsePageRange(spec, 2_000);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(result).toEqual({
+      ok: false,
+      code: "bad-range",
+      message: `That range lists more than ${(2_000 + MAX_RANGE_PAGES).toLocaleString("en-US")} pages, counting repeats and exclusions. Use fewer or shorter ranges.`,
+    });
+  });
+
+  it("counts exclusions against the same budget", () => {
+    const spec = `1-z,${Array.from({ length: 60 }, () => "x1-z").join(",")}`;
+    // 61 terms of 2,000 pages: 122,000, past 2,000 + 100,000.
+    const result = parsePageRange(spec, 2_000);
+    expect(!result.ok && result.message).toMatch(/lists more than/);
+  });
+
+  it("still takes every page of a very long document", () => {
+    const result = parsePageRange("1-z", 150_000);
+    expect(result.ok && result.pages.length).toBe(150_000);
+  });
+
+  it("still allows repeats within the budget", () => {
+    const result = parsePageRange("1-z,1-z", 5_000);
+    expect(result.ok && result.pages.length).toBe(10_000);
   });
 });
