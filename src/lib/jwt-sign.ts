@@ -6,6 +6,7 @@ import {
   hexToBytes,
   toArrayBuffer,
 } from "./bytes";
+import { parseJsonPreservingNumbers } from "./json";
 import { decodeJwt } from "./jwt";
 import { parsePem } from "./rsa";
 
@@ -163,11 +164,20 @@ function base64UrlEncodeText(text: string): string {
   return base64ToBase64Url(bytesToBase64(textEncoder.encode(text)));
 }
 
+/**
+ * Numbers keep their source text, so the signed bytes say exactly what was
+ * typed: 9007199254740993 and 1.10 are not rounded or rewritten. Claims this
+ * module reads (alg, kid, crit, b64) are strings, booleans or arrays.
+ */
 function parseJsonObject(text: string, what: string): Record<string, unknown> {
   let value: unknown;
   try {
-    value = JSON.parse(text);
+    value = parseJsonPreservingNumbers(text);
   } catch (e) {
+    // Not a SyntaxError: the browser cannot keep a number's exact text.
+    if (e instanceof Error && !(e instanceof SyntaxError)) {
+      throw new Error(`${what}: ${e.message}`);
+    }
     const detail = e instanceof Error ? `: ${e.message}` : "";
     throw new Error(`${what} is not valid JSON${detail}`);
   }

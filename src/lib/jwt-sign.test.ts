@@ -454,6 +454,23 @@ describe("jwt-sign token handling", () => {
     expect(tokenAlgorithm(token)).toBe("HS256");
   });
 
+  it("signs numeric claims exactly as typed", async () => {
+    const payload =
+      '{"id":9007199254740993,"sub":12345678901234567890,"amt":1.10,"x":1e2,"n":1e400}';
+    const { token } = await signJwt({
+      alg: "HS256",
+      header: '{"typ":"JWT","v":10000000000000000001}',
+      payload,
+      key: SECRET,
+    });
+    const [h, p] = token.split(".");
+    expect(Buffer.from(p, "base64url").toString()).toBe(payload);
+    expect(Buffer.from(h, "base64url").toString()).toBe(
+      '{"alg":"HS256","typ":"JWT","v":10000000000000000001}',
+    );
+    expect(nodeVerifyToken("HS256", token)).toBe(true);
+  });
+
   it("requires JSON objects for header and payload", async () => {
     const base = { alg: "HS256" as const, key: SECRET };
     await expect(

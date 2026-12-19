@@ -31,7 +31,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
-import { decodeJwt } from "@/lib/jwt";
+import { decodeJwt, msUntilExpiryChange } from "@/lib/jwt";
 import { toolName } from "@/lib/tools";
 
 const SAMPLE_HEADER = { alg: "HS256", typ: "JWT" };
@@ -63,10 +63,32 @@ export default function JwtDecoder() {
   }, []);
 
   const oversized = input.length > MAX_INPUT_SIZE;
+  // Set when the clock may have crossed the token's exp, so the verdict is
+  // recomputed with the current time, not the time of the last edit.
+  const [clockCheckedAt, setClockCheckedAt] = useState(0);
   const result = useMemo(
-    () => (oversized ? null : decodeJwt(input)),
-    [input, oversized],
+    () =>
+      oversized ? null : decodeJwt(input, Math.max(Date.now(), clockCheckedAt)),
+    [input, oversized, clockCheckedAt],
   );
+
+  const expiresAtMs = result?.expiresAt?.getTime() ?? null;
+  const isExpired = result?.isExpired ?? null;
+  useEffect(() => {
+    if (expiresAtMs === null || isExpired !== false) return;
+    const refresh = () => setClockCheckedAt(Date.now());
+    const wait = msUntilExpiryChange(new Date(expiresAtMs), Date.now());
+    const timer = setTimeout(refresh, wait ?? 0);
+    // Timers pause in background tabs; recheck when the tab is shown.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [expiresAtMs, isExpired]);
 
   const announcement = useAnnouncement(
     result?.decoded
@@ -129,9 +151,7 @@ export default function JwtDecoder() {
           {mounted && result?.decoded && result.isExpired !== null && (
             <AlertBox variant={result.isExpired ? "error" : "success"}>
               <span>
-                {result.isExpired
-                  ? "Token is expired"
-                  : "Token is valid (not expired)"}
+                {result.isExpired ? "Token is expired" : "Token is not expired"}
                 {result.expiresAt &&
                   ` — expires ${formatDate(result.expiresAt)}`}
               </span>

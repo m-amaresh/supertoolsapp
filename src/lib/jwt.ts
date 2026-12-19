@@ -1,4 +1,5 @@
 import { base64ToBytes, base64UrlToBase64 } from "./bytes";
+import { checkJsonTree, parseJsonPreservingNumbers } from "./json";
 
 interface JwtDecoded {
   header: Record<string, unknown>;
@@ -35,6 +36,56 @@ function parseJsonObject(text: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** An error from checkJsonTree, which the decoder reports by name. */
+class TreeError extends Error {}
+
+/**
+ * The segment pretty-printed for display and Copy, with every number as the
+ * token wrote it (9007199254740993 and 1e400 stay exact). Bounded first: a
+ * small token can nest deeply enough to overflow JSON.stringify.
+ */
+function displayJson(text: string): string {
+  let preserved: unknown;
+  try {
+    preserved = parseJsonPreservingNumbers(text);
+  } catch (e) {
+    // The reviver walk recurses: a stack overflow means very deep nesting.
+    if (e instanceof RangeError) {
+      throw new TreeError("Nesting exceeds 256 levels.");
+    }
+    // No source-text JSON in this browser: show the text as it came.
+    return text;
+  }
+  try {
+    checkJsonTree(preserved, 2);
+  } catch (e) {
+    throw new TreeError(e instanceof Error ? e.message : "Invalid JSON");
+  }
+  return JSON.stringify(preserved, null, 2);
+}
+
+function segmentError(segment: "header" | "payload", e: unknown): string {
+  const base = `Failed to decode JWT ${segment}`;
+  if (!(e instanceof TreeError)) return base;
+  return `${base}: ${e.message.charAt(0).toLowerCase()}${e.message.slice(1)}`;
+}
+
+/** The longest wait setTimeout honours (2^31 - 1 ms). */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * Milliseconds until a token that is not yet expired becomes expired, so a
+ * page can update its verdict then; null when there is nothing to wait for.
+ */
+export function msUntilExpiryChange(
+  expiresAt: Date | null,
+  now: number,
+): number | null {
+  if (!expiresAt) return null;
+  const wait = expiresAt.getTime() - now;
+  return wait > 0 ? Math.min(wait, MAX_TIMER_MS) : null;
+}
+
 // A NumericDate (seconds since the epoch) as a Date, or null when the claim is
 // absent, not a number, or outside the range a Date can represent.
 function numericDate(value: unknown): Date | null {
@@ -45,7 +96,7 @@ function numericDate(value: unknown): Date | null {
 
 // Decode a JWT without signature verification (inspection only).
 // Strips a "Bearer " prefix if present. Extracts exp/iat/nbf timestamps.
-export function decodeJwt(token: string): JwtResult {
+export function decodeJwt(token: string, now = Date.now()): JwtResult {
   const empty: JwtResult = {
     decoded: null,
     error: null,
@@ -76,17 +127,19 @@ export function decodeJwt(token: string): JwtResult {
   let payloadRaw: string;
 
   try {
-    headerRaw = base64UrlDecode(headerB64);
-    header = parseJsonObject(headerRaw);
-  } catch {
-    return { ...empty, error: "Failed to decode JWT header" };
+    const text = base64UrlDecode(headerB64);
+    header = parseJsonObject(text);
+    headerRaw = displayJson(text);
+  } catch (e) {
+    return { ...empty, error: segmentError("header", e) };
   }
 
   try {
-    payloadRaw = base64UrlDecode(payloadB64);
-    payload = parseJsonObject(payloadRaw);
-  } catch {
-    return { ...empty, error: "Failed to decode JWT payload" };
+    const text = base64UrlDecode(payloadB64);
+    payload = parseJsonObject(text);
+    payloadRaw = displayJson(text);
+  } catch (e) {
+    return { ...empty, error: segmentError("payload", e) };
   }
 
   let isExpired: boolean | null = null;
@@ -95,7 +148,8 @@ export function decodeJwt(token: string): JwtResult {
   let notBefore: Date | null = null;
 
   expiresAt = numericDate(payload.exp);
-  if (expiresAt) isExpired = Date.now() > expiresAt.getTime();
+  // RFC 7519 §4.1.4: the token must not be accepted on or after exp.
+  if (expiresAt) isExpired = now >= expiresAt.getTime();
   issuedAt = numericDate(payload.iat);
   notBefore = numericDate(payload.nbf);
 
@@ -104,8 +158,8 @@ export function decodeJwt(token: string): JwtResult {
       header,
       payload,
       signature: signatureB64,
-      headerRaw: JSON.stringify(header, null, 2),
-      payloadRaw: JSON.stringify(payload, null, 2),
+      headerRaw,
+      payloadRaw,
     },
     error: null,
     isExpired,
