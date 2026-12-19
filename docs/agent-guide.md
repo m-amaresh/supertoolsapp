@@ -460,8 +460,17 @@ Reference implementations to copy from:
   allowlist. A new WASM worker needs its own file in `public/pdf/` so the scoped
   `'wasm-unsafe-eval'` CSP in `next.config.ts` covers it — never widen CSP for
   pages.
-- Anything that previews, renders or reads a PDF passes it through
-  `useCheckedPdf` first; pdf.js does not decide whether a file may be used.
+- Use `useCheckedPdf` before previewing, rendering or reading a PDF, with
+  two exceptions. In both, qpdf decides whether the operation is allowed.
+  - Merge uses `previewableFiles` to enforce per-file and total byte limits
+    before pdf.js opens covers or the viewer. At merge time qpdf rejects
+    files that require a password. Files that open freely with restrictions
+    can be merged. The tool reports the restrictions removed from the output.
+  - Split checks size and scans the first and last 8 KB for encryption hints.
+    On a hint, the qpdf count worker must clear the file before preview.
+    Otherwise pdf.js supplies the page count. If rendering fails for reasons
+    other than encryption, qpdf can count pages without a preview. Split
+    refuses protected files.
 - Scrub secrets from raw engine output (`redactQpdfSecrets`) before display.
 
 ---
