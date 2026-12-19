@@ -1315,7 +1315,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Which YAML features are supported?",
         answer:
-          "Nested mappings, arrays, multiline strings and ordinary aliases are supported. Conversion limits nesting to 256 levels and checks alias expansion. Cycles and non-finite numbers cannot be represented in JSON. Integer IDs retain their digits. Decimals and exponent notation use floating-point arithmetic, so quote them if you need exact precision.",
+          'Nested mappings, arrays, multiline strings and ordinary aliases are supported. Conversion limits nesting to 256 levels and checks alias expansion. Cycles and non-finite numbers cannot be represented in JSON. Sets (!!set), ordered maps (!!omap), binary (!!binary), lists or maps used as keys, and keys that would become the same JSON key (such as 1 and quoted "1") are refused with their line rather than converted with data missing. Integer IDs retain their digits. Decimals and exponent notation use floating-point arithmetic, so quote them if you need exact precision.',
       },
       {
         question: "Will YAML syntax errors be reported?",

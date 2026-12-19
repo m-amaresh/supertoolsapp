@@ -34,3 +34,65 @@ it("round-trips integer identifiers beyond Number precision as numbers", async (
     input,
   );
 });
+
+describe("YAML to JSON never drops data silently", () => {
+  it.each([
+    ["a: !!set {x: null, y: null}", /!!set .*line 1/],
+    ["a: !!omap [b: 1, c: 2]", /!!omap .*line 1/],
+    ["a: !!binary aGVsbG8=", /!!binary .*line 1/],
+  ])("refuses %j rather than writing {}", async (input, message) => {
+    const result = await convertYamlToJson(input, 0, false);
+    expect(result.output).toBeUndefined();
+    expect(result.error?.message).toMatch(message);
+    expect(result.error?.line).toBe(1);
+  });
+
+  it("refuses tagged collections when sorting too", async () => {
+    expect(
+      (await convertYamlToJson("a: !!set {x: null}", 0, true)).error,
+    ).toBeDefined();
+  });
+
+  it.each([
+    ['1: first\n"1": second', '"1"', 1, 2],
+    ['true: a\n"true": b', '"true"', 1, 2],
+    ['~: a\n"": b', '""', 1, 2],
+    ["&k x: 1\n*k : 2", '"x"', 1, 2],
+  ])(
+    "refuses keys %j that become the same JSON key",
+    async (input, key, first, second) => {
+      const result = await convertYamlToJson(input, 0, false);
+      expect(result.output).toBeUndefined();
+      expect(result.error?.message).toBe(
+        `Keys on lines ${first} and ${second} both become ${key} in JSON.`,
+      );
+      expect(result.error?.line).toBe(second);
+    },
+  );
+
+  it("refuses a list or map used as a key", async () => {
+    const result = await convertYamlToJson("? [a, b]\n: 1", 0, false);
+    expect(result.error?.message).toMatch(/JSON keys are strings/);
+    expect(result.error?.line).toBe(1);
+  });
+
+  it("still converts distinct keys, nested maps and !!pairs", async () => {
+    expect(
+      (await convertYamlToJson("1: a\n2: b\nn:\n  1: c", 0, false)).output,
+    ).toBe('{"1":"a","2":"b","n":{"1":"c"}}');
+    expect(
+      (await convertYamlToJson("a: !!pairs [b: 1, b: 2]", 0, false)).output,
+    ).toBe('{"a":[{"b":1},{"b":2}]}');
+  });
+
+  it("still reports a syntax error with its line", async () => {
+    const result = await convertYamlToJson("a: [1, 2\nb: 3", 0, false);
+    expect(result.error?.line).toBeGreaterThan(0);
+  });
+
+  it("refuses multiple documents as before", async () => {
+    expect(
+      (await convertYamlToJson("a: 1\n---\nb: 2", 0, false)).error,
+    ).toBeDefined();
+  });
+});
