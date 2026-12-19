@@ -60,7 +60,7 @@ describe("inspectTlsCertificates: bounds and dates", () => {
     }
     const pem = `-----BEGIN CERTIFICATE-----\n${Buffer.from(der).toString("base64")}\n-----END CERTIFICATE-----`;
     await expect(inspectTlsCertificates(pem)).rejects.toThrow(
-      /nested more than 64 levels deep/,
+      /Nested deeper than 64 levels/,
     );
   });
 });

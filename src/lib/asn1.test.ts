@@ -13,6 +13,7 @@ import {
   MAX_ASN1_NODES,
   OID_NAMES,
   parseDer,
+  readDerElement,
 } from "./asn1";
 
 const fromHex = (text: string) =>
@@ -347,5 +348,37 @@ describe("formatAsn1 summaries keep what the DER says", () => {
 
   it("keeps a leading U+FEFF in a UTF8String and shows it", () => {
     expect(summary("0c04efbbbf41")).toContain('"\\ufeffA"');
+  });
+});
+
+describe("readDerElement", () => {
+  // SEQUENCE { BIT STRING (00 + SEQUENCE { INTEGER 5 }) } then trailing bytes.
+  const bytes = Buffer.from("30080306003003020105ffff", "hex");
+
+  it("reads one element at an offset and leaves what follows", () => {
+    const node = readDerElement(bytes, 0);
+    expect(node.offset + node.headerLength + node.length).toBe(10);
+    expect(node.children?.map((c) => c.name)).toEqual(["BIT STRING"]);
+  });
+
+  it("reads plainly: no summaries, no DER guessed inside strings", () => {
+    const [bits] = readDerElement(bytes, 0).children ?? [];
+    expect(bits.value).toBeUndefined();
+    expect(bits.children).toBeUndefined();
+    // parseDer, for display, does both.
+    expect(() => parseDer(bytes)).toThrow(Asn1Error);
+    const [shown] = parseDer(bytes.subarray(0, 10)).nodes[0].children ?? [];
+    expect(shown.encapsulated).toBe(true);
+  });
+
+  it("is bounded like parseDer", () => {
+    // 70 SEQUENCEs, each holding the next, around a NULL.
+    let deep = Uint8Array.from([0x05, 0x00]);
+    for (let i = 0; i < 70; i++) {
+      const n = deep.length;
+      const length = n < 0x80 ? [n] : [0x81, n];
+      deep = Uint8Array.from([0x30, ...length, ...deep]);
+    }
+    expect(() => readDerElement(deep, 0)).toThrow(/Nested deeper than 64/);
   });
 });

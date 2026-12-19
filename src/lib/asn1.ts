@@ -308,6 +308,11 @@ interface ParseState {
   bytes: Uint8Array;
   nodes: number;
   warnings: string[];
+  /**
+   * Plain reading: no value summaries and no looking for DER inside BIT and
+   * OCTET STRINGs. For code that reads the fields itself (certificates).
+   */
+  plain?: boolean;
 }
 
 function readNode(
@@ -390,6 +395,7 @@ function readNode(
     node.children = readSequence(state, contentStart, contentEnd, depth + 1);
     return node;
   }
+  if (state.plain) return node;
   const content = bytes.subarray(contentStart, contentEnd);
   if (tagClass === "universal") {
     node.value = summarise(tagNumber, content, start);
@@ -460,6 +466,20 @@ function tryEncapsulated(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The one DER element that starts at `offset`, read plainly: its tag, length
+ * and children, without value summaries or guesses at DER nested inside
+ * strings. Bytes after the element are left alone. Bounded like parseDer
+ * (depth and element count). Throws `Asn1Error`.
+ */
+export function readDerElement(bytes: Uint8Array, offset = 0): Asn1Node {
+  if (offset >= bytes.length) {
+    throw new Asn1Error("No bytes to decode", offset);
+  }
+  const state: ParseState = { bytes, nodes: 0, warnings: [], plain: true };
+  return readNode(state, offset, bytes.length, 1);
 }
 
 export interface Asn1Parse {

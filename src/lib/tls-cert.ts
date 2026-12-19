@@ -1,3 +1,4 @@
+import { type Asn1Node as Asn1ReadNode, readDerElement } from "./asn1";
 import { base64ToBytes, bytesToHex, sha256 } from "./bytes";
 import { decodePemBody, pemBlocks } from "./pem";
 
@@ -89,90 +90,30 @@ function decodeString(tag: number, bytes: Uint8Array): string {
   return decodeAscii(bytes);
 }
 
-/** Deeper than any real certificate; bounds the recursion below. */
-const MAX_DER_DEPTH = 64;
+const TAG_CLASSES = ["universal", "application", "context", "private"];
 
-// Recursively parse one ASN.1 TLV (tag-length-value) node from DER-encoded data.
-// Constructed nodes (sequences, sets) have their children parsed inline, at
-// most MAX_DER_DEPTH levels deep, so crafted input cannot exhaust the stack.
-function parseAsn1Node(data: Uint8Array, offset: number, depth = 0): Asn1Node {
-  if (depth > MAX_DER_DEPTH) {
-    throw new Error(
-      `The certificate's DER is nested more than ${MAX_DER_DEPTH} levels deep.`,
-    );
-  }
-  if (offset >= data.length) {
-    throw new Error("Unexpected end of ASN.1 input");
-  }
-
-  const tagByte = data[offset];
-  const tagClass = (tagByte & 0xc0) >> 6;
-  const constructed = (tagByte & 0x20) === 0x20;
-
-  let tag = tagByte & 0x1f;
-  let cursor = offset + 1;
-
-  if (tag === 0x1f) {
-    tag = 0;
-    while (cursor < data.length) {
-      const b = data[cursor++];
-      tag = (tag << 7) | (b & 0x7f);
-      if ((b & 0x80) === 0) break;
-    }
-  }
-
-  if (cursor >= data.length) {
-    throw new Error("Invalid ASN.1 length");
-  }
-
-  let length = data[cursor++];
-  if ((length & 0x80) !== 0) {
-    const octets = length & 0x7f;
-    if (octets === 0 || octets > 4) {
-      throw new Error("Unsupported ASN.1 length encoding");
-    }
-    if (cursor + octets > data.length) {
-      throw new Error("Invalid ASN.1 length bytes");
-    }
-    length = 0;
-    for (let i = 0; i < octets; i++) {
-      length = (length << 8) | data[cursor++];
-    }
-  }
-
-  const headerLength = cursor - offset;
-  const valueStart = cursor;
-  const valueEnd = valueStart + length;
-  if (valueEnd > data.length) {
-    throw new Error("ASN.1 value exceeds input length");
-  }
-
-  const node: Asn1Node = {
-    tagClass,
-    tag,
-    constructed,
-    start: offset,
-    headerLength,
-    length,
+/** asn1.ts's node in the shape this module reads: numbers and offsets. */
+function toNode(node: Asn1ReadNode): Asn1Node {
+  const valueStart = node.offset + node.headerLength;
+  const valueEnd = valueStart + node.length;
+  return {
+    tagClass: TAG_CLASSES.indexOf(node.tagClass),
+    tag: node.tagNumber,
+    constructed: node.constructed,
+    start: node.offset,
+    headerLength: node.headerLength,
+    length: node.length,
     valueStart,
     valueEnd,
     end: valueEnd,
-    children: [],
+    children: node.constructed ? (node.children ?? []).map(toNode) : [],
   };
+}
 
-  if (constructed) {
-    let childOffset = valueStart;
-    while (childOffset < valueEnd) {
-      const child = parseAsn1Node(data, childOffset, depth + 1);
-      node.children.push(child);
-      if (child.end <= childOffset) {
-        throw new Error("Invalid ASN.1 child length");
-      }
-      childOffset = child.end;
-    }
-  }
-
-  return node;
+// One DER element at `offset`, with its children, read by the same bounded
+// parser as the ASN.1 / DER Decoder (64 levels, 10,000 elements).
+function parseAsn1Node(data: Uint8Array, offset: number): Asn1Node {
+  return toNode(readDerElement(data, offset));
 }
 
 // Decode a DER-encoded OID (X.690 §8.19). Every subidentifier, including the
