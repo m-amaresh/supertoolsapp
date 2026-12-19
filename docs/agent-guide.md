@@ -77,7 +77,8 @@ src/components/
 src/hooks/                       useToolState, useClipboard, useAnnouncement/
                                  useAnnouncer, useRunShortcut/useFocusResult,
                                  useLiveResult, useCodecTool,
-                                 usePdfDocument, useCheckedPdf, usePdfResult
+                                 usePdfDocument, useCheckedPdf, usePdfResult,
+                                 useWorkerRun, useWipeOnPageHide
 src/lib/                         Pure logic + tests; registry, SEO, search, analytics
 public/pdf/                      qpdf workers (plain JS, thin); engine copied at build
 public/pdfjs/                    pdf.js worker + data, copied at build
@@ -427,7 +428,9 @@ Reference implementations to copy from:
   shown only while it matches the inputs on screen.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`.
 - Heavy or untrusted computation (user regexes, WASM) goes in a Web Worker,
-  created per attempt and terminated when it answers.
+  created per attempt and terminated when it answers (`useWorkerRun`).
+- A tool holding a secret clears it on `pagehide` with `useWipeOnPageHide`, so
+  a page kept for Back shows none of it.
 - Blob URLs for downloads are revoked on Clear and unmount.
 
 ### 4.3 Files and PDFs

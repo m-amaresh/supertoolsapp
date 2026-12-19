@@ -153,6 +153,31 @@ Pair it with `PdfFileField` (the "PDF to …" header with Replace and Clear, the
 drop zone and the chosen file) and `ToolDownload` (the result row), which every
 single-PDF tool uses.
 
+### `useWorkerRun`
+
+File: [`src/hooks/useWorkerRun.ts`](../src/hooks/useWorkerRun.ts)
+
+One Web Worker per request. `start(create, request, transfer, handlers)` ends
+any earlier worker, creates a fresh one (a constructor that throws reaches
+`onFailure`, as does a load or send failure), sends the request and routes
+its messages to `onMessage`; return `"continue"` from it for a progress
+message. An answer from a replaced or cancelled worker goes to `onStale`
+instead, where key generators zero the private key it carries. `cancel()`
+ends the worker; so does unmount. Pass the worker as a factory,
+`() => new Worker(new URL("./x.worker.ts", import.meta.url))`, so the
+bundler still sees its URL. Busy state, messages and focus stay in the
+page. Used by ML-DSA keygen, the ACVP validator and Sign & Verify.
+
+### `useWipeOnPageHide`
+
+File: [`src/hooks/useWipeOnPageHide.ts`](../src/hooks/useWipeOnPageHide.ts)
+
+`useWipeOnPageHide(onLeave)` runs `onLeave` on `pagehide`, inside
+`flushSync`, so a page the browser keeps for Back (where unmount never runs)
+is frozen without the secrets `onLeave` zeroes and drops. The latest
+`onLeave` is called, so it reads the component's current state directly. Every
+tool that holds a secret uses it: TOTP and the six post-quantum pages.
+
 ### `useRunShortcut` and `useFocusResult`
 
 File: [`src/hooks/useRunShortcut.ts`](../src/hooks/useRunShortcut.ts)
