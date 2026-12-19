@@ -9,7 +9,7 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   title: "SuperTools | Privacy-First Browser Developer Tools",
   description:
-    "Use fast browser-based developer tools for encoding, formatting, cryptography, text processing, IDs, and time utilities with local processing.",
+    "Free developer tools that run in your browser: encoding, data formatting, cryptography, post-quantum crypto, PDFs, text, IDs, networking and time.",
   keywords: GLOBAL_KEYWORDS,
   alternates: {
     canonical: "/",

@@ -786,7 +786,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "encode-decode",
     heading: "Encode & Decode Tools",
     description:
-      "Encode and decode Base64, Base32, Base58, Hex, URL components, JWTs, and escaped strings. Everything runs client-side with no uploads.",
+      "Encode and decode Base64, Base32, Base58, Hex, URL components, JWTs, escaped strings and ASN.1 / DER. Everything runs client-side with no uploads.",
   },
   {
     name: "Crypto",
@@ -800,7 +800,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "post-quantum",
     heading: "Post-Quantum Cryptography Tools",
     description:
-      "Generate ML-KEM (FIPS 203, based on Kyber) key pairs, then encapsulate and decapsulate shared secrets for quantum-resistant key exchange, in your browser.",
+      "Make ML-KEM, ML-DSA and SLH-DSA keys, sign and verify, exchange keys with ML-KEM or X-Wing, and check NIST ACVP vectors, all in your browser.",
   },
   {
     name: "PDF",
@@ -839,13 +839,21 @@ export const toolCategories: ToolCategoryPage[] = [
   },
 ];
 
-export const sidebarToolGroups = toolCategories.map(({ name, slug }) => ({
-  name,
-  slug,
-  tools: toolDefinitions
-    .filter((tool) => tool.sidebarCategory === name)
-    .sort((a, b) => a.sidebarOrder - b.sidebarOrder),
-}));
+/**
+ * Each category's tools in sidebar order. A tool that is not `available`
+ * is left out, so it appears in no navigation until its page is complete.
+ */
+export function groupToolsForSidebar(definitions: ToolDefinition[]) {
+  return toolCategories.map(({ name, slug }) => ({
+    name,
+    slug,
+    tools: definitions
+      .filter((tool) => tool.available && tool.sidebarCategory === name)
+      .sort((a, b) => a.sidebarOrder - b.sidebarOrder),
+  }));
+}
+
+export const sidebarToolGroups = groupToolsForSidebar(toolDefinitions);
 
 export function categoryBySlug(slug: string): ToolCategoryPage | undefined {
   return toolCategories.find((category) => category.slug === slug);
@@ -856,9 +864,7 @@ export function slugForCategory(name: SidebarToolCategory): string {
 }
 
 export function toolsInCategory(name: SidebarToolCategory): ToolDefinition[] {
-  return (
-    sidebarToolGroups.find((group) => group.name === name)?.tools ?? []
-  ).filter((tool) => tool.available);
+  return sidebarToolGroups.find((group) => group.name === name)?.tools ?? [];
 }
 
 /** A tool's display name: the single source for its H1, cards and FAQ. */

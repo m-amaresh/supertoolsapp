@@ -22,13 +22,13 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-13";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-18",
+  "/": "2026-12-19",
   "/about": "2026-12-12",
-  "/privacy": "2026-12-12",
+  "/privacy": "2026-12-19",
   "/tools/category/generators": "2026-12-13",
-  "/tools/category/encode-decode": "2026-12-18",
+  "/tools/category/encode-decode": "2026-12-19",
   "/tools/category/crypto": "2026-12-13",
-  "/tools/category/post-quantum": "2026-12-18",
+  "/tools/category/post-quantum": "2026-12-19",
   "/tools/category/pdf": "2026-12-13",
   "/tools/category/data": "2026-12-13",
   "/tools/category/text": "2026-12-13",
@@ -58,7 +58,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/url": "2026-12-15",
   "/tools/encode/url-parser": "2026-12-15",
   "/tools/ids/password": "2026-12-15",
-  "/tools/ids/qrcode": "2026-12-15",
+  "/tools/ids/qrcode": "2026-12-18",
   "/tools/pdf/compare": "2026-12-19",
   "/tools/pdf/flatten": "2026-12-14",
   "/tools/pdf/metadata": "2026-12-19",

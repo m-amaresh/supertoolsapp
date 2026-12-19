@@ -145,41 +145,29 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
                 >
                   {category.tools.map((tool) => {
                     const isActive = pathname === tool.href;
-                    const isAvailable = tool.available;
 
                     return (
                       <li key={tool.href}>
-                        {isAvailable ? (
-                          <Link
-                            prefetch={false}
-                            href={tool.href}
-                            onClick={onClose}
-                            aria-current={isActive ? "page" : undefined}
-                            className={`flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-                              isActive
-                                ? // The bar carries the state: a tint alone is too
-                                  // close to the panel to see (WCAG 1.4.11).
-                                  "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-foreground bg-accent font-semibold text-accent-foreground"
-                                : "font-medium text-foreground hover:bg-accent"
-                            }`}
+                        <Link
+                          prefetch={false}
+                          href={tool.href}
+                          onClick={onClose}
+                          aria-current={isActive ? "page" : undefined}
+                          className={`flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                            isActive
+                              ? // The bar carries the state: a tint alone is too
+                                // close to the panel to see (WCAG 1.4.11).
+                                "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-foreground bg-accent font-semibold text-accent-foreground"
+                              : "font-medium text-foreground hover:bg-accent"
+                          }`}
+                        >
+                          <span
+                            className={isActive ? "opacity-100" : "opacity-90"}
                           >
-                            <span
-                              className={
-                                isActive ? "opacity-100" : "opacity-90"
-                              }
-                            >
-                              <ToolIcon icon={tool.icon} className="size-4" />
-                            </span>
-                            {tool.sidebarLabel}
-                          </Link>
-                        ) : (
-                          <span className="flex min-h-9 cursor-not-allowed items-center gap-3 rounded-md px-3 py-1.5 text-sm text-muted-foreground">
-                            <span className="opacity-65">
-                              <ToolIcon icon={tool.icon} className="size-4" />
-                            </span>
-                            {tool.sidebarLabel}
+                            <ToolIcon icon={tool.icon} className="size-4" />
                           </span>
-                        )}
+                          {tool.sidebarLabel}
+                        </Link>
                       </li>
                     );
                   })}

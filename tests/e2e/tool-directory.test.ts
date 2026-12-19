@@ -116,3 +116,37 @@ it("follows same-page URL changes and drops an unknown category", async () => {
     await server.stop();
   }
 }, 60_000);
+
+it("does not prefetch the footer's project pages", async () => {
+  const server = await startProductionServer();
+  try {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 900 },
+      });
+      await page.route("**/*.googletagmanager.com/**", (route) =>
+        route.abort(),
+      );
+      const requested: string[] = [];
+      page.on("request", (request) => {
+        requested.push(new URL(request.url()).pathname);
+      });
+      await page.goto(server.baseUrl, { waitUntil: "networkidle" });
+      // Prefetching starts when a link scrolls into view.
+      await page
+        .getByRole("navigation", { name: "About this site" })
+        .scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      expect(
+        requested.filter((path) =>
+          ["/about", "/privacy", "/cookies"].includes(path),
+        ),
+      ).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.stop();
+  }
+}, 60_000);

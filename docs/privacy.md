@@ -39,6 +39,11 @@ It does not mean the site is a sealed box with no network activity at all. Like 
 
 The important boundary is between serving the app and processing your payload.
 
+The directory search on the home page is not tool input. It is written into
+the address (`?q=`), so it appears in browser history and, like any address,
+reaches this site with the page requests that follow (as the request URL or a
+same-origin `Referer`). The privacy page says so beside the analytics notes.
+
 ## Telemetry
 
 ### Vercel Analytics and Speed Insights

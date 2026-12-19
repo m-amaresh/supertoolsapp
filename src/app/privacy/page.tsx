@@ -104,10 +104,12 @@ export default function PrivacyPage() {
               Vercel Analytics and Speed Insights record page views and
               performance timings without cookies. Web Analytics uses a
               temporary hash derived from the request to distinguish visitors.
-              Directory searches appear in the address bar and browser history.
-              Avoid entering private data there. These services run
-              independently of your Google Analytics cookie preference. Tool
-              input is not included in these measurements.
+              Directory searches appear in the address bar and browser history,
+              and, like any address, are sent to this site with the page
+              requests that follow. Tool input never is. Avoid entering private
+              data in the directory search. These services run independently of
+              your Google Analytics cookie preference. Tool input is not
+              included in these measurements.
             </p>
             {isAnalyticsConfigured() && (
               <>

@@ -246,10 +246,12 @@ with the versioned OG image. Non-tool pages use `createPageMetadata` directly.
 ### 3.7 Sitemap date
 
 Tool pages share `TOOL_PAGES_LAST_MODIFIED` in
-[`last-modified.ts`](../src/lib/last-modified.ts). A new tool also changes its
-category hub, which lists it: bump that category's date in
-`PAGE_LAST_MODIFIED` (and `/` if the home page content changes). Dates are
-`YYYY-MM-DD`, never in the future.
+[`last-modified.ts`](../src/lib/last-modified.ts). A tool whose page later
+changes visibly (copy, FAQ, behaviour, or what it produces, such as a new
+image encoder) gets its own entry in `PAGE_LAST_MODIFIED`, dated the day of
+that change. A new tool also changes its category hub, which lists it: bump
+that category's date in `PAGE_LAST_MODIFIED` (and `/` if the home page content
+changes). Dates are `YYYY-MM-DD`, never in the future.
 
 ### 3.8 Browser tests: [`tests/e2e/fixtures.ts`](../tests/e2e/fixtures.ts)
 

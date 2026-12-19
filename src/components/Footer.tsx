@@ -52,6 +52,7 @@ export function Footer() {
             <ul className="mt-3 space-y-1.5">
               <li>
                 <Link
+                  prefetch={false}
                   href="/about"
                   className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
@@ -60,6 +61,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/privacy"
                   className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
@@ -68,6 +70,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  prefetch={false}
                   href="/cookies"
                   className="inline-flex min-h-6 items-center text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
