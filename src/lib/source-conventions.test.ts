@@ -114,6 +114,25 @@ describe("design system", () => {
     expect(offenders(tsx, /\btext-\[\d/)).toEqual([]);
   });
 
+  it("uses the display sizes only for the documented page headings", () => {
+    // Guide §5: page h1s (text-2xl/sm:text-3xl), the home and hub h1s
+    // (text-3xl/sm:text-4xl) and the home section headings (text-xl).
+    const display = /\btext-(?:xl|[2-9]xl)\b/;
+    expect(
+      offenders(tsx, display, [
+        "src/components/tool/ToolScaffold.tsx",
+        "src/components/tool/ToolDirectory.tsx",
+        "src/app/tools/category/[slug]/page.tsx",
+        "src/app/about/page.tsx",
+        "src/app/privacy/page.tsx",
+        "src/app/cookies/page.tsx",
+        "src/app/not-found.tsx",
+      ]),
+    ).toEqual([]);
+    // Nothing larger than the largest documented heading, anywhere.
+    expect(offenders(tsx, /\btext-[5-9]xl\b/)).toEqual([]);
+  });
+
   it("uses theme colour tokens, not palette or arbitrary colours", () => {
     const palette =
       /\b(?:text|bg|border|ring|fill|stroke|outline|decoration|from|to|via|divide|placeholder|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white)\b/;

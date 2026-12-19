@@ -29,7 +29,7 @@ API in the [Technical Reference](technical-reference.md#shared-hooks).
 
 ## Tool UI Rules
 
-The scaffold gives every tool the same slots — options bar, status stack, body, and within the body a header row per field and a run row. That is not enough on its own: the same slot came to mean different things on different pages, so learning one tool did not transfer to the next. These six rules fix the meaning of each slot.
+The scaffold gives every tool the same slots — options bar, status stack, body, and within the body a header row per field and a run row. That is not enough on its own: the same slot came to mean different things on different pages, so learning one tool did not transfer to the next. These seven rules fix the meaning of each slot.
 
 Every tool reads top to bottom in one order:
 
@@ -73,11 +73,11 @@ A `Copy` away from its field does not say what it will put on the clipboard. Tha
 
 _Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state-desktop.test.ts` fails the build if two `Copy` buttons appear in one row.
 
-### 3a. When a result goes stale
+### 4. When a result goes stale
 
 **A result stays tied to the inputs that produced it.** A verdict — RSA's "signature valid" — is hidden as soon as any input changes. A result worth keeping — generated passwords, AES output, a signature, parsed certificates — stays copyable with a `ToolOutdatedNote` under its header, and keeps its own metadata (a password batch keeps the strength it was generated with). AES keeps the operation that produced its output. RSA keeps verification edits separate from the generated signature. During the hash debounce the last digest rows stay visible with an update notice and disabled copy buttons. Verification edits clear the live verdict as well as the visible one.
 
-### 4. What a field is called
+### 5. What a field is called
 
 **A field's label states what it holds in the current mode; an output label names the type produced, not the operation.**
 
@@ -87,7 +87,7 @@ The full convention is already correct in `base64`, `base32`, `hex` and `url`. E
 
 _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuinely fixed beside a direction toggle — now track the mode, and `yaml`, `aes`, `base58`, `rsa`, `hash` and `crc32` were rephrased onto the convention.
 
-### 5. What an empty state says
+### 6. What an empty state says
 
 **Two sentence shapes, one per interaction model, so the empty state teaches which kind of tool this is.**
 
@@ -98,7 +98,7 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 _Conforming._ CSV and TSV use the same empty overlay as the other split tools. Empty outputs leave the tab order until a result is available.
 
-### 6. Where settings live
+### 7. Where settings live
 
 **Mode, direction and format are settings, and settings live in the options bar.** Settings a user changes on most visits — the mode, a generator's length and count, a timezone — go in `ToolOptionsBar`'s `primary` slot, which stays visible on phones. Only settings people usually leave at their defaults fold behind "Options" there.
 

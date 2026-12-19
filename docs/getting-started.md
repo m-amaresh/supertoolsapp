@@ -66,21 +66,23 @@ layout, focus or announcements.
 
 ## Stack
 
-| Layer         | Technology                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| Framework     | Next.js 16 (App Router), React 19                                                                            |
-| Language      | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                              |
-| Styling       | Tailwind CSS 4, tw-animate-css and checked-in shadcn/ui components                                           |
-| Fonts         | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)            |
-| Icons         | Font Awesome 7 (tree-shaken path imports)                                                                    |
-| Theming       | next-themes (light, dark, system)                                                                            |
-| Crypto        | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                        |
-| PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js for previews, rendering and text                         |
-| SQL           | sql-formatter (MIT), dialects imported individually                                                          |
-| Lint & Format | Biome                                                                                                        |
-| Tests         | Vitest (unit); Vitest + playwright-core in Chromium, Firefox and WebKit (browser)                            |
-| Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                             |
-| Consent       | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/` |
+| Layer         | Technology                                                                                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | Next.js 16 (App Router), React 19                                                                                                                                                   |
+| Language      | TypeScript 7 (`strict`, `noUnusedLocals`, `noUnusedParameters`)                                                                                                                     |
+| Styling       | Tailwind CSS 4, tw-animate-css and checked-in shadcn/ui components                                                                                                                  |
+| Fonts         | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)                                                                                   |
+| Icons         | Font Awesome 7 (tree-shaken path imports)                                                                                                                                           |
+| Theming       | next-themes (light, dark, system)                                                                                                                                                   |
+| Crypto        | Web Crypto API (AES-GCM, RSA, SHA-1/2, HMAC); @noble/hashes for SHA-3                                                                                                               |
+| Post-quantum  | @noble/post-quantum, pinned to an exact version (owner-approved exception; see the agent guide, §8)                                                                                 |
+| PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js (pdfjs-dist) for previews, rendering and text, its worker copied to `public/pdfjs/` at build; jszip for "Download all" archives |
+| Data          | yaml for YAML parsing and writing; qr for QR codes                                                                                                                                  |
+| SQL           | sql-formatter (MIT), dialects imported individually                                                                                                                                 |
+| Lint & Format | Biome                                                                                                                                                                               |
+| Tests         | Vitest (unit); Vitest + playwright-core in Chromium, Firefox and WebKit (browser)                                                                                                   |
+| Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                                                                                                    |
+| Consent       | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/`                                                                        |
 
 ## Environment Variables
 

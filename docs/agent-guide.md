@@ -11,7 +11,7 @@ and in what order. Where they overlap, they must agree; if you find a
 mismatch, fix the doc and the code together, never work around it.
 
 - [getting-started.md](getting-started.md) — setup, commands, stack, environment variables, CI
-- [architecture.md](architecture.md) — core decisions, the six Tool UI Rules and the PDF/WASM design, in full
+- [architecture.md](architecture.md) — core decisions, the seven Tool UI Rules and the PDF/WASM design, in full
 - [technical-reference.md](technical-reference.md) — hooks API, SEO details, testing strategy
 - [privacy.md](privacy.md) — what may and may not leave the browser, consent and GA4
 - [tool-catalog.md](tool-catalog.md) — the route inventory and non-goals
@@ -359,7 +359,7 @@ Reference implementations to copy from:
 | Worker + attempt counter + form submit    | `src/app/tools/pdf/unlock/page.tsx`        |
 | Web Worker for untrusted-pattern work     | `src/app/tools/text/regex/regex.worker.ts` |
 
-### 4.1 The six UI rules (summary — full text in architecture.md)
+### 4.1 The seven UI rules (summary — full text in architecture.md)
 
 1. **When it computes.** Live unless expensive/destructive/credentialed or a
    generator. Live tools have **no** action button. Manual tools have exactly
@@ -473,7 +473,11 @@ vendored consent integration in their existing stylesheets.
   `text-sm` (labels, buttons, hints, alert details, summaries), `text-xs`
   (compact metadata only: counters, badges, line numbers, captions; nothing
   smaller than 12px), `text-lg` (section headings on content pages). No
-  `text-[13px]`-style arbitrary sizes. Uppercase captions use
+  `text-[13px]`-style arbitrary sizes. The only exceptions are display
+  headings, each in its shared component: page `<h1>`s use `text-2xl
+  sm:text-3xl` (`ToolHeader`, About, Privacy, Cookies, 404), the home and
+  category hub `<h1>`s `text-3xl sm:text-4xl`, and the home page's section
+  headings `text-xl`; `source-conventions.test.ts` keeps them there. Uppercase captions use
   `tracking-wider`. Inputs and text areas are 16px at every width — do not add
   `text-sm` to editable fields.
 - **Fonts:** Inter and IBM Plex Mono, self-hosted. Code and data fields use
@@ -618,9 +622,9 @@ A change is done when all of these hold:
 - [ ] Logic in `src/lib` with unit tests; page only orchestrates
 - [ ] Registry entry, icon, search aliases, intent keywords and FAQ (new tool)
 - [ ] `layout.tsx` uses `buildToolMetadata`, breadcrumbs and `ToolSeoFaqServer`
-- [ ] Follows the reading order and all six UI rules; no new layout primitives
+- [ ] Follows the reading order and all seven UI rules; no new layout primitives
 - [ ] Live region, focus, shortcut and stale-result behaviour correct
-- [ ] Only theme tokens and the four type steps; 16px fields; 24px targets
+- [ ] Only theme tokens and the four type steps (display headings excepted, §5); 16px fields; 24px targets
 - [ ] Limits enforced and explained; errors visible; caveats in footnote + FAQ
 - [ ] No payload leaves the browser; CSP untouched; no unsafe HTML; no logging
 - [ ] e2e fixture (or dedicated test) drives it to a real result
