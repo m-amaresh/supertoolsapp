@@ -2863,7 +2863,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is this NIST validation?",
         answer:
-          "No. It is a development aid that checks your answers against NIST's published vectors. Official validation (CAVP, then CMVP for modules) is done through an accredited laboratory using NIST's ACVP server. Passing here is a good sign before you get there.",
+          "No. It is a development aid that checks your answers against NIST's published vectors. Official validation (CAVP, then CMVP for modules) is done through an accredited laboratory using NIST's ACVP server. Passing here is a good sign before you get there. Randomized signatures are verified with @noble/post-quantum, whose authors report a self-audit (of version 0.6.1) and no independent audit; that is a review of the library, separate from NIST validation of yours.",
       },
       {
         question: "Are my files uploaded anywhere?",

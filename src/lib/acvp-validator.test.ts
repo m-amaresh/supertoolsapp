@@ -428,3 +428,162 @@ describe("acvpSample", () => {
     expect(report.problems.map((p) => p.status)).toEqual(["fail", "missing"]);
   });
 });
+
+describe("validateAcvp: never passes what it did not compare", () => {
+  const sigVer = (
+    tests: AcvpVectorSet["testGroups"][number]["tests"],
+    vsId?: number,
+  ) =>
+    ({
+      vsId,
+      algorithm: "ML-DSA",
+      mode: "sigVer",
+      testGroups: [{ tgId: 1, parameterSet: "ML-DSA-44", tests }],
+    }) as AcvpVectorSet;
+
+  it("refuses answers for a different vector set", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: true }], 10);
+    const answers = sigVer([{ tcId: 1, testPassed: true }], 20);
+    expect(() => validateAcvp(expected, answers)).toThrow(/vsId 20.*vsId 10/);
+  });
+
+  it("refuses answers that name another algorithm or mode", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: true }]);
+    const answers = { ...expected, mode: "sigGen" };
+    expect(() => validateAcvp(expected, answers)).toThrow(/sigGen/);
+  });
+
+  it("still accepts answers that leave out the set's details", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: true }], 10);
+    const answers = {
+      testGroups: [{ tgId: 1, tests: [{ tcId: 1, testPassed: true }] }],
+    };
+    expect(validateAcvp(expected, answers).counts.pass).toBe(1);
+  });
+
+  it("refuses expected results without the output a case needs", () => {
+    const expected = sigVer([{ tcId: 1 }]);
+    const answers = sigVer([{ tcId: 1 }]);
+    expect(() => validateAcvp(expected, answers)).toThrow(
+      /expected results have no testPassed for tgId 1, tcId 1/,
+    );
+  });
+
+  it("refuses an expected output of the wrong type", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: "true" }]);
+    const answers = sigVer([{ tcId: 1, testPassed: "true" }]);
+    expect(() => validateAcvp(expected, answers)).toThrow(/testPassed/);
+  });
+
+  it("refuses expected results with no outputs at all for an unknown function", () => {
+    const expected: AcvpVectorSet = {
+      algorithm: "ML-KEM",
+      mode: "encapDecap",
+      testGroups: [{ tgId: 1, tests: [{ tcId: 1 }] }],
+    };
+    expect(() => validateAcvp(expected, expected)).toThrow(
+      /no outputs for tgId 1, tcId 1/,
+    );
+  });
+
+  it("counts an answer without the output as missing, not passed", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: true }]);
+    const report = validateAcvp(expected, sigVer([{ tcId: 1 }]));
+    expect(report.counts.pass).toBe(0);
+    expect(report.counts.missing).toBe(1);
+    expect(report.problems[0].detail).toBe("No testPassed in the answer.");
+  });
+
+  it("fails an answer of the wrong type", () => {
+    const expected = sigVer([{ tcId: 1, testPassed: true }]);
+    const report = validateAcvp(
+      expected,
+      sigVer([{ tcId: 1, testPassed: "true" }]),
+    );
+    expect(report.counts.fail).toBe(1);
+  });
+});
+
+describe("parseAcvpJson: one answer per case", () => {
+  it("refuses a case given twice, so a wrong answer cannot hide", () => {
+    const text = JSON.stringify({
+      testGroups: [
+        {
+          tgId: 1,
+          tests: [
+            { tcId: 1, testPassed: false },
+            { tcId: 1, testPassed: true },
+          ],
+        },
+      ],
+    });
+    expect(() => parseAcvpJson(text, "Your results file")).toThrow(
+      "Your results file has tcId 1 twice in tgId 1.",
+    );
+  });
+
+  it("refuses a group given twice", () => {
+    const text = JSON.stringify({
+      testGroups: [
+        { tgId: 1, tests: [{ tcId: 1 }] },
+        { tgId: 1, tests: [{ tcId: 2 }] },
+      ],
+    });
+    expect(() => parseAcvpJson(text, "The file")).toThrow(
+      "The file has tgId 1 twice.",
+    );
+  });
+});
+
+describe("mergeAcvp: the prompt and expected results must be one set", () => {
+  const prompt = (vsId: number, tcIds: number[]): AcvpVectorSet => ({
+    vsId,
+    algorithm: "ML-DSA",
+    mode: "sigVer",
+    testGroups: [
+      {
+        tgId: 1,
+        parameterSet: "ML-DSA-44",
+        tests: tcIds.map((tcId) => ({ tcId })),
+      },
+    ],
+  });
+  const expected = (vsId: number, tcIds: number[]): AcvpVectorSet => ({
+    vsId,
+    testGroups: [
+      { tgId: 1, tests: tcIds.map((tcId) => ({ tcId, testPassed: true })) },
+    ],
+  });
+
+  it("refuses files from different vector sets", () => {
+    expect(() => mergeAcvp(prompt(9, [1]), expected(7, [1]))).toThrow(
+      /vsId 9.*vsId 7/,
+    );
+  });
+
+  it("refuses files naming different algorithms", () => {
+    const other = { ...expected(9, [1]), algorithm: "ML-KEM" };
+    expect(() => mergeAcvp(prompt(9, [1]), other)).toThrow(/ML-KEM/);
+  });
+
+  it("refuses expected cases the prompt does not have", () => {
+    expect(() => mergeAcvp(prompt(9, [1]), expected(9, [1, 2]))).toThrow(
+      /tgId 1, tcId 2 is in the expected results but not the prompt/,
+    );
+  });
+
+  it("refuses prompt cases with no expected result", () => {
+    expect(() => mergeAcvp(prompt(9, [1, 2]), expected(9, [1]))).toThrow(
+      /tgId 1, tcId 2 is in the prompt but not the expected results/,
+    );
+  });
+
+  it("merges matching files", () => {
+    const merged = mergeAcvp(prompt(9, [1, 2]), expected(9, [1, 2]));
+    expect(merged.testGroups[0].tests).toEqual([
+      { tcId: 1, testPassed: true },
+      { tcId: 2, testPassed: true },
+    ]);
+    expect(merged.algorithm).toBe("ML-DSA");
+  });
+});

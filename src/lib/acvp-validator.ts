@@ -83,7 +83,58 @@ export function parseAcvpJson(text: string, what: string): AcvpVectorSet {
       );
     }
   }
+  // One entry per group and per case: a repeated ID would let one answer
+  // hide another, or count one answer twice.
+  const groupIds = new Set<number>();
+  for (const group of set.testGroups) {
+    if (groupIds.has(group.tgId)) {
+      throw new AcvpError(`${what} has tgId ${group.tgId} twice.`);
+    }
+    groupIds.add(group.tgId);
+    const caseIds = new Set<number>();
+    for (const test of group.tests) {
+      if (caseIds.has(test.tcId)) {
+        throw new AcvpError(
+          `${what} has tcId ${test.tcId} twice in tgId ${group.tgId}.`,
+        );
+      }
+      caseIds.add(test.tcId);
+    }
+  }
   return set;
+}
+
+/**
+ * Refuses two files that name different vector sets. A detail left out of
+ * either file (response files often carry only vsId) is not a conflict.
+ */
+function checkSameSet(
+  a: AcvpVectorSet,
+  aName: string,
+  b: AcvpVectorSet,
+  bName: string,
+): void {
+  for (const field of ["vsId", "algorithm", "mode"] as const) {
+    const x = a[field];
+    const y = b[field];
+    if (x !== undefined && y !== undefined && x !== y) {
+      const name = (v: unknown) => (field === "vsId" ? `vsId ${v}` : v);
+      throw new AcvpError(
+        `${aName} is for ${name(x)}, but ${bName} is for ${name(y)}: they are not the same vector set.`,
+      );
+    }
+  }
+}
+
+function caseKeys(set: AcvpVectorSet): string[] {
+  return set.testGroups.flatMap((g) =>
+    g.tests.map((t) => `${g.tgId}:${t.tcId}`),
+  );
+}
+
+function describeKey(key: string): string {
+  const [tgId, tcId] = key.split(":");
+  return `tgId ${tgId}, tcId ${tcId}`;
 }
 
 /**
@@ -95,6 +146,27 @@ export function mergeAcvp(
   prompt: AcvpVectorSet,
   expected: AcvpVectorSet,
 ): AcvpVectorSet {
+  checkSameSet(
+    prompt,
+    "The prompt file",
+    expected,
+    "the expected results file",
+  );
+  const promptKeys = new Set(caseKeys(prompt));
+  const expectedKeys = caseKeys(expected);
+  const extra = expectedKeys.find((key) => !promptKeys.has(key));
+  if (extra) {
+    throw new AcvpError(
+      `${describeKey(extra)} is in the expected results but not the prompt: are they from the same vector set?`,
+    );
+  }
+  const expectedSet = new Set(expectedKeys);
+  const absent = [...promptKeys].find((key) => !expectedSet.has(key));
+  if (absent) {
+    throw new AcvpError(
+      `${describeKey(absent)} is in the prompt but not the expected results: are they from the same vector set?`,
+    );
+  }
   const expectedTests = new Map<string, AcvpTest>();
   const expectedGroups = new Map<number, AcvpGroup>();
   for (const group of expected.testGroups) {
@@ -227,6 +299,43 @@ function groupLabel(group: AcvpGroup): string {
   return parts.length ? parts.join(" · ") : `Group ${group.tgId}`;
 }
 
+/** The JSON type an output field holds. */
+function outputType(field: string): "boolean" | "string" {
+  return field === "testPassed" ? "boolean" : "string";
+}
+
+/**
+ * The fields compared for a case. Refuses expected results that lack one,
+ * or hold the wrong type: comparing two absent values would pass.
+ */
+function requiredOutputs(
+  fields: string[] | null,
+  group: AcvpGroup,
+  test: AcvpTest,
+): string[] {
+  const names =
+    fields ?? Object.keys(test).filter((f) => f !== "tcId" && f !== "deferred");
+  const where = `tgId ${group.tgId}, tcId ${test.tcId}`;
+  if (names.length === 0) {
+    throw new AcvpError(
+      `The expected results have no outputs for ${where}: is it expectedResults.json or internalProjection.json?`,
+    );
+  }
+  for (const name of names) {
+    if (test[name] === undefined) {
+      throw new AcvpError(
+        `The expected results have no ${name} for ${where}: is it expectedResults.json or internalProjection.json?`,
+      );
+    }
+    if (fields && typeof test[name] !== outputType(name)) {
+      throw new AcvpError(
+        `The expected results' ${name} for ${where} is not a ${outputType(name)}.`,
+      );
+    }
+  }
+  return names;
+}
+
 function sameValue(expected: unknown, actual: unknown): boolean {
   if (typeof expected === "string" && typeof actual === "string") {
     return expected.toLowerCase() === actual.toLowerCase();
@@ -273,8 +382,11 @@ function checkRandomized(
       detail: `Unknown parameter set ${String(group.parameterSet)}.`,
     };
   }
+  if (actual.signature === undefined) {
+    return { status: "missing", detail: "No signature in the answer." };
+  }
   if (!signature) {
-    return { status: "fail", detail: "No signature, or not hex." };
+    return { status: "fail", detail: "The signature is not hex." };
   }
   if (!publicKey || !message) {
     return {
@@ -322,6 +434,12 @@ export function validateAcvp(
   onProgress?: (done: number, total: number) => void,
 ): AcvpReport {
   const mode = modeOf(expected);
+  checkSameSet(
+    results,
+    "Your results file",
+    expected,
+    "the expected results file",
+  );
   const answers = new Map<string, AcvpTest>();
   for (const group of results.testGroups) {
     for (const test of group.tests) {
@@ -371,23 +489,29 @@ export function validateAcvp(
             ...checkRandomized(group, test, answer),
           };
         } else {
-          const names =
-            fields ??
-            Object.keys(test).filter((f) => f !== "tcId" && f !== "deferred");
+          const names = requiredOutputs(fields, group, test);
+          const absent = names.filter((f) => answer[f] === undefined);
           const wrong = names.filter((f) => !sameValue(test[f], answer[f]));
-          result = wrong.length
+          result = absent.length
             ? {
                 tgId: group.tgId,
                 tcId: test.tcId,
-                status: "fail",
-                detail: wrong
-                  .map(
-                    (f) =>
-                      `${f}: expected ${shortValue(test[f])}, got ${shortValue(answer[f])}`,
-                  )
-                  .join("; "),
+                status: "missing",
+                detail: `No ${absent.join(", ")} in the answer.`,
               }
-            : { tgId: group.tgId, tcId: test.tcId, status: "pass" };
+            : wrong.length
+              ? {
+                  tgId: group.tgId,
+                  tcId: test.tcId,
+                  status: "fail",
+                  detail: wrong
+                    .map(
+                      (f) =>
+                        `${f}: expected ${shortValue(test[f])}, got ${shortValue(answer[f])}`,
+                    )
+                    .join("; "),
+                }
+              : { tgId: group.tgId, tcId: test.tcId, status: "pass" };
         }
       }
       counts[result.status]++;
