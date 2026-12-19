@@ -49,12 +49,12 @@ import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import {
-  algorithmsWithLength,
   decodeSignatureInput,
   encodeSignatureContext,
   MAX_CONTEXT_BYTES,
   MAX_SIGNATURE_INPUT_CHARS,
   MAX_SIGNATURE_MESSAGE_BYTES,
+  misplacedSignatureInput,
   SIGNATURE_ALGORITHMS,
   type SignatureAlgorithm,
   type SignatureAlgorithmName,
@@ -158,16 +158,11 @@ function inspect(
     if (!(e instanceof SignatureError)) throw e;
     // A size that belongs to another algorithm, or to a private key in a
     // public-key field: say which.
-    const found = /this is ([\d,]+) bytes?/.exec(e.message)?.[1];
-    const length = found ? Number(found.replaceAll(",", "")) : Number.NaN;
-    const others = algorithmsWithLength(kind, length).filter(
-      (a) => a.name !== algorithm.name,
-    );
-    if (
-      kind === "publicKey" &&
-      algorithmsWithLength("publicKey", length).length === 0 &&
-      algorithmsWithLength("secretKey", length).length > 0
-    ) {
+    const { privateKeyHere, others } =
+      e.found === undefined
+        ? { privateKeyHere: false, others: [] }
+        : misplacedSignatureInput(algorithm, kind, e.found);
+    if (privateKeyHere) {
       return {
         state: "invalid",
         text: "This is the size of a private key, not a public key. Clear it: a private key belongs only in Sign's private key field.",
@@ -237,6 +232,9 @@ export default function PqcSignVerifyPage() {
   const workerRef = useRef<Worker | null>(null);
   const signCount = useRef(0);
   const fileAttempt = useAttempt();
+  // The signature file read, abandoned by an edit, Paste, or a mode,
+  // algorithm or encoding change, like the message file read above.
+  const signatureFileAttempt = useAttempt();
 
   const algorithm = signatureAlgorithm(algorithmName);
   const isSign = mode === "sign";
@@ -310,11 +308,14 @@ export default function PqcSignVerifyPage() {
         setSampleKeyRevealed(false);
       }
       if (field === "pk") setPublicKeyText(text);
-      if (field === "sig") setSignatureInput(text);
+      if (field === "sig") {
+        signatureFileAttempt.invalidate();
+        setSignatureInput(text);
+      }
       bump(field);
       announce("");
     },
-    [announce, bump],
+    [announce, bump, signatureFileAttempt],
   );
 
   const editMessage = useCallback(
@@ -345,8 +346,10 @@ export default function PqcSignVerifyPage() {
   const pastePublic = useGuardedPaste(publicKeyText, (text) =>
     editField("pk", text),
   );
-  const pasteSignature = useGuardedPaste(signatureText, (text) =>
-    editField("sig", text),
+  const pasteSignature = useGuardedPaste(
+    signatureText,
+    (text) => editField("sig", text),
+    () => signatureFileAttempt.invalidate(),
   );
   const pasteError =
     pasteMessage.pasteError ||
@@ -354,11 +357,13 @@ export default function PqcSignVerifyPage() {
     pastePublic.pasteError ||
     pasteSignature.pasteError;
   const cancelPastes = useCallback(() => {
+    signatureFileAttempt.invalidate();
     pasteMessage.cancel();
     pasteSecret.cancel();
     pastePublic.cancel();
     pasteSignature.cancel();
   }, [
+    signatureFileAttempt,
     pasteMessage.cancel,
     pasteSecret.cancel,
     pastePublic.cancel,
@@ -397,6 +402,7 @@ export default function PqcSignVerifyPage() {
   const chooseSignatureFile = useCallback(
     async (file: File) => {
       pasteSignature.cancel();
+      const attempt = signatureFileAttempt.begin();
       if (file.size > MAX_SIGNATURE_INPUT_CHARS) {
         setInputError(
           `That file is ${formatBytes(file.size)}, larger than any signature.`,
@@ -405,12 +411,15 @@ export default function PqcSignVerifyPage() {
       }
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
+        // A signature typed or pasted while the file was read wins.
+        if (!signatureFileAttempt.isCurrent(attempt)) return;
         editField("sig", encodePqcBytes(bytes, encoding));
       } catch {
-        setInputError("That file could not be read.");
+        if (signatureFileAttempt.isCurrent(attempt))
+          setInputError("That file could not be read.");
       }
     },
-    [editField, encoding, pasteSignature.cancel],
+    [editField, encoding, pasteSignature.cancel, signatureFileAttempt],
   );
 
   const clearMessage = useCallback(() => {

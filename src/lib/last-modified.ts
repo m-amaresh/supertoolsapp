@@ -66,7 +66,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pqc/ml-kem-encapsulation": "2026-12-18",
   "/tools/pqc/ml-kem-key-exchange": "2026-12-18",
   "/tools/pqc/ml-dsa-keygen": "2026-12-18",
-  "/tools/pqc/sign-verify": "2026-12-18",
+  "/tools/pqc/sign-verify": "2026-12-19",
   "/tools/pqc/x-wing": "2026-12-18",
   "/tools/encode/asn1": "2026-12-19",
   "/tools/pqc/acvp-validator": "2026-12-19",

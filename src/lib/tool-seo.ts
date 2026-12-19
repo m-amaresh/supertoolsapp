@@ -2747,7 +2747,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Are my keys and messages safe here?",
         answer:
-          "They stay in this tab: nothing is sent, logged or saved. A private key is decoded only to sign, handed to the worker and zeroed there right after. The private key from Load sample key pair stays hidden until you click Reveal. Leaving the page clears the private key field. Text in the fields cannot be wiped by a web page, so close the tab when done, and use test keys rather than production keys. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
+          "They stay in this tab: nothing is sent, logged or saved. As you type, a private key is decoded only to check its length, and those bytes are zeroed at once; to sign it is decoded again, handed to the worker and zeroed there right after. The private key from Load sample key pair stays hidden until you click Reveal. Leaving the page clears the private key field. Text in the fields cannot be wiped by a web page, so close the tab when done, and use test keys rather than production keys. @noble/post-quantum reports a self-audit (of version 0.6.1), not an independent audit, and makes no constant-time guarantee.",
       },
     ],
   },

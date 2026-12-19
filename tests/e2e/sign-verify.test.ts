@@ -302,6 +302,44 @@ describe("PQC Sign & Verify", () => {
     );
   });
 
+  it("keeps a signature typed while a signature file is still being read", async () => {
+    await radio("Verify").click();
+    // Hold file reads until the test releases them.
+    await page.evaluate(() => {
+      const real = Blob.prototype.arrayBuffer;
+      const w = window as unknown as {
+        __release: () => void;
+        __restore: () => void;
+      };
+      let release = () => {};
+      Blob.prototype.arrayBuffer = function (this: Blob) {
+        return new Promise((resolve, reject) => {
+          release = () => real.call(this).then(resolve, reject);
+        });
+      };
+      w.__release = () => release();
+      w.__restore = () => {
+        Blob.prototype.arrayBuffer = real;
+      };
+    });
+    await page
+      .locator('section:has(#sig-signature-input) input[type="file"]')
+      .setInputFiles({
+        name: "x.sig",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("abc"),
+      });
+    await field("sig-signature-input").fill("12345678");
+    await page.evaluate(() =>
+      (window as unknown as { __release: () => void }).__release(),
+    );
+    await page.waitForTimeout(100);
+    expect(await field("sig-signature-input").inputValue()).toBe("12345678");
+    await page.evaluate(() =>
+      (window as unknown as { __restore: () => void }).__restore(),
+    );
+  });
+
   it("never lets a key or signature reach a request, the URL or storage", async () => {
     await field("sig-message").fill("private message text");
     await loadSample();

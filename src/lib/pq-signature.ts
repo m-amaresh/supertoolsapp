@@ -194,11 +194,14 @@ export type SignatureErrorCode =
 
 export class SignatureError extends Error {
   readonly code: SignatureErrorCode;
+  /** For a value of the wrong size: how many bytes it decoded to. */
+  readonly found?: number;
 
-  constructor(code: SignatureErrorCode, message: string) {
+  constructor(code: SignatureErrorCode, message: string, found?: number) {
     super(message);
     this.name = "SignatureError";
     this.code = code;
+    if (found !== undefined) this.found = found;
   }
 }
 
@@ -458,7 +461,30 @@ export function decodeSignatureInput(
   throw new SignatureError(
     KIND_CODES[kind],
     `An ${algorithm.name} ${KIND_NAMES[kind]} is ${byteCount(expected)}; this is ${byteCount(decoded.found)} as ${decoded.encoding === "hex" ? "hex" : "Base64"}.`,
+    decoded.found,
   );
+}
+
+/**
+ * What a value of the wrong size may be instead: a private key in the
+ * public key field (`privateKeyHere`), or a value of this kind for other
+ * algorithms (`others`), so the page can say which.
+ */
+export function misplacedSignatureInput(
+  algorithm: SignatureAlgorithm,
+  kind: SignatureValueKind,
+  found: number,
+): { privateKeyHere: boolean; others: Readonly<SignatureAlgorithm>[] } {
+  const privateKeyHere =
+    kind === "publicKey" &&
+    algorithmsWithLength("publicKey", found).length === 0 &&
+    algorithmsWithLength("secretKey", found).length > 0;
+  const others = privateKeyHere
+    ? []
+    : algorithmsWithLength(kind, found).filter(
+        (a) => a.name !== algorithm.name,
+      );
+  return { privateKeyHere, others };
 }
 
 /** Other algorithms whose `kind` has this many bytes, for a hint. */

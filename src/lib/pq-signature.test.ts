@@ -14,6 +14,7 @@ import {
   generateSignatureKeyPair,
   MAX_CONTEXT_BYTES,
   MAX_SIGNATURE_INPUT_CHARS,
+  misplacedSignatureInput,
   SIGNATURE_ALGORITHMS,
   type SignatureAlgorithm,
   SignatureError,
@@ -658,5 +659,56 @@ describe("verifySignatureVariant: NIST ACVP pre-hash and internal cases", () => 
         ),
       ),
     ).toBe("encoding");
+  });
+});
+
+describe("decodeSignatureInput: the wrong size, as data", () => {
+  const mlDsa44 = signatureAlgorithm("ML-DSA-44");
+  const mlDsa65 = signatureAlgorithm("ML-DSA-65");
+
+  it("carries the decoded length on the error, not only in its message", () => {
+    const text = "ab".repeat(mlDsa65.publicKeyBytes);
+    try {
+      decodeSignatureInput(mlDsa44, "publicKey", text);
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(SignatureError);
+      expect((e as SignatureError).found).toBe(mlDsa65.publicKeyBytes);
+    }
+  });
+
+  it("has no length when the text is neither hex nor Base64", () => {
+    try {
+      decodeSignatureInput(mlDsa44, "publicKey", "!!!");
+      expect.unreachable();
+    } catch (e) {
+      expect((e as SignatureError).found).toBeUndefined();
+    }
+  });
+
+  it("names the algorithm whose size it is", () => {
+    const hint = misplacedSignatureInput(
+      mlDsa44,
+      "publicKey",
+      mlDsa65.publicKeyBytes,
+    );
+    expect(hint.privateKeyHere).toBe(false);
+    expect(hint.others.map((a) => a.name)).toEqual(["ML-DSA-65"]);
+  });
+
+  it("spots a private key pasted where a public key goes", () => {
+    const hint = misplacedSignatureInput(
+      mlDsa44,
+      "publicKey",
+      mlDsa44.secretKeyBytes,
+    );
+    expect(hint.privateKeyHere).toBe(true);
+  });
+
+  it("says nothing for a size no algorithm uses", () => {
+    expect(misplacedSignatureInput(mlDsa44, "publicKey", 7)).toEqual({
+      privateKeyHere: false,
+      others: [],
+    });
   });
 });
