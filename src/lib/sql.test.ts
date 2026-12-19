@@ -7,19 +7,19 @@ const base: SqlFormatOptions = {
   indent: 2,
 };
 
-function output(text: string, options: Partial<SqlFormatOptions> = {}) {
-  const result = formatSql(text, { ...base, ...options });
+async function output(text: string, options: Partial<SqlFormatOptions> = {}) {
+  const result = await formatSql(text, { ...base, ...options });
   if (!result.ok) throw new Error(result.error);
   return result.output;
 }
 
 describe("formatSql", () => {
-  it("returns nothing for blank input", () => {
-    expect(formatSql("  \n", base)).toEqual({ ok: true, output: "" });
+  it("returns nothing for blank input", async () => {
+    expect(await formatSql("  \n", base)).toEqual({ ok: true, output: "" });
   });
 
-  it("lays out clauses and keeps literals as written", () => {
-    expect(output("select a,b from t where x=1 and y='It''s'")).toBe(
+  it("lays out clauses and keeps literals as written", async () => {
+    expect(await output("select a,b from t where x=1 and y='It''s'")).toBe(
       [
         "select",
         "  a,",
@@ -33,43 +33,47 @@ describe("formatSql", () => {
     );
   });
 
-  it("changes keyword case only when asked", () => {
-    expect(output("select Name from Users", { keywordCase: "upper" })).toBe(
-      "SELECT\n  Name\nFROM\n  Users",
-    );
-    expect(output("SELECT Name FROM Users", { keywordCase: "lower" })).toBe(
-      "select\n  Name\nfrom\n  Users",
-    );
+  it("changes keyword case only when asked", async () => {
+    expect(
+      await output("select Name from Users", { keywordCase: "upper" }),
+    ).toBe("SELECT\n  Name\nFROM\n  Users");
+    expect(
+      await output("SELECT Name FROM Users", { keywordCase: "lower" }),
+    ).toBe("select\n  Name\nfrom\n  Users");
   });
 
-  it("indents with four spaces or a tab", () => {
-    expect(output("select a from t", { indent: 4 })).toBe(
+  it("indents with four spaces or a tab", async () => {
+    expect(await output("select a from t", { indent: 4 })).toBe(
       "select\n    a\nfrom\n    t",
     );
-    expect(output("select a from t", { indent: "tab" })).toBe(
+    expect(await output("select a from t", { indent: "tab" })).toBe(
       "select\n\ta\nfrom\n\tt",
     );
   });
 
-  it("keeps comments", () => {
-    expect(output("-- top\nselect a /* why */ from t")).toContain("-- top");
-    expect(output("-- top\nselect a /* why */ from t")).toContain("/* why */");
+  it("keeps comments", async () => {
+    expect(await output("-- top\nselect a /* why */ from t")).toContain(
+      "-- top",
+    );
+    expect(await output("-- top\nselect a /* why */ from t")).toContain(
+      "/* why */",
+    );
   });
 
-  it("understands dialect syntax", () => {
+  it("understands dialect syntax", async () => {
     expect(
-      output("select $$a;b$$ as body", { dialect: "postgresql" }),
+      await output("select $$a;b$$ as body", { dialect: "postgresql" }),
     ).toContain("$$a;b$$");
     expect(
-      output("select [order] from [t]", { dialect: "transactsql" }),
+      await output("select [order] from [t]", { dialect: "transactsql" }),
     ).toContain("[order]");
-    expect(output("select `x` from `t`", { dialect: "mysql" })).toContain(
+    expect(await output("select `x` from `t`", { dialect: "mysql" })).toContain(
       "`x`",
     );
   });
 
-  it("reports the first line of a parse error with its position", () => {
-    const result = formatSql("select (", base);
+  it("reports the first line of a parse error with its position", async () => {
+    const result = await formatSql("select (", base);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/^Parse error/);
@@ -78,9 +82,9 @@ describe("formatSql", () => {
     expect(result.column).toBe(9);
   });
 
-  it("offers every dialect it can format", () => {
+  it("offers every dialect it can format", async () => {
     for (const { value } of SQL_DIALECT_OPTIONS) {
-      expect(output("select 1", { dialect: value })).toBe("select\n  1");
+      expect(await output("select 1", { dialect: value })).toBe("select\n  1");
     }
   });
 });

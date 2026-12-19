@@ -227,3 +227,13 @@ to end — including comparisons of the page-selection parser against real qpdf
 output. They drive Chromium, Firefox or WebKit (`E2E_BROWSER`) through
 `playwright-core` against the production build; `tests/e2e/browser.ts`
 holds the per-engine differences.
+
+`tests/e2e/js-budget.test.ts` reads the same build and holds every
+prerendered page's initial JavaScript (module scripts, gzipped; the
+`noModule` polyfill chunk is not downloaded by modern browsers) under 310 KB.
+Parsers, engines and archives load on first use (`yaml`, `sql-formatter`,
+`jszip`, qpdf, pdf.js), so a page over budget has usually imported one
+eagerly. Measured on 2026-12-19, the shared baseline is about 200 KB:
+React DOM (73 KB), the Next.js runtime (46 KB), the tool registry for the
+sidebar (27 KB), Font Awesome with the Radix primitives, and the consent
+manager.

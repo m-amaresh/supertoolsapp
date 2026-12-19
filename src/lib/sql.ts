@@ -1,37 +1,35 @@
-import {
-  bigquery,
-  type DialectOptions,
-  formatDialect,
-  mariadb,
-  mysql,
-  plsql,
-  postgresql,
-  redshift,
-  snowflake,
-  sql,
-  sqlite,
-  transactsql,
-} from "sql-formatter";
+/** The dialects offered, by the name sql-engine.ts exports each under. */
+const DIALECT_LABELS = {
+  sql: "Standard SQL",
+  postgresql: "PostgreSQL",
+  mysql: "MySQL",
+  mariadb: "MariaDB",
+  sqlite: "SQLite",
+  transactsql: "SQL Server (T-SQL)",
+  plsql: "Oracle PL/SQL",
+  bigquery: "BigQuery",
+  snowflake: "Snowflake",
+  redshift: "Redshift",
+} satisfies Record<keyof typeof import("./sql-engine").SQL_DIALECTS, string>;
 
-// Dialects are imported one by one so the bundle carries only these.
-const DIALECTS = {
-  sql: { label: "Standard SQL", dialect: sql },
-  postgresql: { label: "PostgreSQL", dialect: postgresql },
-  mysql: { label: "MySQL", dialect: mysql },
-  mariadb: { label: "MariaDB", dialect: mariadb },
-  sqlite: { label: "SQLite", dialect: sqlite },
-  transactsql: { label: "SQL Server (T-SQL)", dialect: transactsql },
-  plsql: { label: "Oracle PL/SQL", dialect: plsql },
-  bigquery: { label: "BigQuery", dialect: bigquery },
-  snowflake: { label: "Snowflake", dialect: snowflake },
-  redshift: { label: "Redshift", dialect: redshift },
-} satisfies Record<string, { label: string; dialect: DialectOptions }>;
-
-export type SqlDialect = keyof typeof DIALECTS;
+export type SqlDialect = keyof typeof DIALECT_LABELS;
 
 export const SQL_DIALECT_OPTIONS = (
-  Object.entries(DIALECTS) as [SqlDialect, { label: string }][]
-).map(([value, { label }]) => ({ value, label }));
+  Object.entries(DIALECT_LABELS) as [SqlDialect, string][]
+).map(([value, label]) => ({ value, label }));
+
+// The parser is loaded on first use, not with the page.
+let enginePromise: Promise<typeof import("./sql-engine")> | null = null;
+
+function loadEngine() {
+  if (!enginePromise) {
+    enginePromise = import("./sql-engine").catch((error) => {
+      enginePromise = null;
+      throw error;
+    });
+  }
+  return enginePromise;
+}
 
 export type SqlKeywordCase = "preserve" | "upper" | "lower";
 
@@ -52,14 +50,15 @@ export type SqlFormatResult =
  * The parser's errors carry a long grammar trace, so only the first line —
  * the token, line and column — is returned.
  */
-export function formatSql(
+export async function formatSql(
   text: string,
   options: SqlFormatOptions,
-): SqlFormatResult {
+): Promise<SqlFormatResult> {
   if (!text.trim()) return { ok: true, output: "" };
+  const { formatDialect, SQL_DIALECTS } = await loadEngine();
   try {
     const output = formatDialect(text, {
-      dialect: DIALECTS[options.dialect].dialect,
+      dialect: SQL_DIALECTS[options.dialect],
       keywordCase: options.keywordCase,
       tabWidth: options.indent === "tab" ? 2 : options.indent,
       useTabs: options.indent === "tab",

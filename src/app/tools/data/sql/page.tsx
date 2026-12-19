@@ -31,6 +31,7 @@ import {
   formatSql,
   SQL_DIALECT_OPTIONS,
   type SqlDialect,
+  type SqlFormatResult,
   type SqlKeywordCase,
 } from "@/lib/sql";
 import { toolName } from "@/lib/tools";
@@ -46,6 +47,13 @@ const indentOptions = [
   { value: "4", label: "4 spaces" },
   { value: "tab", label: "Tab" },
 ];
+
+/** The formatter is loaded on first use; a failed load is shown, not thrown. */
+const engineFailure = (): SqlFormatResult => ({
+  ok: false,
+  error:
+    "The SQL formatter could not be loaded. Check your connection and try again.",
+});
 
 /** SQL is parsed, not just reflowed, so cap it lower than plain text tools. */
 const MAX_SQL_SIZE = 256 * 1024;
@@ -67,6 +75,7 @@ export default function SqlFormatter() {
   );
   const live = useLiveResult(input.trim() && !oversized ? compute : null, {
     key: `${dialect}|${keywordCase}|${indent}`,
+    onError: engineFailure,
   });
   const result = live.value;
   // While an edit waits for its result, the output is the previous input's:
