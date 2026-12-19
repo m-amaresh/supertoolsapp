@@ -103,6 +103,16 @@ const dayOfWeekBuilderOptions = [
   { value: "6", label: "Saturday" },
 ];
 
+// The parser accepts ranges, lists and other values beyond the presets.
+function builderOptions(
+  presets: { value: string; label: string }[],
+  value: string,
+) {
+  return presets.some((option) => option.value === value)
+    ? presets
+    : [...presets, { value, label: value }];
+}
+
 type CronBuilderState = CronFields;
 
 interface CronBuilderTemplate {
@@ -388,7 +398,10 @@ export default function CronParser() {
                             minute: value,
                           }))
                         }
-                        options={minuteBuilderOptions}
+                        options={builderOptions(
+                          minuteBuilderOptions,
+                          builder.minute,
+                        )}
                         className="min-w-[170px]"
                       />
                     </ToolbarGroup>
@@ -400,7 +413,10 @@ export default function CronParser() {
                         onChange={(value) =>
                           setBuilder((current) => ({ ...current, hour: value }))
                         }
-                        options={hourBuilderOptions}
+                        options={builderOptions(
+                          hourBuilderOptions,
+                          builder.hour,
+                        )}
                         className="min-w-[170px]"
                       />
                     </ToolbarGroup>
@@ -423,7 +439,10 @@ export default function CronParser() {
                             dayOfMonth: value,
                           }))
                         }
-                        options={dayOfMonthBuilderOptions}
+                        options={builderOptions(
+                          dayOfMonthBuilderOptions,
+                          builder.dayOfMonth,
+                        )}
                         className="min-w-[170px]"
                       />
                     </ToolbarGroup>
@@ -438,7 +457,10 @@ export default function CronParser() {
                             month: value,
                           }))
                         }
-                        options={monthBuilderOptions}
+                        options={builderOptions(
+                          monthBuilderOptions,
+                          builder.month,
+                        )}
                         className="min-w-[170px]"
                       />
                     </ToolbarGroup>
@@ -456,7 +478,10 @@ export default function CronParser() {
                             dayOfWeek: value,
                           }))
                         }
-                        options={dayOfWeekBuilderOptions}
+                        options={builderOptions(
+                          dayOfWeekBuilderOptions,
+                          builder.dayOfWeek,
+                        )}
                         className="min-w-[170px] sm:col-span-2"
                       />
                     </ToolbarGroup>
