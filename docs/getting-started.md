@@ -116,7 +116,12 @@ when source, public assets, tests, scripts, dependencies, build configuration
 or the workflow itself change. Documentation-only changes and pushes to `main`
 skip it; manual dispatch is available.
 
-- **Quality job:** Biome, TypeScript, unit tests.
+- **Quality job:** `pnpm audit --prod --audit-level high` (pushes to `preview`
+  never reach Dependency Review, which runs only on pull requests), Biome,
+  TypeScript, unit tests.
+- **Actions** are pinned to commit SHAs with the version in a comment;
+  Dependabot's `github-actions` updates keep both current. Merge Dependabot
+  updates through their pull requests, so Dependency Review sees them.
 - **Build job:** sets the canonical origin and a placeholder GA4 ID, builds,
   and runs the browser suite against `next start`, once per engine (Chromium,
   Firefox, WebKit) in parallel jobs. Without a GA4 ID the

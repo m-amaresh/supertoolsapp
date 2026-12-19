@@ -7,11 +7,11 @@ runs:
     # The version comes from "packageManager" in package.json. Setting it
     # here as well fails the step whenever the two disagree.
     - name: Setup pnpm
-      uses: pnpm/action-setup@v6
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
     # Keep in step with "engines" in package.json and the devcontainer.
     - name: Setup Node.js
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: 26.15.0
         cache: pnpm

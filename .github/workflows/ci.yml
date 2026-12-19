@@ -60,10 +60,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup
         uses: ./.github/actions/setup
+
+      # Pushes to preview never pass through Dependency Review, which only
+      # runs on pull requests, so known advisories are checked here too.
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
 
       - name: Biome check
         run: pnpm -s lint
@@ -76,7 +81,7 @@ jobs:
 
       - name: Upload unit test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: vitest-results
           path: test-results/vitest.xml
@@ -106,7 +111,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup
         uses: ./.github/actions/setup
@@ -114,7 +119,7 @@ jobs:
       # Reuse Next's build cache across runs. Dependencies are cached by
       # setup-node; this is only .next/cache.
       - name: Cache Next.js build
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts') }}
@@ -132,7 +137,7 @@ jobs:
 
       - name: Cache ${{ matrix.browser }}
         id: browser-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
@@ -153,7 +158,7 @@ jobs:
 
       - name: Upload browser test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: vitest-e2e-results-${{ matrix.browser }}
           path: test-results/vitest-e2e.xml
