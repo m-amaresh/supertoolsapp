@@ -144,10 +144,13 @@ once an edit, Clear, another run or unmount has superseded it, so a page never
 compares attempt numbers by hand. `succeed(blob, describe)` makes the URL,
 publishes the result and moves focus to the Download link (`resultRef`).
 `setCancel` takes whatever stops the engine (a run's `cancel`, or a worker's
-`terminate`). The URL is revoked when replaced, on reset and on unmount.
-Used by Rotate, Metadata, Flatten, Organize, Protect and Unlock, and by
-`usePdfStamp` for the stamping tools. Compress (a result with no file when the
-output is no smaller), Merge and Image to PDF keep their own state.
+`terminate`). `finish(result)` ends a run with a result that offers no file
+(`url: null`), leaving focus to the page: Compress uses it when the output is
+no smaller. The URL is revoked when replaced, on reset and on unmount. Used by
+Rotate, Metadata, Flatten, Organize, Compress, Merge, Protect and Unlock, and
+by `usePdfStamp` for the stamping tools. Image to PDF keeps its own run state:
+image decoding cannot be cancelled, so a new run waits for the previous one,
+and it reports progress image by image.
 
 Pair it with `PdfFileField` (the "PDF to …" header with Replace and Clear, the
 drop zone and the chosen file) and `ToolDownload` (the result row), which every

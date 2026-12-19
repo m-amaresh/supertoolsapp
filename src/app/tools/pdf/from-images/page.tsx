@@ -2,7 +2,6 @@
 
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons/faArrowRight";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faImage } from "@fortawesome/free-solid-svg-icons/faImage";
 import { faImages } from "@fortawesome/free-solid-svg-icons/faImages";
@@ -16,6 +15,7 @@ import { FileDropZone } from "@/components/tool/FileDropZone";
 import {
   ToolAction,
   ToolActions,
+  ToolDownload,
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
@@ -23,7 +23,6 @@ import {
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
   ToolMeta,
   ToolOptionsBar,
@@ -676,30 +675,13 @@ export default function ImagesToPdfTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Your PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>
-                    {result.pages} {result.pages === 1 ? "page" : "pages"} ·{" "}
-                    {formatBytes(result.size)}
-                  </ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Your PDF"
+              href={result.url}
+              name={result.name}
+              meta={`${result.pages} ${result.pages === 1 ? "page" : "pages"} · ${formatBytes(result.size)}`}
+              linkRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
