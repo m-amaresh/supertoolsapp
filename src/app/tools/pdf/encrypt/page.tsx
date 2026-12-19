@@ -1,6 +1,5 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
@@ -13,7 +12,7 @@ import {
   ToolbarGroup,
 } from "@/components/Toolbar";
 import { PdfFileField } from "@/components/tool/PdfFileField";
-import { ToolActions } from "@/components/tool/ToolFields";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -22,13 +21,13 @@ import {
   ToolHint,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   buildEncryptArgs,
@@ -80,60 +79,20 @@ export default function PdfEncryptTool() {
   const [permissions, setPermissions] = useState<PdfEncryptPermissions>({
     ...DEFAULT_PERMISSIONS,
   });
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState<string>("");
-  const [result, setResult] = useState<ProtectedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<ProtectedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  /** Drops the result and stops a run in flight, worker included. */
+  const resetOutput = output.reset;
 
-  const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const passwordInputRef = useRef<HTMLInputElement>(null);
-  const resultUrlRef = useRef<string | null>(null);
-  /** Invalidates asynchronous results after any input change or unmount. */
-  const attemptRef = useRef(0);
 
   // Move focus only on selection, not on Clear.
   useEffect(() => {
     if (file) passwordInputRef.current?.focus();
   }, [file]);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      if (resultUrlRef.current) {
-        URL.revokeObjectURL(resultUrlRef.current);
-        resultUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  /** Clear working state here; ignored callbacks cannot reset it later. */
-  const abandonAttempt = useCallback(() => {
-    attemptRef.current += 1;
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    setIsWorking(false);
-  }, []);
-
-  const clearResult = useCallback(() => {
-    abandonAttempt();
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, [abandonAttempt]);
-
-  const resetOutput = useCallback(() => {
-    setError(null);
-    setErrorDetail("");
-    clearResult();
-  }, [clearResult]);
 
   const selectFile = useCallback(
     (next: File | null) => {
@@ -185,7 +144,7 @@ export default function PdfEncryptTool() {
   const handleEncrypt = useCallback(async () => {
     if (!file || isWorking) return;
 
-    resetOutput();
+    const run = output.begin();
 
     // Validate metadata before allocating file bytes or starting the engine.
     const invalidMetadata = validateRequestMetadata(
@@ -193,10 +152,7 @@ export default function PdfEncryptTool() {
       password,
       confirmPassword,
     );
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
 
     const options: PdfEncryptOptions = {
       userPassword: password,
@@ -205,65 +161,45 @@ export default function PdfEncryptTool() {
       permissions,
     };
 
-    const attempt = attemptRef.current;
-    setIsWorking(true);
-
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
 
       // Ignore a read completed after an input change or unmount.
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
 
       const invalid = validateRequest(bytes, options);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
       // A fresh worker drops file bytes and passwords after each run. Its
       // /pdf/ URL confines the required CSP relaxation to that path.
-      workerRef.current?.terminate();
-      // qpdf's UMD bundle requires a classic worker.
+      // qpdf's UMD bundle requires a classic worker. Superseding the run
+      // (an edit, Clear, another run or leaving) terminates it.
       const worker = new Worker(WORKER_URL);
-      workerRef.current = worker;
+      run.setCancel(() => worker.terminate());
 
       worker.onmessage = (event: MessageEvent<PdfEncryptWorkerResponse>) => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
-
         const outcome = interpretWorkerResponse(event.data);
-        if (!outcome.ok) {
-          setError(outcome.message);
-          setErrorDetail(outcome.detail);
-          return;
-        }
-
+        if (!outcome.ok) return run.fail(outcome.message, outcome.detail);
         // The result occupies the whole transferred buffer; no copy is needed.
-        const blob = new Blob([outcome.bytes.buffer as ArrayBuffer], {
-          type: "application/pdf",
-        });
-        const url = URL.createObjectURL(blob);
-        resultUrlRef.current = url;
-        setResult({
-          url,
-          name: protectedFileName(file.name),
-          size: blob.size,
-          strength,
-          restrictions: describeRestrictions(permissions),
-          warnings: outcome.warnings,
-        });
-        requestFocus();
+        run.succeed(
+          new Blob([outcome.bytes.buffer as ArrayBuffer], {
+            type: "application/pdf",
+          }),
+          (url, size) => ({
+            url,
+            name: protectedFileName(file.name),
+            size,
+            strength,
+            restrictions: describeRestrictions(permissions),
+            warnings: outcome.warnings,
+          }),
+        );
       };
 
       worker.onerror = () => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
-        setError(
+        run.fail(
           "The PDF engine failed to load. Reload the page and try again.",
         );
       };
@@ -278,20 +214,17 @@ export default function PdfEncryptTool() {
         [buffer],
       );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
   }, [
     confirmPassword,
     file,
     isWorking,
+    output,
     ownerPassword,
     password,
     permissions,
-    resetOutput,
     strength,
-    requestFocus,
   ]);
 
   const handleSubmit = useCallback(
@@ -576,27 +509,13 @@ export default function PdfEncryptTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Protected PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Protected PDF"
+              href={result.url}
+              name={result.name}
+              meta={formatBytes(result.size)}
+              linkRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>

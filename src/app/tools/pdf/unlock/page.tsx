@@ -1,6 +1,5 @@
 "use client";
 
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faLockOpen } from "@fortawesome/free-solid-svg-icons/faLockOpen";
@@ -8,7 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { PdfFileField } from "@/components/tool/PdfFileField";
-import { ToolActions } from "@/components/tool/ToolFields";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -16,12 +15,12 @@ import {
   ToolHeader,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeEncryption,
@@ -51,63 +50,27 @@ export default function PdfUnlockTool() {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState<string>("");
-  const [result, setResult] = useState<UnlockedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<UnlockedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  /** Drops the result and stops a run in flight, worker included. */
+  const resetOutput = output.reset;
 
-  const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
   const passwordInputRef = useRef<HTMLInputElement>(null);
-  const resultUrlRef = useRef<string | null>(null);
-  /** Invalidates asynchronous results after any input change or unmount. */
-  const attemptRef = useRef(0);
 
   // Move focus only on selection, not on Clear.
   useEffect(() => {
     if (file) passwordInputRef.current?.focus();
   }, [file]);
 
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      if (resultUrlRef.current) {
-        URL.revokeObjectURL(resultUrlRef.current);
-        resultUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  /** Clear working state here; ignored callbacks cannot reset it later. */
-  const abandonAttempt = useCallback(() => {
-    attemptRef.current += 1;
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    setIsWorking(false);
-  }, []);
-
-  const clearResult = useCallback(() => {
-    abandonAttempt();
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, [abandonAttempt]);
-
   const selectFile = useCallback(
     (next: File | null) => {
       setFile(next);
-      setError(null);
-      setErrorDetail("");
-      clearResult();
+      resetOutput();
     },
-    [clearResult],
+    [resetOutput],
   );
 
   const handleClear = useCallback(() => {
@@ -122,86 +85,59 @@ export default function PdfUnlockTool() {
   const handlePasswordChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       setPassword(event.target.value);
-      setError(null);
-      setErrorDetail("");
-      clearResult();
+      resetOutput();
     },
-    [clearResult],
+    [resetOutput],
   );
 
   /** The visible button opens the hidden input so keyboard users can reach it. */
   const handleUnlock = useCallback(async () => {
     if (!file || isWorking) return;
 
-    setError(null);
-    setErrorDetail("");
-    clearResult();
+    const run = output.begin();
 
     // Reject oversized files before allocating their bytes.
     const tooBig = validateRequestMetadata(file.size, password.length);
-    if (tooBig) {
-      setError(tooBig.message);
-      return;
-    }
-
-    const attempt = attemptRef.current;
-    setIsWorking(true);
+    if (tooBig) return run.fail(tooBig.message);
 
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
 
       // Ignore a read completed after an input change or unmount.
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
 
       const invalid = validateRequest(bytes, password);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
       // A fresh worker drops its WASM memory after each run. Its /pdf/ URL
       // confines the required CSP relaxation to that path.
-      workerRef.current?.terminate();
-      // qpdf's UMD bundle requires a classic worker.
+      // qpdf's UMD bundle requires a classic worker. Superseding the run
+      // (an edit, Clear, another run or leaving) terminates it.
       const worker = new Worker(WORKER_URL);
-      workerRef.current = worker;
+      run.setCancel(() => worker.terminate());
 
       worker.onmessage = (event: MessageEvent<PdfUnlockWorkerResponse>) => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
-
         const outcome = interpretWorkerResponse(event.data);
-        if (!outcome.ok) {
-          setError(outcome.message);
-          setErrorDetail(outcome.detail);
-          return;
-        }
-
+        if (!outcome.ok) return run.fail(outcome.message, outcome.detail);
         // The result occupies the whole transferred buffer; no copy is needed.
-        const blob = new Blob([outcome.bytes.buffer as ArrayBuffer], {
-          type: "application/pdf",
-        });
-        const url = URL.createObjectURL(blob);
-        resultUrlRef.current = url;
-        setResult({
-          url,
-          name: unlockedFileName(file.name),
-          size: blob.size,
-          encryption: outcome.encryption,
-          warnings: outcome.warnings,
-        });
-        requestFocus();
+        run.succeed(
+          new Blob([outcome.bytes.buffer as ArrayBuffer], {
+            type: "application/pdf",
+          }),
+          (url, size) => ({
+            url,
+            name: unlockedFileName(file.name),
+            size,
+            encryption: outcome.encryption,
+            warnings: outcome.warnings,
+          }),
+        );
       };
 
       worker.onerror = () => {
         worker.terminate();
-        if (attempt !== attemptRef.current) return;
-        workerRef.current = null;
-        setIsWorking(false);
-        setError(
+        run.fail(
           "The PDF engine failed to load. Reload the page and try again.",
         );
       };
@@ -212,11 +148,9 @@ export default function PdfUnlockTool() {
         [buffer],
       );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [clearResult, file, isWorking, password, requestFocus]);
+  }, [file, isWorking, output, password]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -378,27 +312,13 @@ export default function PdfUnlockTool() {
           </form>
 
           {result && (
-            <div>
-              <ToolLabel>Unlocked PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>{formatBytes(result.size)}</ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Unlocked PDF"
+              href={result.url}
+              name={result.name}
+              meta={formatBytes(result.size)}
+              linkRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
