@@ -77,7 +77,7 @@ src/components/
 src/hooks/                       useToolState, useClipboard, useAnnouncement/
                                  useAnnouncer, useRunShortcut/useFocusResult,
                                  useLiveResult, useCodecTool,
-                                 usePdfDocument, useCheckedPdf
+                                 usePdfDocument, useCheckedPdf, usePdfResult
 src/lib/                         Pure logic + tests; registry, SEO, search, analytics
 public/pdf/                      qpdf workers (plain JS, thin); engine copied at build
 public/pdfjs/                    pdf.js worker + data, copied at build
@@ -436,6 +436,9 @@ Reference implementations to copy from:
   before reading and say what the cap is.
 - Use `FileDropZone` / `UploadAction` for file selection. `UploadAction` resets
   its picker and passes the selected `File` to `onChange` before work starts.
+  A tool that takes one PDF uses `PdfFileField` for that field, `usePdfResult`
+  for its run state and blob URL, and `ToolDownload` for the result row
+  ([technical reference](technical-reference.md#usepdfresult)).
 - Use qpdf (WASM) for PDF rewrites. Image to PDF creates a new document
   in `images-to-pdf.ts`. pdf.js only reads, renders and previews.
   Shared engine behaviour (header check, size ceiling, exit codes 0 **and 3**

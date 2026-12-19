@@ -132,6 +132,27 @@ file changes or the component unmounts. A load that finishes after a newer file
 was picked is discarded rather than allowed to tear down the newer document.
 Used by the page previews, the viewer dialog and the merger's cover thumbnails.
 
+### `usePdfResult`
+
+File: [`src/hooks/usePdfResult.ts`](../src/hooks/usePdfResult.ts)
+
+The run state every single-download PDF tool shares: working, error and
+result, and the lifetime of the result's blob URL. `reset()` drops the result
+and stops a run in flight; call it on every input change. `begin()` starts a
+run and returns a handle whose `fail`, `succeed` and `setCancel` do nothing
+once an edit, Clear, another run or unmount has superseded it, so a page never
+compares attempt numbers by hand. `succeed(blob, describe)` makes the URL,
+publishes the result and moves focus to the Download link (`resultRef`).
+`setCancel` takes whatever stops the engine (a run's `cancel`, or a worker's
+`terminate`). The URL is revoked when replaced, on reset and on unmount.
+Used by Rotate, Metadata, Flatten, Organize, Protect and Unlock, and by
+`usePdfStamp` for the stamping tools. Compress (a result with no file when the
+output is no smaller), Merge and Image to PDF keep their own state.
+
+Pair it with `PdfFileField` (the "PDF to …" header with Replace and Clear, the
+drop zone and the chosen file) and `ToolDownload` (the result row), which every
+single-PDF tool uses.
+
 ### `useRunShortcut` and `useFocusResult`
 
 File: [`src/hooks/useRunShortcut.ts`](../src/hooks/useRunShortcut.ts)
