@@ -554,6 +554,10 @@ pass, you have broken the site — fix the page instead.
 - No `dangerouslySetInnerHTML` or raw HTML injection, anywhere.
 - Do not relax the CSP in `next.config.ts` for pages. The only relaxation is
   `'wasm-unsafe-eval'` scoped to `/pdf/`. `connect-src 'self'` stays.
+  `'unsafe-inline'` in `script-src` is a deliberate, tested decision that
+  keeps pages static; see Core Decisions in
+  [architecture.md](architecture.md#core-decisions) before proposing nonces
+  or SRI.
 - No logging of payloads, secrets or file contents (console or analytics).
 - Crypto uses Web Crypto or audited libraries already in the tree
   (`@noble/hashes`); random values come from `crypto.getRandomValues`, never

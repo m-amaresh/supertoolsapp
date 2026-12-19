@@ -23,6 +23,19 @@ API in the [Technical Reference](technical-reference.md#shared-hooks).
 - **SEO by convention.** Metadata, keywords, FAQ copy, canonicals, sitemap
   dates and structured data are generated from shared helpers, never
   hand-authored per route ([Technical Reference](technical-reference.md#seo-and-indexing)).
+- **Static pages, so the CSP allows inline scripts.** Every page is
+  prerendered and served as a static file, which keeps the site fast and
+  cheap to host. Next.js writes inline scripts into each page (React page
+  data, its bootstrap, the theme and consent scripts), so `script-src` keeps
+  `'unsafe-inline'`. A nonce-based CSP would remove it but makes every page
+  render per request; the owner chose static pages (2026-12-19). Next's
+  experimental SRI (`experimental.sri`) keeps pages static but hashes only
+  script files: a trial build without `'unsafe-inline'` blocked 19 inline
+  scripts and the tools stopped working (Next 16.5.1). The protection that
+  matters is that no code injects raw HTML (`source-conventions.test.ts`);
+  the rest of the policy stays strict (no inline handlers, scripts and
+  connections from this origin and Google Analytics only, no framing).
+  Revisit if Next can hash its own inline scripts for static pages.
 - **Narrow scope.** No accounts, sync, backend processing or generic CMS
   ([Tool Catalog](tool-catalog.md#non-goals)). Keeping the scope narrow is
   part of how the app stays understandable.
