@@ -1,7 +1,8 @@
 # Technical Reference
 
-The implementation details that are easy to forget and expensive to relearn:
-the shared hooks, the SEO system and the testing strategy. Commands and
+How the shared pieces work: the hooks, the SEO system and the testing
+strategy. These are the details that are easy to forget and expensive to
+relearn. Commands and
 toolchain versions are in [Getting Started](getting-started.md); the rules for
 building on these are in the [Agent Guide](agent-guide.md); security rules are
 in its [section 8](agent-guide.md#8-security-rules).
@@ -75,22 +76,24 @@ Provides:
 - clipboard read support
 - transient paste error state
 
-`useGuardedPaste(value, apply, onStart?)` handles Paste for one field.
-Use the optional synchronous `onStart` to cancel a pending file read or
-sample generation before asking the browser for clipboard access. It returns `{ paste, pasteError, cancel }`. `paste` reads the
-clipboard and passes the text to `apply` (the field's normal update) only if
-`value` has not changed at all since Paste was pressed (a revision counts
-every change, so typing and then clearing back to the same text still
-counts), no newer paste or `cancel()` came since, and the tool is still
-mounted. A refusal that arrives late is dropped the same way. Reading the
-clipboard can wait on a permission prompt; without the guard, a paste that
-resolves after Clear writes the cleared text back. Call `cancel` when the
-field's source changes without its text changing, such as a file being
-chosen, even if the file will fail validation. The returned Paste callback
-keeps its identity and uses the latest `onStart` and `apply`. Only apply
-a new field value or clear its completed verdict when the clipboard
-succeeds. Changes to the mode while waiting still apply. A tool with two pasteable fields calls the hook
-once per field.
+`useGuardedPaste(value, apply, onStart?)` handles Paste for one field and
+returns `{ paste, pasteError, cancel }`. Reading the clipboard can wait on a
+permission prompt; without the guard, a paste that resolves after Clear
+writes the cleared text back.
+
+- `paste` passes the text to `apply` (the field's normal update) only if
+  `value` has not changed at all since Paste was pressed (a revision counts
+  every change, so typing and clearing back to the same text still counts),
+  no newer paste or `cancel()` came since, and the tool is still mounted. A
+  late refusal is dropped the same way.
+- `onStart` runs synchronously when Paste is pressed, before the clipboard
+  is read: use it to cancel a pending file read or sample generation.
+- Call `cancel` when the field's source changes without its text changing,
+  such as a file being chosen, even if the file then fails validation.
+- Apply a new value, or clear a completed verdict, only when the clipboard
+  read succeeds. Mode changes made while waiting still apply.
+- The returned `paste` keeps its identity and uses the latest `onStart` and
+  `apply`. A tool with two pasteable fields calls the hook once per field.
 
 ### `useAttempt`
 
@@ -152,9 +155,10 @@ by `usePdfStamp` for the stamping tools. Image to PDF keeps its own run state:
 image decoding cannot be cancelled, so a new run waits for the previous one,
 and it reports progress image by image.
 
-Pair it with `PdfFileField` (the "PDF to …" header with Replace and Clear, the
-drop zone and the chosen file) and `ToolDownload` (the result row), which every
-single-PDF tool uses.
+Pair it with `ToolDownload` (the result row). `PdfFileField` (the "PDF to …"
+header with Replace and Clear, the drop zone and the chosen file) is the
+field every single-PDF tool uses, including those that make several files or
+text: Split, PDF to Image and PDF to Text.
 
 ### `useWorkerRun`
 
@@ -233,11 +237,11 @@ Important details:
   `toolName(href)`, and its FAQ heading and `WebApplication` name are built from
   the same entry, so the sidebar, page title, heading and structured data cannot
   disagree. `toolName` throws for an unknown route.
-- **`lastmod` tracks real content changes.** Bump a date in
-  `last-modified.ts` when a page's visible content changes, not on every deploy.
-  Tool pages share `TOOL_PAGES_LAST_MODIFIED`; every other sitemap page needs
-  its own entry, and a missing one throws. The unit test checks every sitemap
-  URL resolves to a valid date that is not in the future.
+- **`lastmod` tracks real content changes** (when to bump: Agent Guide
+  [§3.7](agent-guide.md#37-sitemap-date)). Tool pages share
+  `TOOL_PAGES_LAST_MODIFIED`; every other sitemap page needs its own entry,
+  and a missing one throws. A unit test checks that every sitemap URL
+  resolves to a valid date that is not in the future.
 - **Site-wide links use `prefetch={false}`.** The sidebar, footer, home grid,
   category pages and related-tools block link to every tool from every page.
   With prefetching on, each page view triggered dozens of `?_rsc=` requests that

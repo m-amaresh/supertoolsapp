@@ -1,9 +1,10 @@
 # Architecture
 
-This page records **why** SuperTools is built the way it is. The rules
-themselves, as a checklist, are in the [Agent Guide](agent-guide.md); the
-project map is in its [section 2](agent-guide.md#2-project-map) and the hooks
-API in the [Technical Reference](technical-reference.md#shared-hooks).
+Why SuperTools is built the way it is, and the per-tool lists behind its
+rules. The rules themselves, as a checklist, are in the
+[Agent Guide](agent-guide.md); the project map is in its
+[section 2](agent-guide.md#2-project-map) and the hooks API in the
+[Technical Reference](technical-reference.md#shared-hooks).
 
 ## Core Decisions
 
@@ -42,7 +43,7 @@ API in the [Technical Reference](technical-reference.md#shared-hooks).
 
 ## Tool UI Rules
 
-The scaffold gives every tool the same slots — options bar, status stack, body, and within the body a header row per field and a run row. That is not enough on its own: the same slot came to mean different things on different pages, so learning one tool did not transfer to the next. These seven rules fix the meaning of each slot.
+The scaffold gives every tool the same slots — options bar, status stack, body, and within the body a header row per field and a run row. These seven rules fix what each slot means, so learning one tool transfers to the next. The Agent Guide's [§4.1](agent-guide.md#41-the-seven-ui-rules-summary--full-text-in-architecturemd) has the short form; this section has the reasons and the per-tool lists.
 
 Every tool reads top to bottom in one order:
 
@@ -52,9 +53,7 @@ Every tool reads top to bottom in one order:
 
 Use `ToolValueRow` for a label, a copyable result and its Copy button. On phones the value gets the full width of the row. Color, CIDR and Number Base use this component.
 
-These rules were chosen after a UI/UX audit of the tool pages, which found the same visual slot meaning different things on different pages. This section is the decision rather than the argument: when adding or changing a tool, follow it here.
-
-Each rule notes where the codebase does not yet conform. Those lists are the remaining remediation work, not permission to add more.
+Every tool conforms to all seven rules. If a rule changes and some tools are not yet migrated, list them under that rule.
 
 ### 1. When a tool computes
 
@@ -66,7 +65,7 @@ Each rule notes where the codebase does not yet conform. Those lists are the rem
 
 Manual tools, each with a stated reason: `aes` and `rsa` (key derivation is expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password) and `pdf-merge` and `pdf-split` (WASM over several files), `pdf-compress`, `pdf-rotate` and `pdf-metadata` (WASM over a whole document), `pdf-to-image` and `pdf-from-images` (render or encode every page), `pdf-organize`, `pdf-flatten`, `pdf-page-numbers` and `pdf-watermark` (WASM over a whole document), `pdf-to-text` and `pdf-compare` (read every page of one or two documents), `tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a secret or key), `ml-kem-encapsulation` (needs a key, and each encapsulation is random), `ml-kem-key-exchange` (each step is a move the user makes, and keys are random), `sign-verify` (needs a key, and SLH-DSA signing takes seconds), `x-wing` (needs a key, and each encapsulation is random), `acvp-validator` (reads and compares files of tens of megabytes), `password`, `uuid`, `lorem`, `ml-kem-keygen` and `ml-dsa-keygen` (generators — re-running is the point), `diff` (expensive on large inputs). Everything else is live. `totp` is live although it takes a secret: its code changes every period (30 or 60 seconds), so a Generate button would only add a click; the secret is still never stored or sent.
 
-_Conforming._ No live tool carries a filled button that recomputes what is already on screen. `timestamp`'s `Use now` is a ghost input action that fills the input. `qrcode`'s `SVG` and `PNG` buttons export files rather than recomputing, and sit on the code's header once a code exists.
+Not recomputing: `timestamp`'s `Use now` is a ghost input action that fills the input, and `qrcode`'s `SVG` and `PNG` buttons export files and sit on the code's header once a code exists.
 
 ### 2. Where output goes
 
@@ -76,15 +75,13 @@ Split (`md:grid-cols-2` on `ToolBody`) suits one editor in, one editor out — `
 
 In a split layout the output's header is always rendered, so it does not move when a result appears; an empty output is covered by `ToolEmptyState overlay` and its read-only field leaves the tab order (`tabIndex={output ? undefined : -1}`). Editors start at `min-h-40` on phones and grow with their content, so a one-line input leaves the output and its `Copy` on the first screen.
 
-_Conforming._ Every tool listed above.
-
 ### 3. Where field actions go
 
-**An action belongs in the label row of the field it acts on, and acts on that field only.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties its own field and whatever was computed from it — never a neighbouring field such as a key or passphrase — and returns focus to the field. JWT sample loading replaces several inputs together and indicates its scope in the run row. A reset of several input fields says so in its label (`Clear both`) and sits in the run row, where its scope is plain. A generator's reset of its own output sits in the output's header instead, beside `Copy`, as UUID's `Clear` does; the ML-KEM key generator's `Clear both` sits on the public key's header and clears both keys. Paste goes through the same update as typing.
+**An action belongs in the label row of the field it acts on, and acts on that field only.** `Upload`, `Load sample`, `Clear` and `Paste` sit on the input; `Swap`, `Use as input`, `Download` and `Copy` sit on the output. `Clear` empties its own field and whatever was computed from it — never a neighbouring field such as a key or passphrase — and returns focus to the field. An action on several inputs names its scope and sits in the run row: JWT Verify's `Load sample token and key`, JWT Sign's `Load all sample inputs`. A reset of several input fields says so in its label (`Clear both`) and sits in the run row, where its scope is plain. A generator's reset of its own output sits in the output's header instead, beside `Copy`, as UUID's `Clear` does; the ML-KEM key generator's `Clear both` sits on the public key's header and clears both keys. Paste goes through the same update as typing.
 
 A `Copy` away from its field does not say what it will put on the clipboard. That is already ambiguous on pages with more than one copyable region — `cron`, `cidr` and `url-parser` each have several — and it is ambiguous by construction, not by accident.
 
-_Conforming._ Every tool follows this; there is no toolbar left to drift back to. Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state-desktop.test.ts` fails the build if two `Copy` buttons appear in one row.
+Where a tool has several copyable regions, each row owns its own `Copy` and the "copy all" sits in the results header — `hash` shows the pattern for both its digest and HMAC blocks. `tests/e2e/filled-state-desktop.test.ts` fails the build if two `Copy` buttons appear in one row.
 
 ### 4. When a result goes stale
 
@@ -98,8 +95,6 @@ The pattern is `<what it holds> to <what happens to it>` — `Text to Encode`, `
 
 The full convention is already correct in `base64`, `base32`, `hex` and `url`. Extend it; do not invent a second one.
 
-_Conforming._ `escape`'s input and `csv`'s output — the only two labels genuinely fixed beside a direction toggle — now track the mode, and `yaml`, `aes`, `base58`, `rsa`, `hash` and `crc32` were rephrased onto the convention.
-
 ### 6. What an empty state says
 
 **Two sentence shapes, one per interaction model, so the empty state teaches which kind of tool this is.**
@@ -109,31 +104,25 @@ _Conforming._ `escape`'s input and `csv`'s output — the only two labels genuin
 
 "as you type" is the only place a live tool tells the user it is live. Never instruct a click that is not required.
 
-_Conforming._ CSV and TSV use the same empty overlay as the other split tools. Empty outputs leave the tab order until a result is available.
-
 ### 7. Where settings live
 
 **Mode, direction and format are settings, and settings live in the options bar.** Settings a user changes on most visits — the mode, a generator's length and count, a timezone — go in `ToolOptionsBar`'s `primary` slot, which stays visible on phones. Only settings people usually leave at their defaults fold behind "Options" there.
 
 A mutually-exclusive choice is always a `SegmentedControl`, never two buttons — it gets `role="radio"` semantics and arrow-key navigation for free. Putting a mode toggle beside the action it modifies also produces the same word twice in one row, once as a setting and once as an action, distinguishable only by button styling.
 
-_Conforming._ Every mode, direction and view toggle now sits in the options bar. The layout tests check that every control fits a 375px card with the options opened; `ToolbarGroup` wraps its label above its control rather than running past the card.
+The layout tests check that every control fits a 375px card with the options opened; `ToolbarGroup` wraps its label above its control rather than running past the card.
 
 ### Accessibility invariants
 
-These are settled and enforced; do not regress them.
+The rules are in the Agent Guide's [§6](agent-guide.md#6-accessibility-invariants-enforced-by-tests) and the hooks that implement them in the [Technical Reference](technical-reference.md#shared-hooks). The reasons and exceptions:
 
-- Every tool renders a [`ToolLiveRegion`](../src/components/tool/ToolScaffold.tsx) announcing its result. Live tools debounce it with `useAnnouncement`; manual tools push to it with `useAnnouncer`, which alternates a zero-width space so repeating an identical result still announces. The form-based PDF tools (`pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`, `pdf-rotate`, `pdf-to-image`, `pdf-from-images`, `pdf-metadata`, `pdf-organize`, `pdf-flatten`, `pdf-page-numbers`, `pdf-watermark`, `pdf-to-text`, `pdf-compare`) are the exception: each run moves through distinct states (working, failed, done), so they derive the message from run state, and their action submits a real `<form>`, so Enter runs it without `useRunShortcut`.
-- A success `AlertBox` on a tool with a live region takes `role="presentation"`, or the outcome is announced twice.
-- `ToolbarSelect` takes an `id` matched by the surrounding `ToolbarGroup`'s `htmlFor`, so the visible label is the accessible name. A select with neither `id` nor `ariaLabel` fails to type-check — that is deliberate.
-- Sidebar category captions are not headings. The first heading on a tool page is its `<h1>`.
-- Interactive targets are at least 24×24 CSS pixels, counting hit-area overlays. Measure the target, not the border box.
-- `tests/e2e/toolbar-overflow.test.ts` checks controls against the card edge at 320, 375, 768, 1024 and 1280 px, with the folded options opened, across every available tool.
-- Colour contrast and focus-ring contrast are measured, not assumed: `tests/e2e/contrast.test.ts` computes ratios against each element's composited background in both themes, and opens with a self-test that injects known-bad text — a checker matching nothing reports zero failures and looks like a pass.
-- `tests/e2e/filled-state-*.test.ts` (split three ways so they run in parallel) drive each tool to a **real result** first, then assert: no duplicate `Copy` in a row, nothing wider than its container at 320, 360 and 375 px, a live-region mutation for a _second, different_ result, focus leaving the action button on manual tools, and no interactive target under 24×24 **including `tabIndex=-1`**. Presence checks are not enough — every one of those was green while the behaviour was broken.
-- Anything asynchronous in a tool compares against an attempt counter before publishing. `pdf-unlock` shows the pattern: selection, password edits, Clear and unmount all invalidate the run in flight. Reading the clipboard is asynchronous too: `useGuardedPaste` (in `useClipboard.ts`) drops pasted text that arrives after any change to the field (even one that ends where it started, as typing then Clear does), after a newer paste or `cancel()`, or after unmount, so a slow Paste cannot restore a secret the user just cleared. Every Paste button uses it; `tests/e2e/paste-guard.test.ts` finds each one on the page, edits its field while the clipboard is still answering, and checks the late text is dropped. Reading a chosen file is asynchronous in the same way: the tools that take a file as well as text (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex` and `tls-cert`) cancel pending clipboard work before validating a file and use `useAttempt` to track its read. Pressing Paste invalidates the previous read immediately, even if the browser is still waiting for clipboard permission. Edits, mode changes and Clear also abandon old reads.
-- A manual tool's result takes focus only once its run has succeeded, and the result is whatever the run produced. The PDF tools that make a file focus its Download link (`pdf-page-numbers` and `pdf-watermark` through `ToolDownload`); `pdf-split` and `pdf-to-image` focus "Download all" when a run makes several files; `pdf-compress` focuses the notice that the copy was no smaller when there is nothing to download; `pdf-to-text` focuses the extracted text; `pdf-compare` focuses the comparison. `tests/e2e/pdf-result-focus.test.ts` drives each file-making tool to a result and checks where focus lands.
-- Clear in a PDF tool removes the file and the control that had focus with it, so focus moves to the "choose a file" button `FileDropZone` shows in its place (`chooserRef`).
+- **A live region only speaks when its text changes.** Two different results often have the same summary ("12 lines"), so `useAnnouncement` and `useAnnouncer` alternate a zero-width space to make a repeat announce again.
+- **Form-based PDF tools derive the announcement from run state.** `pdf-unlock`, `pdf-encrypt`, `pdf-split`, `pdf-compress`, `pdf-rotate`, `pdf-to-image`, `pdf-from-images`, `pdf-metadata`, `pdf-organize`, `pdf-flatten`, `pdf-page-numbers`, `pdf-watermark`, `pdf-to-text` and `pdf-compare` move through distinct states (working, failed, done) and submit a real `<form>`, so Enter runs them without `useRunShortcut`.
+- **A success `AlertBox` beside a live region takes `role="presentation"`**, or the outcome is announced twice.
+- **The visible label is the accessible name.** `ToolbarSelect` takes an `id` matched by its `ToolbarGroup`'s `htmlFor`; a select with neither `id` nor `ariaLabel` fails to type-check, deliberately.
+- **Measure, don't assume.** `contrast.test.ts` computes ratios against each element's composited background in both themes and opens with a self-test that injects known-bad text, because a checker matching nothing reports zero failures and looks like a pass. `filled-state-*.test.ts` drive each tool to a real result before checking layout, announcements, focus and targets (including `tabIndex=-1`): every one of those checks was green on an empty page while the filled page was broken.
+- **Asynchronous work must not outlive its inputs.** A slow Paste resolving after Clear would restore a secret the user just removed, so every Paste goes through `useGuardedPaste`, and file reads in the text tools (`aes`, `base32`, `base64`, `crc32`, `hash`, `hex`, `tls-cert`) through `useAttempt`. `paste-guard.test.ts` edits each field while the clipboard is still answering and checks the late text is dropped.
+- **Focus moves to what the run produced, and only on success.** A PDF tool that makes one file focuses its `ToolDownload` link; `pdf-split` and `pdf-to-image` focus "Download all" when a run makes several files; `pdf-compress` focuses the notice that the copy was no smaller; `pdf-to-text` the extracted text; `pdf-compare` the comparison. `pdf-result-focus.test.ts` checks each. Clear removes the focused control with the file, so focus moves to `FileDropZone`'s "choose a file" button (`chooserRef`).
 
 ## Live conversions and limits
 
@@ -220,6 +209,18 @@ and watermark — pass the chosen file through
 transform worker's `check` operation (`--show-encryption` and nothing else).
 Only a file qpdf clears is handed to pdf.js.
 
+Merge and Split are the two exceptions; qpdf still decides what may be used:
+
+- **Merge** checks per-file and total byte limits (`previewableFiles`) before
+  pdf.js opens covers or the viewer. At merge time qpdf refuses files that
+  need a password; files that open freely with restrictions can be merged,
+  and the tool reports the restrictions removed from the output.
+- **Split** checks size and scans the first and last 8 KB for encryption
+  hints. On a hint, its qpdf count worker must clear the file before
+  preview; otherwise pdf.js supplies the page count. If rendering fails for
+  another reason, qpdf counts the pages without a preview. Split refuses
+  protected files.
+
 Consequences worth knowing about:
 
 - **Instantiating WebAssembly requires `'wasm-unsafe-eval'` in `script-src`.**
@@ -269,7 +270,9 @@ Consequences worth knowing about:
   [`src/lib/images-to-pdf.ts`](../src/lib/images-to-pdf.ts): upright grey or
   RGB JPEGs are embedded byte for byte as `DCTDecode`, and anything else is
   decoded by the browser (which applies EXIF orientation) and either re-saved
-  as JPEG or deflated with `CompressionStream`. The e2e suite runs the output
+  as JPEG or deflated with `CompressionStream`. The canvas work for both
+  tools sits in thin browser modules (`images-to-pdf-browser.ts`,
+  `pdf-to-image-browser.ts`); the decisions are unit-tested in the libraries. The e2e suite runs the output
   through `qpdf --check`, since a hand-written xref table that is slightly
   wrong still opens in forgiving viewers.
 - **This build of qpdf does not recover damaged files.** Native qpdf rebuilds
