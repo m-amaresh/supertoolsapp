@@ -6,6 +6,7 @@ import {
   decodeXWingInput,
   encapsulateXWing,
   generateXWing,
+  inspectXWingInput,
   looksLikeXWingPrivateKey,
   validateXWingPublicKey,
   wipeXWingKeyPair,
@@ -208,5 +209,42 @@ describe("input checks", () => {
     expect(looksLikeXWingPrivateKey(v.pk)).toBe(false);
     expect(looksLikeXWingPrivateKey(v.ct)).toBe(false);
     expect(looksLikeXWingPrivateKey("  ")).toBe(false);
+  });
+});
+
+describe("inspectXWingInput", () => {
+  const seed = new Uint8Array(32).fill(7);
+  const pair = xWingKeyPairFromSeed(seed);
+  const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+
+  it("is empty for blank text", () => {
+    expect(inspectXWingInput("publicKey", "  ")).toEqual({ state: "empty" });
+  });
+
+  it("reports a valid public key's encoding and size", () => {
+    expect(inspectXWingInput("publicKey", hex(pair.publicKey))).toEqual({
+      state: "valid",
+      encoding: "hex",
+      ambiguous: false,
+      size: pair.publicKey.length,
+    });
+  });
+
+  it("names a private key pasted into the public key field", () => {
+    const result = inspectXWingInput("publicKey", hex(pair.secretKey));
+    expect(result.state).toBe("invalid");
+    expect(result.state === "invalid" && result.privateKeyHere).toBe(true);
+  });
+
+  it("does not call a private key in its own field misplaced", () => {
+    expect(inspectXWingInput("secretKey", hex(pair.secretKey)).state).toBe(
+      "valid",
+    );
+  });
+
+  it("reports text that is not hex or Base64 with the library's message", () => {
+    const result = inspectXWingInput("ciphertext", "!!!");
+    expect(result.state).toBe("invalid");
+    expect(result.state === "invalid" && result.message).toMatch(/hex|Base64/);
   });
 });

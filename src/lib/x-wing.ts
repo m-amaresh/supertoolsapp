@@ -299,3 +299,47 @@ export function looksLikeXWingPrivateKey(text: string): boolean {
   decoded.bytes.fill(0);
   return !decoded.ambiguous;
 }
+
+/** What a key or ciphertext field holds, for the line under it. */
+export type XWingInspection =
+  | { state: "empty" }
+  | {
+      state: "valid";
+      encoding: PqcEncoding;
+      ambiguous: boolean;
+      size: number;
+    }
+  | { state: "invalid"; message: string; privateKeyHere: boolean };
+
+/**
+ * Checks a field as it is typed. A private key in the public key or
+ * ciphertext field is named as one. Decoded bytes are zeroed before this
+ * returns, so only sizes and the encoding leave it.
+ */
+export function inspectXWingInput(
+  kind: XWingValueKind,
+  text: string,
+): XWingInspection {
+  if (!text.trim()) return { state: "empty" };
+  let bytes: Uint8Array | undefined;
+  try {
+    const decoded = decodeXWingInput(kind, text);
+    bytes = decoded.bytes;
+    if (kind === "publicKey") validateXWingPublicKey(bytes);
+    return {
+      state: "valid",
+      encoding: decoded.encoding,
+      ambiguous: decoded.ambiguous,
+      size: bytes.length,
+    };
+  } catch (e) {
+    if (!(e instanceof XWingError)) throw e;
+    return {
+      state: "invalid",
+      message: e.message,
+      privateKeyHere: kind !== "secretKey" && looksLikeXWingPrivateKey(text),
+    };
+  } finally {
+    bytes?.fill(0);
+  }
+}

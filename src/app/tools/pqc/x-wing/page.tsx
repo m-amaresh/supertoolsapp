@@ -52,12 +52,12 @@ import {
   decodeXWingInput,
   encapsulateXWing,
   generateXWing,
+  inspectXWingInput,
   looksLikeXWingPrivateKey,
   MAX_X_WING_INPUT_CHARS,
-  validateXWingPublicKey,
   wipeXWingKeyPair,
   X_WING,
-  XWingError,
+  type XWingInspection,
   type XWingKeyPair,
   type XWingValueKind,
   xWingCiphertextParts,
@@ -97,42 +97,6 @@ interface Decapsulated {
   inputKey: string;
   sharedSecret: Uint8Array;
   durationMs: number;
-}
-
-type XWingInspection =
-  | { state: "empty" }
-  | {
-      state: "valid";
-      encoding: PqcEncoding;
-      ambiguous: boolean;
-      size: number;
-    }
-  | { state: "invalid"; message: string; privateKeyHere: boolean };
-
-/** What a key or ciphertext field holds; decoded bytes are zeroed. */
-function inspectXWing(kind: XWingValueKind, text: string): XWingInspection {
-  if (!text.trim()) return { state: "empty" };
-  let bytes: Uint8Array | undefined;
-  try {
-    const decoded = decodeXWingInput(kind, text);
-    bytes = decoded.bytes;
-    if (kind === "publicKey") validateXWingPublicKey(bytes);
-    return {
-      state: "valid",
-      encoding: decoded.encoding,
-      ambiguous: decoded.ambiguous,
-      size: bytes.length,
-    };
-  } catch (e) {
-    if (!(e instanceof XWingError)) throw e;
-    return {
-      state: "invalid",
-      message: e.message,
-      privateKeyHere: kind !== "secretKey" && looksLikeXWingPrivateKey(text),
-    };
-  } finally {
-    bytes?.fill(0);
-  }
 }
 
 /** The line under a key or ciphertext field saying what it holds. */
@@ -236,15 +200,15 @@ export default function XWingPage() {
   }, [decapsulated]);
 
   const publicKeyStatus = useMemo(
-    () => inspectXWing("publicKey", publicKeyText),
+    () => inspectXWingInput("publicKey", publicKeyText),
     [publicKeyText],
   );
   const secretKeyStatus = useMemo(
-    () => inspectXWing("secretKey", secretKeyText),
+    () => inspectXWingInput("secretKey", secretKeyText),
     [secretKeyText],
   );
   const cipherTextStatus = useMemo(
-    () => inspectXWing("ciphertext", cipherTextText),
+    () => inspectXWingInput("ciphertext", cipherTextText),
     [cipherTextText],
   );
 
