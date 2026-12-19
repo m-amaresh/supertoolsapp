@@ -117,11 +117,6 @@ export default function Base64Tool() {
               value={textEncoding}
               onChange={(value) => setTextEncoding(value as ByteTextEncoding)}
               options={TEXT_ENCODING_OPTIONS}
-              ariaLabel={
-                mode === "encode"
-                  ? "Input text encoding"
-                  : "Decoded output encoding"
-              }
             />
           </ToolbarGroup>
 

@@ -223,7 +223,6 @@ export default function TimestampConverter() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="1704067200"
-            aria-label="Timestamp or date input"
             className="font-mono"
             aria-describedby="timestamp-format-hint"
           />

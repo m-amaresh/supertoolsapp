@@ -254,7 +254,6 @@ export default function ColorConverter() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="#ff6600"
-                aria-label="Color value"
                 className="h-10 min-w-32 flex-1 font-mono"
                 spellCheck={false}
                 aria-describedby="color-format-hint"
@@ -297,7 +296,6 @@ export default function ColorConverter() {
                 value={background}
                 onChange={(e) => setBackground(e.target.value)}
                 placeholder="Optional, e.g. #1a1a2e"
-                aria-label="Background colour value"
                 className="h-10 min-w-32 flex-1 font-mono"
                 spellCheck={false}
                 aria-describedby="color-background-hint"

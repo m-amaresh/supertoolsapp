@@ -437,7 +437,6 @@ export default function HashGenerator() {
               }}
               placeholder="Enter text to hash..."
               rows={8}
-              aria-label="Input text"
               className="font-mono min-h-40 md:min-h-56"
               spellCheck={false}
             />

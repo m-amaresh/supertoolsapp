@@ -166,7 +166,6 @@ export default function QrCodeGenerator() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="https://example.com or any text..."
               rows={5}
-              aria-label="QR code text input"
               className="font-mono"
               spellCheck={false}
             />

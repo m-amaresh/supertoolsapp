@@ -470,7 +470,6 @@ export default function PasswordGenerator() {
                   }))
                 }
                 placeholder="e.g. @%#"
-                aria-label="Characters to exclude"
                 className="h-10 font-mono"
                 spellCheck={false}
               />
