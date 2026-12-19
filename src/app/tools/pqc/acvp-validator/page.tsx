@@ -38,6 +38,7 @@ import {
   MAX_ACVP_FILE_BYTES,
   MAX_LISTED_PROBLEMS,
 } from "@/lib/acvp-validator";
+import { NOBLE_POST_QUANTUM_VERSION } from "@/lib/pqc-encoding";
 import { formatBytes } from "@/lib/qpdf";
 import { toolName } from "@/lib/tools";
 import type { ValidateResponse } from "./validate.worker";
@@ -444,13 +445,13 @@ export default function AcvpValidator() {
       <ToolFootnote>
         Compares each answer with NIST's expected value; randomized signatures,
         which never match byte for byte, are verified with{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0 instead,
-        whose authors report a self-audit (of version 0.6.1) and no independent
-        audit. A case it cannot check (no inputs to verify with, or a pre-hash
-        weaker than the parameter set) is reported as not checked, never as
-        passed. This is a development aid, not NIST validation: only an
-        accredited lab can run official CAVP testing. Files up to{" "}
-        {formatBytes(MAX_ACVP_FILE_BYTES)} stay in this tab.
+        <code className="font-mono">@noble/post-quantum</code>{" "}
+        {NOBLE_POST_QUANTUM_VERSION} instead, whose authors report a self-audit
+        (of version 0.6.1) and no independent audit. A case it cannot check (no
+        inputs to verify with, or a pre-hash weaker than the parameter set) is
+        reported as not checked, never as passed. This is a development aid, not
+        NIST validation: only an accredited lab can run official CAVP testing.
+        Files up to {formatBytes(MAX_ACVP_FILE_BYTES)} stay in this tab.
       </ToolFootnote>
     </ToolPage>
   );

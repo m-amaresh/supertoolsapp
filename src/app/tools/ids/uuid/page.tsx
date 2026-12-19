@@ -40,13 +40,18 @@ import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import {
   DEFAULT_NANOID_SIZE,
   generateBulkNanoids,
+  MAX_NANOID_COUNT,
   type NanoidAlphabet,
   type NanoidOptions,
   nanoidEntropyBits,
 } from "@/lib/nanoid";
 import { toolName } from "@/lib/tools";
 import { parseNonNegativeInt } from "@/lib/utils";
-import { generateBulkUuids, type UuidOptions } from "@/lib/uuid";
+import {
+  generateBulkUuids,
+  MAX_UUID_COUNT,
+  type UuidOptions,
+} from "@/lib/uuid";
 
 const countOptions = [
   { value: "1", label: "1" },
@@ -82,8 +87,7 @@ const nanoidAlphabetOptions: { value: NanoidAlphabet; label: string }[] = [
   { value: "numbers", label: "Digits (0–9)" },
 ];
 
-const MIN_UUID_COUNT = 1;
-const MAX_UUID_COUNT = 1000;
+const MIN_ID_COUNT = 1;
 
 export default function UuidGenerator() {
   const [announcement, announce] = useAnnouncer();
@@ -104,12 +108,14 @@ export default function UuidGenerator() {
   const isNanoid = format === "nanoid";
 
   const countInput = countMode === "custom" ? customCount : countMode;
+  // The libraries' own limits, so the message and the generator agree.
+  const maxCount = isNanoid ? MAX_NANOID_COUNT : MAX_UUID_COUNT;
   const parsedCustomCount = parseNonNegativeInt(countInput);
   const countError =
     parsedCustomCount === null
       ? "Count must be a whole number."
-      : parsedCustomCount < MIN_UUID_COUNT || parsedCustomCount > MAX_UUID_COUNT
-        ? `Count must be between ${MIN_UUID_COUNT} and ${MAX_UUID_COUNT}.`
+      : parsedCustomCount < MIN_ID_COUNT || parsedCustomCount > maxCount
+        ? `Count must be between ${MIN_ID_COUNT} and ${maxCount}.`
         : null;
 
   const [resultRef, focusResultOnNextRender] =

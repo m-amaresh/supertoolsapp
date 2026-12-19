@@ -7,6 +7,13 @@ import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from "./bytes";
 
 export type PqcEncoding = "hex" | "base64";
 
+/**
+ * The pinned @noble/post-quantum version, as the tools' footnotes name it.
+ * A unit test keeps it equal to package.json, so bumping the pin updates
+ * the copy.
+ */
+export const NOBLE_POST_QUANTUM_VERSION = "0.8.0";
+
 /** Text that is not valid hex or canonical Base64. */
 export class PqcEncodingError extends Error {
   constructor(message: string) {

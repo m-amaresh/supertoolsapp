@@ -3,8 +3,6 @@ import {
   base64ToBytes,
   base64UrlToBase64,
   bytesToBase64,
-  bytesToText as sharedBytesToText,
-  textToBytes as sharedTextToBytes,
   toArrayBuffer,
 } from "./bytes";
 
@@ -117,20 +115,6 @@ function gcmParams(payload: AesPayload, iv: Uint8Array): AesGcmParams {
         additionalData: additionalData(payload),
       }
     : { name: "AES-GCM", iv: toArrayBuffer(iv) };
-}
-
-export function textToBytes(
-  input: string,
-  encoding: AesTextEncoding,
-): Uint8Array {
-  return sharedTextToBytes(input, encoding);
-}
-
-export function bytesToText(
-  bytes: Uint8Array,
-  encoding: AesTextEncoding,
-): string {
-  return sharedBytesToText(bytes, encoding);
 }
 
 // Derive a 256-bit AES-GCM key from a passphrase using PBKDF2-SHA256.

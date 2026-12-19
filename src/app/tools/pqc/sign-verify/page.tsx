@@ -67,6 +67,7 @@ import {
   byteCount,
   encodePqcBytes,
   formatDurationMs,
+  NOBLE_POST_QUANTUM_VERSION,
   type PqcEncoding,
 } from "@/lib/pqc-encoding";
 import { formatBytes } from "@/lib/qpdf";
@@ -1189,13 +1190,14 @@ export default function PqcSignVerifyPage() {
 
       <ToolFootnote>
         For testing and learning. Uses{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0; its
-        authors report a self-audit (of version 0.6.1) and no independent audit,
-        and make no constant-time guarantee. Messages, keys and signatures stay
-        in this tab; signing runs in a Web Worker. Pure signing only: the
-        pre-hash variants (HashML-DSA, HashSLH-DSA) are not offered. A valid
-        signature shows who holds the private key, not who that is: trust in a
-        public key comes from somewhere else, such as a certificate.
+        <code className="font-mono">@noble/post-quantum</code>{" "}
+        {NOBLE_POST_QUANTUM_VERSION}; its authors report a self-audit (of
+        version 0.6.1) and no independent audit, and make no constant-time
+        guarantee. Messages, keys and signatures stay in this tab; signing runs
+        in a Web Worker. Pure signing only: the pre-hash variants (HashML-DSA,
+        HashSLH-DSA) are not offered. A valid signature shows who holds the
+        private key, not who that is: trust in a public key comes from somewhere
+        else, such as a certificate.
       </ToolFootnote>
     </ToolPage>
   );

@@ -42,15 +42,14 @@ import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
 import {
   type AesTextEncoding,
-  bytesToText,
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
   MAX_AES_FILE_BYTES,
   MAX_AES_PAYLOAD_BYTES,
   parseAesPayload,
   serializeAesPayload,
-  textToBytes,
 } from "@/lib/aes";
+import { bytesToText, textToBytes } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import { toolName } from "@/lib/tools";
 

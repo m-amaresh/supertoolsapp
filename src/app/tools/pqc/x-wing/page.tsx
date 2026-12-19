@@ -43,6 +43,7 @@ import {
   byteCount,
   encodePqcBytes,
   formatDurationMs,
+  NOBLE_POST_QUANTUM_VERSION,
   type PqcEncoding,
 } from "@/lib/pqc-encoding";
 import { toolName } from "@/lib/tools";
@@ -836,11 +837,12 @@ export default function XWingPage() {
         X-Wing is an IETF draft (draft-connolly-cfrg-xwing-kem), not yet a
         standard; this tool matches the test vectors of revision 11. For testing
         and learning, with test keys. Uses{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0; its
-        authors report a self-audit (of version 0.6.1) and no independent audit,
-        and make no constant-time guarantee. Keys, ciphertexts and secrets stay
-        in this tab. Secret bytes are zeroed when replaced, cleared or left;
-        text in the fields and copies the browser makes cannot be.
+        <code className="font-mono">@noble/post-quantum</code>{" "}
+        {NOBLE_POST_QUANTUM_VERSION}; its authors report a self-audit (of
+        version 0.6.1) and no independent audit, and make no constant-time
+        guarantee. Keys, ciphertexts and secrets stay in this tab. Secret bytes
+        are zeroed when replaced, cleared or left; text in the fields and copies
+        the browser makes cannot be.
       </ToolFootnote>
     </ToolPage>
   );

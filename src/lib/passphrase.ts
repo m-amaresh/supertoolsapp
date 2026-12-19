@@ -7,8 +7,8 @@ export interface PassphraseOptions {
   includeNumber: boolean;
 }
 
-export const MIN_PASSPHRASE_WORDS = 3;
-export const MAX_PASSPHRASE_WORDS = 12;
+const MIN_PASSPHRASE_WORDS = 3;
+const MAX_PASSPHRASE_WORDS = 12;
 export const EFF_WORDLIST_SIZE = 7776;
 
 let wordlistPromise: Promise<readonly string[]> | null = null;

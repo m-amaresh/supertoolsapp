@@ -60,6 +60,7 @@ import {
   tamperMlKemCiphertext,
   wipeMlKemKeyPair,
 } from "@/lib/ml-kem";
+import { NOBLE_POST_QUANTUM_VERSION } from "@/lib/pqc-encoding";
 import { randomInt } from "@/lib/random";
 import { toolName } from "@/lib/tools";
 
@@ -701,11 +702,12 @@ export default function MlKemKeyExchangePage() {
 
       <ToolFootnote>
         For learning, with throwaway keys made in this tab. Uses{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0; its
-        authors report a self-audit (of version 0.6.1) and no independent audit,
-        and make no constant-time guarantee. Matching secrets show that Alice
-        and Bob agree, not who Bob is: real protocols also authenticate the
-        public key, for example with a certificate.
+        <code className="font-mono">@noble/post-quantum</code>{" "}
+        {NOBLE_POST_QUANTUM_VERSION}; its authors report a self-audit (of
+        version 0.6.1) and no independent audit, and make no constant-time
+        guarantee. Matching secrets show that Alice and Bob agree, not who Bob
+        is: real protocols also authenticate the public key, for example with a
+        certificate.
       </ToolFootnote>
     </ToolPage>
   );

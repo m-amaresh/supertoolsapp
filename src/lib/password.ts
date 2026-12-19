@@ -85,12 +85,17 @@ function drawPassword(length: number, sets: string[], pool: string): string {
   return passwordChars.join("");
 }
 
+/** The most passwords one Generate makes. */
+export const MAX_PASSWORD_COUNT = 200;
+
 export function generatePasswords(
   options: PasswordOptions,
   count: number,
 ): string[] {
-  if (!Number.isInteger(count) || count < 1 || count > 200) {
-    throw new Error("Count must be an integer between 1 and 200");
+  if (!Number.isInteger(count) || count < 1 || count > MAX_PASSWORD_COUNT) {
+    throw new Error(
+      `Count must be an integer between 1 and ${MAX_PASSWORD_COUNT}`,
+    );
   }
   const sets = buildCharSets(options);
   const error = validateSets(sets, options.length);

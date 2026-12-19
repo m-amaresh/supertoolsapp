@@ -40,12 +40,15 @@ export function formatUuid(uuid: string, options: UuidOptions): string {
   return result;
 }
 
+/** The most UUIDs one Generate makes. */
+export const MAX_UUID_COUNT = 1000;
+
 export function generateBulkUuids(
   count: number,
   options: UuidOptions,
 ): string[] {
   const uuids: string[] = [];
-  const safeCount = Math.min(Math.max(1, count), 1000);
+  const safeCount = Math.min(Math.max(1, count), MAX_UUID_COUNT);
 
   for (let i = 0; i < safeCount; i++) {
     uuids.push(formatUuid(generateUuid(), options));

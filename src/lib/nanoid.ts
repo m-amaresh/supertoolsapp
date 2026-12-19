@@ -13,8 +13,8 @@ export const NANOID_ALPHABETS = {
 export type NanoidAlphabet = keyof typeof NANOID_ALPHABETS;
 
 export const DEFAULT_NANOID_SIZE = 21;
-export const MIN_NANOID_SIZE = 2;
-export const MAX_NANOID_SIZE = 256;
+const MIN_NANOID_SIZE = 2;
+const MAX_NANOID_SIZE = 256;
 export const MAX_NANOID_COUNT = 1000;
 
 export interface NanoidOptions {

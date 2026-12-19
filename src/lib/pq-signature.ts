@@ -538,8 +538,6 @@ const PREHASH_FUNCTIONS = {
   "SHAKE-256": shake256_64,
 } as const;
 
-export const PREHASH_NAMES = Object.keys(PREHASH_FUNCTIONS);
-
 interface VariantSigner {
   internal: {
     verify: (

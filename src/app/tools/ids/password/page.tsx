@@ -48,6 +48,7 @@ import {
 import {
   estimateEntropyBits,
   generatePasswords,
+  MAX_PASSWORD_COUNT,
   type PasswordOptions,
   passwordSettingsError,
 } from "@/lib/password";
@@ -107,7 +108,6 @@ const countOptions = [
 ];
 
 const MIN_PASSWORD_COUNT = 1;
-const MAX_PASSWORD_COUNT = 200;
 
 function getStrengthLabel(entropyBits: number): string {
   if (entropyBits >= 100) return "Very strong";

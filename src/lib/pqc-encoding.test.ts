@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   byteCount,
@@ -5,6 +7,7 @@ import {
   decodePqcForLength,
   encodePqcBytes,
   formatDurationMs,
+  NOBLE_POST_QUANTUM_VERSION,
   PqcEncodingError,
 } from "./pqc-encoding";
 
@@ -86,5 +89,16 @@ describe("byteCount and formatDurationMs", () => {
     [Number.NaN, "—"],
   ])("formats %d as %s", (ms, text) => {
     expect(formatDurationMs(ms)).toBe(text);
+  });
+});
+
+describe("NOBLE_POST_QUANTUM_VERSION", () => {
+  it("names the exact version package.json pins", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(__dirname, "../../package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    expect(pkg.dependencies["@noble/post-quantum"]).toBe(
+      NOBLE_POST_QUANTUM_VERSION,
+    );
   });
 });

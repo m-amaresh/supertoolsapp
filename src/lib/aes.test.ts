@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  bytesToText,
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
   MAX_AES_FILE_BYTES,
@@ -8,8 +7,8 @@ import {
   maxAesPayloadLength,
   parseAesPayload,
   serializeAesPayload,
-  textToBytes,
 } from "./aes";
+import { bytesToText, textToBytes } from "./bytes";
 
 describe("aes", () => {
   it("round-trips encrypted payload", async () => {

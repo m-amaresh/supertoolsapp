@@ -47,6 +47,7 @@ import {
   mlKemParameterSet,
   wipeMlKemKeyPair,
 } from "@/lib/ml-kem";
+import { NOBLE_POST_QUANTUM_VERSION } from "@/lib/pqc-encoding";
 import { toolName } from "@/lib/tools";
 
 const TOOL_PATH = "/tools/pqc/ml-kem-keygen";
@@ -351,12 +352,12 @@ export default function MlKemKeyGenerator() {
 
       <ToolFootnote>
         For testing and learning. Keys are raw FIPS 203 bytes from{" "}
-        <code className="font-mono">@noble/post-quantum</code> 0.8.0. Its
-        authors report a self-audit (of version 0.6.1) and no independent audit,
-        and make no constant-time guarantee. Nothing leaves your browser, but a
-        web page cannot protect keys from extensions or malware: generate
-        production keys where they will be used, with a vetted implementation or
-        hardware module.
+        <code className="font-mono">@noble/post-quantum</code>{" "}
+        {NOBLE_POST_QUANTUM_VERSION}. Its authors report a self-audit (of
+        version 0.6.1) and no independent audit, and make no constant-time
+        guarantee. Nothing leaves your browser, but a web page cannot protect
+        keys from extensions or malware: generate production keys where they
+        will be used, with a vetted implementation or hardware module.
       </ToolFootnote>
     </ToolPage>
   );

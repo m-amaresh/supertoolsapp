@@ -45,7 +45,7 @@ export {
 } from "./qpdf-transform";
 
 /** Scratch path of the JSON update inside the worker's filesystem. */
-export const STAMP_UPDATE_PATH = "stamp-update.json";
+const STAMP_UPDATE_PATH = "stamp-update.json";
 
 /** Longest stamp text, in characters. */
 export const MAX_STAMP_TEXT = 120;
@@ -101,7 +101,7 @@ export function pdfString(codes: number[]): string {
 }
 
 /** Explain a character the standard fonts cannot show. */
-export function unsupportedCharacterMessage(character: string): string {
+function unsupportedCharacterMessage(character: string): string {
   return `"${character}" cannot be stamped: the standard PDF fonts cover Western European (Latin) characters only.`;
 }
 
@@ -280,7 +280,7 @@ export interface WatermarkOptions {
   diagonal: boolean;
 }
 
-export const WATERMARK_RGB: Record<WatermarkColor, [number, number, number]> = {
+const WATERMARK_RGB: Record<WatermarkColor, [number, number, number]> = {
   gray: [0.5, 0.5, 0.5],
   red: [0.8, 0.1, 0.1],
   blue: [0.1, 0.3, 0.8],
