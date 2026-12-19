@@ -4,7 +4,7 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "XML Formatter & Validator Online — Beautify & Minify | SuperTools",
+  title: "XML Formatter & Validator — Beautify & Minify | SuperTools",
   description:
     "Format, minify and check XML is well-formed, with line and column errors. Keeps entities, CDATA and mixed content intact. Runs locally in your browser.",
   path: "/tools/data/xml",

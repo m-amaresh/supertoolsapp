@@ -4,7 +4,7 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "ASN.1 DER Decoder Online: Certificates, Keys, PEM | SuperTools",
+  title: "ASN.1 DER Decoder — Certificates, Keys, PEM | SuperTools",
   description:
     "Decode ASN.1 DER, PEM, Base64 or hex into a readable tree of certificates, keys and signatures, with post-quantum OIDs named. Free and client-side.",
   path: "/tools/encode/asn1",

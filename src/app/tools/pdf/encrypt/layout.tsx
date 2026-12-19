@@ -4,7 +4,7 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "Password Protect PDF Online — Add a Password Free | SuperTools",
+  title: "Password Protect PDF — Encrypt with AES-256 | SuperTools",
   description:
     "Add a password to a PDF with AES-256 encryption. Set printing, copying and editing permissions. Runs entirely in your browser — nothing is ever uploaded.",
   path: "/tools/pdf/encrypt",

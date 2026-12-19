@@ -4,9 +4,9 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "ML-KEM Encapsulate & Decapsulate Online (Kyber KEM) | SuperTools",
+  title: "ML-KEM Encapsulate & Decapsulate (Kyber KEM) | SuperTools",
   description:
-    "Encapsulate a shared secret to an ML-KEM-512, 768 or 1024 public key and decapsulate it with the private key. Free, tested against NIST vectors, and client-side.",
+    "Encapsulate a shared secret to an ML-KEM-512, 768 or 1024 public key and decapsulate it with the private key. Free, NIST-tested, and client-side.",
   path: "/tools/pqc/ml-kem-encapsulation",
 });
 

@@ -238,6 +238,8 @@ export default function ToolLayout({
 Never build metadata by hand: `buildToolMetadata` → `createPageMetadata`
 gives canonical, robots/googlebot directives, Open Graph and Twitter cards
 with the versioned OG image. Non-tool pages use `createPageMetadata` directly.
+Keep the title, brand included, to 60 characters and the description to 160,
+so search results show the key terms; `tool-conformance.test.ts` checks both.
 
 `page.tsx` — `"use client"`, default export, built from the scaffold (§4).
 

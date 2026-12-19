@@ -4,9 +4,9 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "ML-DSA & SLH-DSA Key Generator (Dilithium, SPHINCS+) | SuperTools",
+  title: "ML-DSA & SLH-DSA Key Generator — Post-Quantum | SuperTools",
   description:
-    "Generate ML-DSA-44, 65 or 87 and SLH-DSA post-quantum signature key pairs in hex or Base64. Free, tested against NIST vectors, and client-side.",
+    "Generate ML-DSA (Dilithium) or SLH-DSA (SPHINCS+) post-quantum signature key pairs in hex or Base64. Free, tested against NIST vectors, and client-side.",
   path: "/tools/pqc/ml-dsa-keygen",
 });
 

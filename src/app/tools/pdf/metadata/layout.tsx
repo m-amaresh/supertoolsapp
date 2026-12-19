@@ -4,7 +4,7 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "Remove PDF Metadata Online — View & Strip Author Info | SuperTools",
+  title: "Remove PDF Metadata — View & Strip Author Info | SuperTools",
   description:
     "See the author, title, software and dates stored in a PDF, then remove them, XMP included. Runs entirely in your browser — nothing is ever uploaded.",
   path: "/tools/pdf/metadata",

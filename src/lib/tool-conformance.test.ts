@@ -35,6 +35,21 @@ describe.each(available.map((tool) => [tool.href, tool] as const))(
       expect(layout).toContain(`<ToolSeoFaqServer path="${href}" />`);
     });
 
+    it("keeps its search title and description short", () => {
+      // Results trim long ones by width; these limits keep the brand and
+      // the key terms visible on most screens.
+      const layout = read(href, "layout.tsx");
+      const literal = (key: string) => {
+        const match = layout.match(
+          new RegExp(`\\b${key}:\\s*("(?:[^"\\\\]|\\\\.)*")`),
+        );
+        expect(match, `${key} is not a string literal`).toBeTruthy();
+        return JSON.parse(match?.[1] ?? '""') as string;
+      };
+      expect(literal("title").length).toBeLessThanOrEqual(60);
+      expect(literal("description").length).toBeLessThanOrEqual(160);
+    });
+
     it("renders the shared scaffold with its registry name and a live region", () => {
       const page = read(href, "page.tsx");
       expect(page.startsWith('"use client";')).toBe(true);
