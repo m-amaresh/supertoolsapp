@@ -3,6 +3,9 @@ import {
   bytesToText,
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
+  MAX_AES_FILE_BYTES,
+  MAX_AES_PAYLOAD_BYTES,
+  maxAesPayloadLength,
   parseAesPayload,
   serializeAesPayload,
   textToBytes,
@@ -121,4 +124,49 @@ describe("aes", () => {
       /Invalid encrypted payload format/,
     );
   });
+});
+
+describe("AES round-trip size policy", () => {
+  it("bounds the payload of the largest accepted file within what decrypt accepts", () => {
+    const longName = "\u00e9".repeat(512);
+    expect(
+      maxAesPayloadLength(MAX_AES_FILE_BYTES, longName, longName),
+    ).toBeLessThanOrEqual(MAX_AES_PAYLOAD_BYTES);
+  });
+
+  it("predicts an upper bound of the real serialized length", async () => {
+    for (const size of [0, 1, 2, 3, 1000, 65_537]) {
+      const payload = await encryptBytesAesGcm(
+        new Uint8Array(size),
+        "passphrase",
+        {
+          iterations: 100_000,
+          name: 'f\u00fcr "x".bin',
+          type: "application/octet-stream",
+        },
+      );
+      const armored = serializeAesPayload(payload);
+      expect(armored.length).toBeLessThanOrEqual(
+        maxAesPayloadLength(size, payload.name, payload.type),
+      );
+    }
+  });
+
+  it("decrypts the payload of the largest accepted file", async () => {
+    const plaintext = new Uint8Array(MAX_AES_FILE_BYTES);
+    plaintext[plaintext.length - 1] = 7;
+    const payload = await encryptBytesAesGcm(plaintext, "passphrase", {
+      iterations: 100_000,
+      name: "big.bin",
+    });
+    const armored = serializeAesPayload(payload);
+    expect(armored.length).toBeGreaterThan(32 * 1024 * 1024);
+    expect(armored.length).toBeLessThanOrEqual(MAX_AES_PAYLOAD_BYTES);
+    const decrypted = await decryptPayloadAesGcm(
+      parseAesPayload(armored),
+      "passphrase",
+    );
+    expect(decrypted.length).toBe(MAX_AES_FILE_BYTES);
+    expect(decrypted[decrypted.length - 1]).toBe(7);
+  }, 60_000);
 });

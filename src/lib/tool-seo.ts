@@ -856,7 +856,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Can I encrypt files?",
         answer:
-          "Yes. The tool supports encrypting and decrypting both text input and file uploads using AES-256-GCM.",
+          "Yes. The tool supports encrypting and decrypting both text input and file uploads using AES-256-GCM. Files up to 32 MB can be encrypted. The encrypted payload is text about 1.8 times the file's size, so it can be downloaded as a file, and Decrypt accepts payload files as large as the biggest file the tool encrypts.",
       },
     ],
   },

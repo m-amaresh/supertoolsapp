@@ -34,6 +34,56 @@ const MAX_PBKDF2_ITERATIONS = 1_000_000;
 const MAX_B64URL_FIELD_LENGTH = 64 * 1024 * 1024;
 const MAX_METADATA_LENGTH = 512;
 
+/** The largest file the tool encrypts. */
+export const MAX_AES_FILE_BYTES = 32 * 1024 * 1024;
+
+const base64Chars = (bytes: number) => Math.ceil(bytes / 3) * 4;
+/** JSON for one metadata field, `,"name":"…"`, in UTF-8 bytes. */
+const metadataBytes = (value: string | undefined) =>
+  value === undefined
+    ? 0
+    : 10 + new TextEncoder().encode(JSON.stringify(value)).length;
+// The most one character of metadata can take in JSON: a \u00XX escape.
+const WORST_METADATA_BYTES = 10 + 2 + MAX_METADATA_LENGTH * 6;
+
+function payloadLength(
+  plaintextBytes: number,
+  nameBytes: number,
+  typeBytes: number,
+): number {
+  // {"v":2,"alg":"A256GCM","kdf":"PBKDF2-SHA256","it":1000000,
+  //  "salt":"<22>","iv":"<16>","ct":"<…>"} is under 160 bytes besides ct.
+  const json = 160 + base64Chars(plaintextBytes + 16) + nameBytes + typeBytes;
+  return PAYLOAD_PREFIX.length + base64Chars(json);
+}
+
+/**
+ * At least as long as the st-aesgcm payload of `plaintextBytes` bytes with
+ * this file name and type: ciphertext and tag in Base64url, inside JSON,
+ * inside Base64url again, so about 1.78 times the file.
+ */
+export function maxAesPayloadLength(
+  plaintextBytes: number,
+  name?: string,
+  type?: string,
+): number {
+  return payloadLength(
+    plaintextBytes,
+    metadataBytes(boundedMetadata(name)),
+    metadataBytes(boundedMetadata(type)),
+  );
+}
+
+/**
+ * The largest payload file decrypt accepts: what the largest accepted file
+ * encrypts to, so anything this tool encrypts it can decrypt again.
+ */
+export const MAX_AES_PAYLOAD_BYTES = payloadLength(
+  MAX_AES_FILE_BYTES,
+  WORST_METADATA_BYTES,
+  WORST_METADATA_BYTES,
+);
+
 // Canonical encoding of the authenticated header fields. A fixed-order array
 // keeps it independent of how the JSON object was written or parsed.
 function additionalData(payload: AesPayload): ArrayBuffer {

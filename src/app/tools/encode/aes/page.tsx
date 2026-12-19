@@ -45,6 +45,8 @@ import {
   bytesToText,
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
+  MAX_AES_FILE_BYTES,
+  MAX_AES_PAYLOAD_BYTES,
   parseAesPayload,
   serializeAesPayload,
   textToBytes,
@@ -61,7 +63,6 @@ const iterationOptions = [
   { value: "500000", label: "500k" },
 ] as const;
 
-const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
 const MIN_PASSPHRASE_LENGTH = 12;
 
 export default function AesGcmTool() {
@@ -180,9 +181,13 @@ export default function AesGcmTool() {
   const handleUpload = useCallback(
     async (file: File) => {
       cancelPaste();
-      if (file.size > MAX_UPLOAD_BYTES) {
+      // A payload file may be as large as the biggest file Encrypt accepts
+      // turns into, so every payload this tool makes can be opened again.
+      const limit =
+        mode === "encrypt" ? MAX_AES_FILE_BYTES : MAX_AES_PAYLOAD_BYTES;
+      if (file.size > limit) {
         setError(
-          `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
+          `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limit is ${(limit / (1024 * 1024)).toFixed(1)} MB${mode === "encrypt" ? "" : " for a payload"}.`,
         );
         return;
       }
@@ -329,6 +334,14 @@ export default function AesGcmTool() {
         if (!cryptoRun.isCurrent(attempt)) return;
         const armored = serializeAesPayload(payload);
         setOutput(armored);
+        // A payload can be tens of megabytes: offer it as a file to keep,
+        // which Decrypt can upload again.
+        setDownloadUrl(
+          URL.createObjectURL(new Blob([armored], { type: "text/plain" })),
+        );
+        setDownloadName(
+          `${sourceMode === "file" && fileName ? fileName : "payload"}.st-aesgcm.txt`,
+        );
         setSuccess("Encryption complete");
         focusResultOnNextRender();
         announce("Encryption complete");

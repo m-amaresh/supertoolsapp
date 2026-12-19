@@ -137,6 +137,50 @@ describe("field actions", () => {
       .toBe(1);
   });
 
+  it("offers an AES payload as a file and accepts that size back in Decrypt", async () => {
+    await open("/tools/encode/aes");
+    await page.locator("#aes-passphrase").fill("correct horse battery");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "report.bin",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("payload"),
+    });
+    await page.getByRole("button", { name: /^Encrypt/ }).click();
+    const download = page.getByRole("link", { name: "Download" });
+    await expect.poll(() => download.count()).toBe(1);
+    expect(await download.getAttribute("download")).toBe(
+      "report.bin.st-aesgcm.txt",
+    );
+
+    // A 40 MB payload is what a 22 MB file encrypts to: Decrypt takes it,
+    // while Encrypt still refuses a file over 32 MB.
+    await page.getByRole("radio", { name: "Decrypt", exact: true }).click();
+    await page.evaluate(() =>
+      Object.defineProperty(File.prototype, "size", {
+        configurable: true,
+        get: () => 40 * 1024 * 1024,
+      }),
+    );
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "big.st-aesgcm.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("st-aesgcm:"),
+    });
+    expect(await page.getByText(/File is too large/).count()).toBe(0);
+    await page.getByRole("radio", { name: "Encrypt", exact: true }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "big.bin",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("x"),
+    });
+    await expect
+      .poll(() => page.getByText(/File is too large \(40\.0 MB\)/).count())
+      .toBe(1);
+    await page.evaluate(() => {
+      delete (File.prototype as { size?: number }).size;
+    });
+  });
+
   it("keeps split editors level when one header wraps", async () => {
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });
