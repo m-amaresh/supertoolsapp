@@ -77,13 +77,16 @@ export default function YamlConverter() {
   });
   const { output = "", error } = live.value ?? {};
 
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
   const handleSwap = useCallback(() => {
-    if (!output) return;
+    if (!output || outputStale) return;
     setInput(output);
     setMode((current) =>
       current === "json-to-yaml" ? "yaml-to-json" : "json-to-yaml",
     );
-  }, [output]);
+  }, [output, outputStale]);
 
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
@@ -204,11 +207,15 @@ export default function YamlConverter() {
           <ToolPane>
             <ToolFieldHeader label={outputLabel} htmlFor="yaml-output">
               {output && (
-                <ToolAction icon={faTurnDown} onClick={handleSwap}>
+                <ToolAction
+                  icon={faTurnDown}
+                  onClick={handleSwap}
+                  disabled={outputStale}
+                >
                   Use as input
                 </ToolAction>
               )}
-              {output && <CopyButton text={output} />}
+              {output && <CopyButton text={output} disabled={outputStale} />}
             </ToolFieldHeader>
             <div className="relative">
               <Textarea

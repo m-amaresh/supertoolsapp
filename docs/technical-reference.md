@@ -36,6 +36,9 @@ It also provides a standard clear handler. Use `useGuardedPaste` for clipboard r
   screen, so the output does not blank on every keystroke. `pending` is
   true until the new answer arrives. Hide verdicts such as "Valid JSON"
   while `pending` is true: a verdict disappears when its input changes.
+  Disable actions that reuse the output (`Use as input`, `Swap`) and its
+  `Copy` while `pending` is true too, so the previous input's result never
+  replaces a newer edit or reaches the clipboard as if it were current.
 - `delayMs` (default 300) waits for edits to pause. Zero suits fast or
   asynchronous work. `useAttempt` discards late answers.
 - `onError` turns a thrown error or rejected promise into a result. Define

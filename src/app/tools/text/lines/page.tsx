@@ -75,10 +75,14 @@ export default function LineTools() {
     () => processLines(input, options),
     [input, options],
   );
-  const result = useLiveResult(input && !oversized ? compute : null, {
+  const live = useLiveResult(input && !oversized ? compute : null, {
     delayMs: 200,
     key: JSON.stringify(options),
-  }).value;
+  });
+  const result = live.value;
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
   const output = result?.output ?? "";
 
   const count = result
@@ -105,8 +109,8 @@ export default function LineTools() {
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleUseOutput = useCallback(() => {
-    if (result) setInput(result.output);
-  }, [result]);
+    if (result && !outputStale) setInput(result.output);
+  }, [result, outputStale]);
 
   return (
     <ToolPage>
@@ -197,10 +201,14 @@ export default function LineTools() {
               {result && (
                 <>
                   <ToolMeta className="mr-1">{count}</ToolMeta>
-                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
+                  <ToolAction
+                    icon={faTurnDown}
+                    onClick={handleUseOutput}
+                    disabled={outputStale}
+                  >
                     Use as input
                   </ToolAction>
-                  <CopyButton text={result.output} />
+                  <CopyButton text={result.output} disabled={outputStale} />
                 </>
               )}
             </ToolFieldHeader>

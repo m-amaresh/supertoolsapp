@@ -40,6 +40,82 @@ describe("live conversions", () => {
     },
   );
 
+  it.each([
+    [
+      "data/json",
+      "json",
+      "Use as input",
+      '{"n":1}',
+      '{"n":2}',
+      '"n": 2',
+      '"n": 1',
+    ],
+    ["data/yaml", "yaml", "Use as input", '{"n":1}', '{"n":2}', "n: 2", "n: 1"],
+    [
+      "data/csv",
+      "csv-json",
+      "Swap",
+      "a\nfirst",
+      "a\nsecond",
+      "second",
+      "first",
+    ],
+    [
+      "data/sql",
+      "sql",
+      "Use as input",
+      "select one",
+      "select two",
+      "two",
+      "one",
+    ],
+    [
+      "data/xml",
+      "xml",
+      "Use as input",
+      "<first/>",
+      "<second/>",
+      "second",
+      "first",
+    ],
+    [
+      "text/lines",
+      "lines",
+      "Use as input",
+      "first",
+      "second",
+      "second",
+      "first",
+    ],
+  ])(
+    "%s never puts the previous output over a newer edit",
+    async (route, id, action, first, second, fresh, stale) => {
+      const page = s.page();
+      await page.goto(`${s.baseUrl()}/tools/${route}`, {
+        waitUntil: "networkidle",
+      });
+      const field = page.locator(`#${id}-input`);
+      const output = page.locator(`#${id}-output`);
+      const card = page.locator('[data-slot="card"]');
+      await field.fill(first);
+      await expect.poll(() => output.inputValue()).not.toBe("");
+      const button = card.getByRole("button", { name: action, exact: true });
+      const copy = card.getByRole("button", { name: "Copy to clipboard" });
+      expect(await button.isEnabled()).toBe(true);
+
+      // Straight after the edit the output still shows the first input's
+      // result: neither replacing the input with it nor copying it is offered.
+      await field.fill(second);
+      expect(await button.isDisabled()).toBe(true);
+      expect(await copy.isDisabled()).toBe(true);
+
+      // The click lands once the new result is in, so it uses that one.
+      await button.click();
+      await expect.poll(() => field.inputValue()).toContain(fresh);
+      expect(await field.inputValue()).not.toContain(stale);
+    },
+  );
+
   it("keeps the previous output while typing, hides the stale verdict and clears on a setting change", async () => {
     const page = s.page();
     await page.goto(`${s.baseUrl()}/tools/data/json`, {

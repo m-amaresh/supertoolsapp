@@ -110,9 +110,12 @@ export default function XmlFormatter() {
 
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
   const handleUseOutput = useCallback(() => {
-    if (output) setInput(output);
-  }, [output]);
+    if (output && !outputStale) setInput(output);
+  }, [output, outputStale]);
 
   return (
     <ToolPage>
@@ -229,10 +232,14 @@ export default function XmlFormatter() {
             >
               {output && (
                 <>
-                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
+                  <ToolAction
+                    icon={faTurnDown}
+                    onClick={handleUseOutput}
+                    disabled={outputStale}
+                  >
                     Use as input
                   </ToolAction>
-                  <CopyButton text={output} />
+                  <CopyButton text={output} disabled={outputStale} />
                 </>
               )}
             </ToolFieldHeader>

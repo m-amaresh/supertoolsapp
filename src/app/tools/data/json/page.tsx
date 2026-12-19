@@ -69,10 +69,13 @@ export default function JsonFormatter() {
     key: `${outputMode}|${indent}|${sortKeys}`,
   });
   const { output = "", error } = live.value ?? {};
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
 
   const handleUseOutput = useCallback(() => {
-    if (output) setInput(output);
-  }, [output]);
+    if (output && !outputStale) setInput(output);
+  }, [output, outputStale]);
 
   const announcement = useAnnouncement(
     output
@@ -192,10 +195,14 @@ export default function JsonFormatter() {
             <ToolFieldHeader label="Output" htmlFor="json-output">
               {output && (
                 <>
-                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
+                  <ToolAction
+                    icon={faTurnDown}
+                    onClick={handleUseOutput}
+                    disabled={outputStale}
+                  >
                     Use as input
                   </ToolAction>
-                  <CopyButton text={output} />
+                  <CopyButton text={output} disabled={outputStale} />
                 </>
               )}
             </ToolFieldHeader>

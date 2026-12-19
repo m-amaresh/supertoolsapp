@@ -65,9 +65,13 @@ export default function SqlFormatter() {
       }),
     [input, dialect, keywordCase, indent],
   );
-  const result = useLiveResult(input.trim() && !oversized ? compute : null, {
+  const live = useLiveResult(input.trim() && !oversized ? compute : null, {
     key: `${dialect}|${keywordCase}|${indent}`,
-  }).value;
+  });
+  const result = live.value;
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
   const output = result?.ok ? result.output : "";
   const error = result && !result.ok ? result.error : null;
 
@@ -80,8 +84,8 @@ export default function SqlFormatter() {
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const handleUseOutput = useCallback(() => {
-    if (output) setInput(output);
-  }, [output]);
+    if (output && !outputStale) setInput(output);
+  }, [output, outputStale]);
 
   return (
     <ToolPage>
@@ -170,10 +174,14 @@ export default function SqlFormatter() {
             <ToolFieldHeader label="Formatted SQL" htmlFor="sql-output">
               {output && (
                 <>
-                  <ToolAction icon={faTurnDown} onClick={handleUseOutput}>
+                  <ToolAction
+                    icon={faTurnDown}
+                    onClick={handleUseOutput}
+                    disabled={outputStale}
+                  >
                     Use as input
                   </ToolAction>
-                  <CopyButton text={output} />
+                  <CopyButton text={output} disabled={outputStale} />
                 </>
               )}
             </ToolFieldHeader>

@@ -80,20 +80,26 @@ export default function CsvJsonConverter() {
     }),
     [input, mode, format, hasHeader, jsonIndent],
   );
-  const { output = "", error } =
-    useLiveResult(input && input.length <= MAX_INPUT_SIZE ? compute : null, {
+  const live = useLiveResult(
+    input && input.length <= MAX_INPUT_SIZE ? compute : null,
+    {
       onError: conversionFailure,
       key: `${mode}|${format}|${hasHeader}|${jsonIndent}`,
-    }).value ?? {};
+    },
+  );
+  const { output = "", error } = live.value ?? {};
+  // While an edit waits for its result, the output is the previous input's:
+  // it must not replace the newer text or be copied as if it were current.
+  const outputStale = live.pending;
   const handleSwap = useCallback(() => {
-    if (!output) return;
+    if (!output || outputStale) return;
     setMode((current) =>
       current === "delimited-to-json"
         ? "json-to-delimited"
         : "delimited-to-json",
     );
     setInput(output);
-  }, [output]);
+  }, [output, outputStale]);
   const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
 
   const announcement = useAnnouncement(
@@ -225,10 +231,14 @@ export default function CsvJsonConverter() {
               {output && (
                 <>
                   <ToolMeta>{output.length.toLocaleString()} chars</ToolMeta>
-                  <ToolAction icon={faRightLeft} onClick={handleSwap}>
+                  <ToolAction
+                    icon={faRightLeft}
+                    onClick={handleSwap}
+                    disabled={outputStale}
+                  >
                     Swap
                   </ToolAction>
-                  <CopyButton text={output} />
+                  <CopyButton text={output} disabled={outputStale} />
                 </>
               )}
             </ToolFieldHeader>
