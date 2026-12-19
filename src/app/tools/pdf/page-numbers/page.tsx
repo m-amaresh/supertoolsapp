@@ -1,9 +1,6 @@
 "use client";
 
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faListOl } from "@fortawesome/free-solid-svg-icons/faListOl";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -16,13 +13,8 @@ import {
   ToolbarGroup,
   ToolbarSelect,
 } from "@/components/Toolbar";
-import { FileDropZone } from "@/components/tool/FileDropZone";
-import {
-  ToolAction,
-  ToolActions,
-  ToolDownload,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { PdfFileField } from "@/components/tool/PdfFileField";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -31,7 +23,6 @@ import {
   ToolHint,
   ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
@@ -42,7 +33,6 @@ import { usePdfStamp } from "@/hooks/usePdfStamp";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   formatBytes,
-  MAX_PDF_BYTES,
   MAX_STAMP_PAGES,
   MAX_STAMP_TEXT,
   type NumberPosition,
@@ -249,50 +239,20 @@ export default function PdfPageNumbersTool() {
             className="space-y-4"
           >
             <div>
-              <ToolFieldHeader label="PDF to number">
-                {stamp.file && (
-                  <ToolAction
-                    icon={faUpload}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Replace
-                  </ToolAction>
-                )}
-                {(stamp.file || stamp.error) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      stamp.selectFile(null);
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to number"
+                file={stamp.file}
+                canClear={Boolean(stamp.error)}
+                onFile={stamp.selectFile}
+                onClear={() => stamp.selectFile(null)}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={([first]) => stamp.selectFile(first ?? null)}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
-                meta={`Up to ${formatBytes(MAX_PDF_BYTES)}`}
-              >
-                {stamp.file && (
-                  <>
-                    <span className="max-w-full font-mono text-sm text-foreground">
-                      {stamp.file.name}
-                    </span>
-                    <ToolMeta>
-                      {formatBytes(stamp.file.size)}
-                      {stamp.ready &&
-                        ` · ${stamp.pageCount} ${stamp.pageCount === 1 ? "page" : "pages"}`}
-                    </ToolMeta>
-                  </>
-                )}
-              </FileDropZone>
+                chooserRef={chooserRef}
+                details={
+                  stamp.ready &&
+                  ` · ${stamp.pageCount} ${stamp.pageCount === 1 ? "page" : "pages"}`
+                }
+              />
             </div>
 
             {format === "custom" && (

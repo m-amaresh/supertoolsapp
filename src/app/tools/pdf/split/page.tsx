@@ -1,22 +1,15 @@
 "use client";
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faScissors } from "@fortawesome/free-solid-svg-icons/faScissors";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
-import { FileDropZone } from "@/components/tool/FileDropZone";
+import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import {
-  ToolAction,
-  ToolActions,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { ToolActions, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -42,7 +35,6 @@ import {
   describeResult,
   formatBytes,
   interpretWorkerResponse,
-  MAX_PDF_BYTES,
   type PdfSplitMode,
   type PdfSplitWorkerRequest,
   type PdfSplitWorkerResponse,
@@ -343,10 +335,6 @@ export default function PdfSplitTool() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, [selectFile]);
 
-  const openFilePicker = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
   /**
    * What the current settings would produce, worked out before anything runs.
    *
@@ -640,48 +628,23 @@ export default function PdfSplitTool() {
               end of the flow instead of above the inputs that gate it. */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <ToolFieldHeader label="PDF to split">
-                {file && (
-                  <ToolAction icon={faUpload} onClick={openFilePicker}>
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || result || error) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      handleClear();
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to split"
+                file={file}
+                canClear={Boolean(result || error)}
+                onFile={(chosen) => void selectFile(chosen)}
+                onClear={handleClear}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={(files) => void selectFile(files[0])}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
-                meta={<>Up to {formatBytes(MAX_PDF_BYTES)}</>}
-              >
-                {file ? (
+                chooserRef={chooserRef}
+                details={
                   <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>
-                      {formatBytes(file.size)}
-                      {isCounting && " · reading…"}
-                      {pageCount !== null &&
-                        ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
-                    </ToolMeta>
+                    {isCounting && " · reading…"}
+                    {pageCount !== null &&
+                      ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
                   </>
-                ) : undefined}
-              </FileDropZone>
+                }
+              />
 
               {/* Answers "is this range what I meant?" without decoding the
                   grammar. Highlighting is one-way: a set of clicked pages

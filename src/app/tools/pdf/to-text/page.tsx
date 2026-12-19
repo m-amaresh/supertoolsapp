@@ -2,17 +2,13 @@
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFileLines } from "@fortawesome/free-solid-svg-icons/faFileLines";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarCheckbox } from "@/components/Toolbar";
-import { FileDropZone } from "@/components/tool/FileDropZone";
+import { PdfFileField } from "@/components/tool/PdfFileField";
 import {
-  ToolAction,
   ToolActions,
   ToolEmptyState,
   ToolFieldHeader,
@@ -207,50 +203,21 @@ export default function PdfToTextTool() {
             className="space-y-4"
           >
             <div>
-              <ToolFieldHeader label="PDF to read">
-                {file && (
-                  <ToolAction
-                    icon={faUpload}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || shownError) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      selectFile(null);
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to read"
+                file={file}
+                canClear={Boolean(shownError)}
+                onFile={selectFile}
+                onClear={() => selectFile(null)}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={([first]) => selectFile(first ?? null)}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
+                chooserRef={chooserRef}
                 meta={`Up to ${formatBytes(MAX_PDF_BYTES)} · text PDFs only, no OCR`}
-              >
-                {file && (
-                  <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>
-                      {formatBytes(file.size)}
-                      {ready &&
-                        ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
-                    </ToolMeta>
-                  </>
-                )}
-              </FileDropZone>
+                details={
+                  ready &&
+                  ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`
+                }
+              />
             </div>
 
             <ToolActions hint={progress ?? undefined}>

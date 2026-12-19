@@ -3,19 +3,12 @@
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faLockOpen } from "@fortawesome/free-solid-svg-icons/faLockOpen";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
-import { FileDropZone } from "@/components/tool/FileDropZone";
-import {
-  ToolAction,
-  ToolActions,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { PdfFileField } from "@/components/tool/PdfFileField";
+import { ToolActions } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -34,7 +27,6 @@ import {
   describeEncryption,
   formatBytes,
   interpretWorkerResponse,
-  MAX_PDF_BYTES,
   type PdfEncryptionInfo,
   type PdfUnlockWorkerRequest,
   type PdfUnlockWorkerResponse,
@@ -138,10 +130,6 @@ export default function PdfUnlockTool() {
   );
 
   /** The visible button opens the hidden input so keyboard users can reach it. */
-  const openFilePicker = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
   const handleUnlock = useCallback(async () => {
     if (!file || isWorking) return;
 
@@ -316,43 +304,16 @@ export default function PdfUnlockTool() {
               end of the flow instead of above the inputs that gate it. */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <ToolFieldHeader label="Encrypted PDF">
-                {file && (
-                  <ToolAction icon={faUpload} onClick={openFilePicker}>
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || result || error) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      handleClear();
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="Encrypted PDF"
+                file={file}
+                canClear={Boolean(result || error)}
+                onFile={selectFile}
+                onClear={handleClear}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={(files) => selectFile(files[0])}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
-                meta={<>Up to {formatBytes(MAX_PDF_BYTES)}</>}
-              >
-                {file ? (
-                  <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>{formatBytes(file.size)}</ToolMeta>
-                  </>
-                ) : undefined}
-              </FileDropZone>
+                chooserRef={chooserRef}
+              />
             </div>
 
             {/* The password and the action it gates share a panel, so the

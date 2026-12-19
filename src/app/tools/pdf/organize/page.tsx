@@ -4,17 +4,14 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons/faArrowRight";
 import { faClone } from "@fortawesome/free-solid-svg-icons/faClone";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faFloppyDisk } from "@fortawesome/free-solid-svg-icons/faFloppyDisk";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faTrashCan } from "@fortawesome/free-solid-svg-icons/faTrashCan";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
-import { FileDropZone } from "@/components/tool/FileDropZone";
+import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPageCanvas } from "@/components/tool/PdfPageCanvas";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
 import {
@@ -338,46 +335,17 @@ export default function PdfOrganizeTool() {
             className="space-y-4"
           >
             <div>
-              <ToolFieldHeader label="PDF to organize">
-                {file && (
-                  <ToolAction
-                    icon={faUpload}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || shownError) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      selectFile(null);
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to organize"
+                file={file}
+                canClear={Boolean(shownError)}
+                onFile={selectFile}
+                onClear={() => selectFile(null)}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={([first]) => selectFile(first ?? null)}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
+                chooserRef={chooserRef}
                 meta={`Up to ${formatBytes(MAX_PDF_BYTES)} and ${MAX_ORGANIZE_PAGES} pages`}
-              >
-                {file && (
-                  <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>{formatBytes(file.size)}</ToolMeta>
-                  </>
-                )}
-              </FileDropZone>
+              />
             </div>
 
             {status === "loading" && (

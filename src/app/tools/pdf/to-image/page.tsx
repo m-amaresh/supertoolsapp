@@ -2,22 +2,15 @@
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faFileImage } from "@fortawesome/free-solid-svg-icons/faFileImage";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faFileZipper } from "@fortawesome/free-solid-svg-icons/faFileZipper";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
-import { FileDropZone } from "@/components/tool/FileDropZone";
+import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import {
-  ToolAction,
-  ToolActions,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { ToolActions, ToolFieldHeader } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -47,7 +40,6 @@ import {
   imageFileName,
   JPEG_QUALITY,
   MAX_OUTPUT_BYTES,
-  MAX_PDF_BYTES,
   renderScale,
   resolveImagePages,
   withResolution,
@@ -462,46 +454,16 @@ export default function PdfToImageTool() {
             className="space-y-4"
           >
             <div>
-              <ToolFieldHeader label="PDF to convert">
-                {file && (
-                  <ToolAction
-                    icon={faUpload}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || result || shownError) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      selectFile(null);
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to convert"
+                file={file}
+                canClear={Boolean(result || shownError)}
+                onFile={selectFile}
+                onClear={() => selectFile(null)}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={([first]) => selectFile(first ?? null)}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
-                meta={`Up to ${formatBytes(MAX_PDF_BYTES)}`}
-              >
-                {file && (
-                  <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>{formatBytes(file.size)}</ToolMeta>
-                  </>
-                )}
-              </FileDropZone>
+                chooserRef={chooserRef}
+              />
 
               <PdfPagePreview
                 file={previewFile}

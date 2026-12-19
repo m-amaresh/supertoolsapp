@@ -1,22 +1,15 @@
 "use client";
 
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons/faFilePdf";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
-import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
-import { FileDropZone } from "@/components/tool/FileDropZone";
+import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import {
-  ToolAction,
-  ToolActions,
-  ToolFieldHeader,
-} from "@/components/tool/ToolFields";
+import { ToolActions } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -37,7 +30,6 @@ import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   describeRotation,
   formatBytes,
-  MAX_PDF_BYTES,
   type RotateDirection,
   type RotateScope,
   resolveRotatePages,
@@ -323,46 +315,16 @@ export default function PdfRotateTool() {
             className="space-y-4"
           >
             <div>
-              <ToolFieldHeader label="PDF to rotate">
-                {file && (
-                  <ToolAction
-                    icon={faUpload}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Replace
-                  </ToolAction>
-                )}
-                {(file || result || shownError) && (
-                  <ToolAction
-                    icon={faXmark}
-                    onClick={() => {
-                      selectFile(null);
-                      focusChooser();
-                    }}
-                  >
-                    Clear
-                  </ToolAction>
-                )}
-              </ToolFieldHeader>
-              <FileDropZone
-                chooserRef={chooserRef}
+              <PdfFileField
+                label="PDF to rotate"
+                file={file}
+                canClear={Boolean(result || shownError)}
+                onFile={selectFile}
+                onClear={() => selectFile(null)}
+                focusChooser={focusChooser}
                 inputRef={fileInputRef}
-                accept="application/pdf,.pdf"
-                onFiles={([first]) => selectFile(first ?? null)}
-                icon={faFilePdf}
-                prompt="Drop a PDF here, or"
-                linkText="choose a file"
-                meta={`Up to ${formatBytes(MAX_PDF_BYTES)}`}
-              >
-                {file && (
-                  <>
-                    <span className="font-mono text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <ToolMeta>{formatBytes(file.size)}</ToolMeta>
-                  </>
-                )}
-              </FileDropZone>
+                chooserRef={chooserRef}
+              />
 
               <PdfPagePreview
                 file={previewFile}
