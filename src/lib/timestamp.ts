@@ -22,6 +22,9 @@ export function parseTimestamp(input: string): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
+  // A bare decimal is not a calendar date. Some engines read 1.5 as Jan 5, 2001.
+  if (/^[+-]?(?:\d+\.\d*|\.\d+)$/.test(trimmed)) return null;
+
   // Date normalizes some invalid ISO dates (e.g. 29 February in a
   // non-leap year). Validate the written date before any offset is applied.
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?=$|[TtZz\s])/.exec(trimmed);

@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { formatTimestamp, parseTimestamp } from "./timestamp";
 
 describe("parseTimestamp", () => {
+  it.each(["1.5", "-1.5", "+1.5", ".5", "1.", "1700000000.5"])(
+    "rejects %s before calendar parsing",
+    (value) => {
+      expect(parseTimestamp(value)).toBeNull();
+    },
+  );
+
   it("reads bare numbers as seconds, or milliseconds past year 3000", () => {
     expect(parseTimestamp("1700000000")?.toISOString()).toBe(
       "2023-11-14T22:13:20.000Z",

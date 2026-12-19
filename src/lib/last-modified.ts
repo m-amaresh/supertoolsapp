@@ -81,7 +81,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/text/regex": "2026-12-15",
   "/tools/time/cron": "2026-12-19",
   "/tools/time/date-diff": "2026-12-14",
-  "/tools/time/timestamp": "2026-12-15",
+  "/tools/time/timestamp": "2026-12-19",
   "/tools/time/timezone": "2026-12-14",
 };
 
