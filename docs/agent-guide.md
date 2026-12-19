@@ -130,7 +130,9 @@ review:
   checks every source file: no raw HTML, `Math.random`, logging or network
   requests; Font Awesome icons imported per icon and no inline SVG; the
   four text sizes; theme colours only; inline styles only for runtime
-  values; no new stylesheets or handwritten classes.
+  values; no new stylesheets or handwritten classes. The hand-written PDF
+  workers in `public/pdf/` are held to the network and raw-HTML rules, and
+  may load only `/pdf/qpdf.js` and `/pdf/qpdf-fonts.js`.
 
 Fix the code, not the check. Adding an allowlist entry is a core change.
 

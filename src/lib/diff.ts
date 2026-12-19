@@ -82,13 +82,19 @@ export function computeDiff(
   const leftLines = splitLines(left);
   const rightLines = splitLines(right);
 
-  if (
-    leftLines.length > MAX_DIFF_LINES ||
-    rightLines.length > MAX_DIFF_LINES ||
-    leftLines.length * rightLines.length > MAX_LINE_PRODUCT
-  ) {
+  const m = leftLines.length;
+  const n = rightLines.length;
+  if (m > MAX_DIFF_LINES || n > MAX_DIFF_LINES) {
     throw new Error(
-      `Input too large for diff (${leftLines.length} × ${rightLines.length} lines). Limit each side to ${MAX_DIFF_LINES} lines.`,
+      `Input too large for diff (${m} × ${n} lines). Limit each side to ${MAX_DIFF_LINES} lines.`,
+    );
+  }
+  // Both sides can be within their limit while the pair count is not; say
+  // so, rather than asking for a limit already met.
+  if (m * n > MAX_LINE_PRODUCT) {
+    const count = (x: number) => x.toLocaleString("en-US");
+    throw new Error(
+      `Comparing ${count(m)} × ${count(n)} lines exceeds the limit of ${count(MAX_LINE_PRODUCT)} line pairs. Shorten one or both inputs.`,
     );
   }
 

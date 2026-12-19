@@ -60,25 +60,38 @@ function post(stage, exitCode, output, pageCount, files) {
 }
 
 /**
- * The paths are appended by the arg builders in src/lib/pdf-split.ts, so a
- * caller cannot redirect the run at files this worker does not own. Verifying
- * it here keeps that guarantee local to the process that writes the filesystem.
+ * Exactly the lists the builders in src/lib/pdf-split.ts produce, checked
+ * position by position, so a caller cannot redirect the run at files this
+ * worker does not own, drop an option, or slip in another. Verifying it here
+ * keeps that guarantee local to the process that writes the filesystem.
+ *
+ *   extract: in.pdf --pages . 1,2,5 -- out.pdf
+ *   chunks:  --split-pages=N in.pdf out.pdf
  */
 function argsAreWellFormed(args, mode) {
-  if (!Array.isArray(args) || args.length < 2) return false;
-  if (!args.every((arg) => typeof arg === "string")) return false;
+  if (!Array.isArray(args)) return false;
+  // Index by index, so a sparse array's holes are refused too.
+  for (let index = 0; index < args.length; index++) {
+    if (!Object.hasOwn(args, index) || typeof args[index] !== "string") {
+      return false;
+    }
+  }
 
   if (mode === "extract") {
     return (
+      args.length === 6 &&
       args[0] === INPUT_PATH &&
-      args[args.length - 1] === OUTPUT_PATH &&
-      args.includes("--pages")
+      args[1] === "--pages" &&
+      args[2] === "." &&
+      /^[1-9]\d*(,[1-9]\d*)*$/.test(args[3]) &&
+      args[4] === "--" &&
+      args[5] === OUTPUT_PATH
     );
   }
 
-  // chunks: --split-pages=N in.pdf out.pdf
   return (
-    args[0].startsWith("--split-pages=") &&
+    args.length === 3 &&
+    /^--split-pages=[1-9]\d*$/.test(args[0]) &&
     args[1] === INPUT_PATH &&
     args[2] === OUTPUT_PATH
   );

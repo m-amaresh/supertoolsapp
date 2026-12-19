@@ -60,17 +60,56 @@ function post(stage, exitCode, output, bytes) {
 }
 
 /**
- * The paths are appended by `buildEncryptArgs`, so a caller cannot redirect
- * the run at files this worker does not own. Verifying it here keeps that
- * guarantee local to the process that writes the filesystem.
+ * Exactly the list `buildEncryptArgs` produces, checked position by
+ * position: the operation, both passwords, the key size (with --use-aes=y
+ * only at 128 bits), the three permission options, optionally
+ * --annotate=n --form=n, then `--` and this worker's own two paths. A
+ * caller cannot redirect the run at files this worker does not own, drop an
+ * option, or slip in another; verifying it here keeps that guarantee local
+ * to the process that writes the filesystem.
  */
 function argsAreWellFormed(args) {
-  if (!Array.isArray(args) || args.length < 3) return false;
-  if (!args.every((arg) => typeof arg === "string")) return false;
+  if (!Array.isArray(args) || args.length < 10 || args.length > 13) {
+    return false;
+  }
+  // Index by index, so a sparse array's holes are refused too.
+  for (let index = 0; index < args.length; index++) {
+    if (!Object.hasOwn(args, index) || typeof args[index] !== "string") {
+      return false;
+    }
+  }
+  const expected = [
+    (a) => a === "--encrypt",
+    (a) => a.startsWith("--user-password="),
+    (a) => a.startsWith("--owner-password="),
+    (a) => a === "--bits=256" || a === "--bits=128",
+  ];
+  if (args[3] === "--bits=128") expected.push((a) => a === "--use-aes=y");
+  expected.push(
+    (a) => a === "--print=full" || a === "--print=none",
+    (a) =>
+      a === "--modify=all" ||
+      a === "--modify=annotate" ||
+      a === "--modify=none",
+    (a) => a === "--extract=y" || a === "--extract=n",
+  );
+  const rest = args.length - expected.length - 3;
+  if (rest === 2) {
+    expected.push(
+      (a) => a === "--annotate=n",
+      (a) => a === "--form=n",
+    );
+  } else if (rest !== 0) {
+    return false;
+  }
+  expected.push(
+    (a) => a === "--",
+    (a) => a === INPUT_PATH,
+    (a) => a === OUTPUT_PATH,
+  );
   return (
-    args[0] === "--encrypt" &&
-    args[args.length - 2] === INPUT_PATH &&
-    args[args.length - 1] === OUTPUT_PATH
+    expected.length === args.length &&
+    expected.every((check, index) => check(args[index]))
   );
 }
 

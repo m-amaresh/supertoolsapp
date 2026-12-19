@@ -111,6 +111,148 @@ describe("pdf policy", () => {
     else expect(reply.head.trimStart()).toMatch(/^\{/);
   }
 
+  /** Message the encrypt or split worker; only its startup verdict matters. */
+  async function askOtherWorker(
+    file: "qpdf-encrypt-worker.js" | "qpdf-split-worker.js",
+    request: { args: unknown[]; mode?: string; holes?: number[] },
+  ) {
+    return page.evaluate(
+      async ({ file, request, pdf }) => {
+        const worker = new Worker(`/pdf/${file}`);
+        const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
+        const args = [...request.args];
+        for (const index of request.holes ?? []) delete args[index];
+        const reply = await new Promise<{ stage: string; output: string }>(
+          (resolve) => {
+            worker.onmessage = (event) => resolve(event.data);
+            worker.postMessage(
+              { bytes: bytes.buffer, args, mode: request.mode },
+              [bytes.buffer],
+            );
+          },
+        );
+        worker.terminate();
+        return { stage: reply.stage, output: reply.output };
+      },
+      { file, request, pdf: makePdf("W", 1).toString("base64") },
+    );
+  }
+
+  describe("encrypt and split worker contracts", () => {
+    const encryptArgs = [
+      "--encrypt",
+      "--user-password=u",
+      "--owner-password=o",
+      "--bits=256",
+      "--print=full",
+      "--modify=all",
+      "--extract=y",
+      "--",
+      "in.pdf",
+      "out.pdf",
+    ];
+
+    it(
+      "the encrypt worker refuses incomplete or altered argument lists",
+      async () => {
+        await page.goto(`${server.baseUrl}/tools/pdf/encrypt`);
+        const refused = async (args: unknown[], holes?: number[]) => {
+          const reply = await askOtherWorker("qpdf-encrypt-worker.js", {
+            args,
+            holes,
+          });
+          expect(reply.output, JSON.stringify(args)).toBe(
+            "Invalid encryption arguments",
+          );
+        };
+        // Just the operation and the two paths, as in the review.
+        await refused(["--encrypt", "in.pdf", "out.pdf"]);
+        // Each required option missing in turn.
+        for (let i = 1; i <= 6; i++) {
+          await refused(encryptArgs.filter((_, index) => index !== i));
+        }
+        await refused(encryptArgs, [2]);
+        await refused([
+          ...encryptArgs.slice(0, 7),
+          "--decrypt",
+          ...encryptArgs.slice(7),
+        ]);
+        await refused(
+          encryptArgs.map((a) => (a === "--bits=256" ? "--bits=40" : a)),
+        );
+        // --use-aes belongs to 128-bit only.
+        await refused([
+          ...encryptArgs.slice(0, 4),
+          "--use-aes=y",
+          ...encryptArgs.slice(4),
+        ]);
+        // A complete list from the builder still gets past the check.
+        const ok = await askOtherWorker("qpdf-encrypt-worker.js", {
+          args: encryptArgs,
+        });
+        expect(ok.output).not.toBe("Invalid encryption arguments");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "the split worker refuses incomplete extract and chunk lists",
+      async () => {
+        await page.goto(`${server.baseUrl}/tools/pdf/split`);
+        const verdict = (mode: string, args: unknown[], holes?: number[]) =>
+          askOtherWorker("qpdf-split-worker.js", { mode, args, holes });
+        for (const args of [
+          ["in.pdf", "--pages", "out.pdf"],
+          ["in.pdf", "--pages", ".", "1", "out.pdf"],
+          ["in.pdf", "--pages", ".", "1,x", "--", "out.pdf"],
+          ["in.pdf", "--pages", ".", "1", "--", "out.pdf", "extra"],
+        ]) {
+          expect(
+            (await verdict("extract", args)).output,
+            JSON.stringify(args),
+          ).toBe("Invalid split arguments");
+        }
+        expect(
+          (
+            await verdict(
+              "extract",
+              ["in.pdf", "--pages", ".", "1", "--", "out.pdf"],
+              [2],
+            )
+          ).output,
+        ).toBe("Invalid split arguments");
+        for (const args of [
+          ["--split-pages=2", "in.pdf", "out.pdf", "--decrypt"],
+          ["--split-pages=0", "in.pdf", "out.pdf"],
+          ["--split-pages=x", "in.pdf", "out.pdf"],
+        ]) {
+          expect(
+            (await verdict("chunks", args)).output,
+            JSON.stringify(args),
+          ).toBe("Invalid split arguments");
+        }
+        // What the builders emit still gets past the check.
+        expect(
+          (
+            await verdict("extract", [
+              "in.pdf",
+              "--pages",
+              ".",
+              "1",
+              "--",
+              "out.pdf",
+            ])
+          ).output,
+        ).not.toBe("Invalid split arguments");
+        expect(
+          (await verdict("chunks", ["--split-pages=1", "in.pdf", "out.pdf"]))
+            .output,
+        ).not.toBe("Invalid split arguments");
+      },
+      TIMEOUT,
+    );
+  });
+
   describe("transform worker contract", () => {
     const tail = ["--", "in.pdf", "out.pdf"];
     const lossless = [

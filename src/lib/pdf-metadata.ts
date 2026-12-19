@@ -99,21 +99,26 @@ const PDFJS_DERIVED = new Set([
 ]);
 
 /**
- * Turn a PDF date (`D:20240315093000+01'00'`) into `2024-03-15 09:30:00 +01:00`.
- * Anything that does not parse is shown as written rather than dropped.
+ * Turn a PDF date (`D:20240315093000+01'00'`) into `2024-03-15 09:30:00 +01:00`,
+ * at the precision the document gave: `D:2024` is shown as `2024`, not as
+ * 1 January. Anything that does not parse completely is shown as written.
  */
 export function formatPdfDate(raw: string): string {
   const match =
-    /^D?:?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Zz]|[+-]\d{2}'?\d{2}'?)?/.exec(
+    /^(?:D:)?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Zz](?:00'?00'?)?|[+-]\d{2}(?:'\d{2}'?|\d{2}|')?)?$/.exec(
       raw.trim(),
     );
+  // Each part needs the one before it: D:2024 then 03 then 15, and so on.
   if (!match) return raw;
-  const [, y, mo = "01", d = "01", h, mi, s, zone] = match;
-  let text = `${y}-${mo}-${d}`;
-  if (h !== undefined) text += ` ${h}:${mi ?? "00"}:${s ?? "00"}`;
+  const [, y, mo, d, h, mi, s, zone] = match;
+  let text = y;
+  if (mo !== undefined) text += `-${mo}`;
+  if (d !== undefined) text += `-${d}`;
+  if (h !== undefined)
+    text += ` ${h}:${mi ?? "00"}${s !== undefined ? `:${s}` : ""}`;
   if (zone) {
     text +=
-      zone.toUpperCase() === "Z"
+      zone[0].toUpperCase() === "Z"
         ? " UTC"
         : ` ${zone.replace(/'/g, "").replace(/^([+-]\d{2})(\d{2})$/, "$1:$2")}`;
   }

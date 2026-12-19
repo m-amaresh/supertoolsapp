@@ -48,6 +48,52 @@ describe("security", () => {
   });
 });
 
+describe("hand-written PDF workers", () => {
+  // Plain JS served from public/pdf/, outside the src/ glob above. They
+  // override console.log to capture qpdf's output, so only the network and
+  // HTML rules apply.
+  const workers = globSync("public/pdf/*-worker.js");
+  const source = (file: string) => readFileSync(file, "utf8");
+
+  it("finds the workers", () => {
+    expect(workers.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("make no network request", () => {
+    expect(
+      workers.filter((file) =>
+        /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket|new EventSource/.test(
+          source(file),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("load only the bundled qpdf engine and its fonts", () => {
+    const loads = workers.flatMap((file) =>
+      [...source(file).matchAll(/importScripts\(([^)]*)\)/g)].map((m) => ({
+        file,
+        what: m[1].trim(),
+      })),
+    );
+    expect(loads.length).toBeGreaterThan(0);
+    expect(
+      loads.filter(
+        ({ what }) =>
+          what !== '"/pdf/qpdf.js"' && what !== '"/pdf/qpdf-fonts.js"',
+      ),
+    ).toEqual([]);
+  });
+
+  it("never inject raw HTML", () => {
+    expect(
+      workers.filter((file) =>
+        /\.innerHTML\s*=|\beval\(|new Function\(/.test(source(file)),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("design system", () => {
   it("uses Font Awesome icons, never inline SVG markup", () => {
     // ImageResponse needs a real element; it renders the Font Awesome asset.

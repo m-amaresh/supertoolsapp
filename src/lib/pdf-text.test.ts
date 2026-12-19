@@ -129,3 +129,25 @@ describe("comparePdfText", () => {
     expect(!result.ok && result.message).toMatch(/too large/);
   });
 });
+
+describe("comparePdfText: the line-pair limit has its own message", () => {
+  it("does not ask for a per-side limit both sides already meet", () => {
+    const pages = Array.from({ length: 3200 }, (_, i) => `line ${i}`);
+    const result = comparePdfText(
+      pages,
+      pages.map((p) => `${p}!`),
+      {
+        ignoreCase: false,
+        ignoreWhitespace: false,
+        trimLines: false,
+      },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).not.toMatch(/Limit each side/);
+      expect(result.message).toBe(
+        "Comparing 3,200 × 3,200 lines exceeds the limit of 10,000,000 line pairs. Shorten one or both inputs.",
+      );
+    }
+  });
+});

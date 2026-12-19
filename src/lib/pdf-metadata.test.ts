@@ -28,7 +28,8 @@ describe("pdf-metadata: date formatting", () => {
 
   it("handles UTC and partial dates", () => {
     expect(formatPdfDate("D:20240315093000Z")).toBe("2024-03-15 09:30:00 UTC");
-    expect(formatPdfDate("D:2024")).toBe("2024-01-01");
+    // A year alone stays a year: no invented month or day.
+    expect(formatPdfDate("D:2024")).toBe("2024");
   });
 
   it("shows anything unparseable as written", () => {
@@ -110,5 +111,29 @@ describe("pdf-metadata: presentation", () => {
 
   it("names the output after the input", () => {
     expect(cleanedFileName("report.pdf")).toBe("report-clean.pdf");
+  });
+});
+
+describe("formatPdfDate keeps what the document says", () => {
+  it.each([
+    ["D:20240315093000+01'00'", "2024-03-15 09:30:00 +01:00"],
+    ["D:20240315093000Z", "2024-03-15 09:30:00 UTC"],
+    ["D:20240315093000Z00'00'", "2024-03-15 09:30:00 UTC"],
+    ["D:20240315093000-05'", "2024-03-15 09:30:00 -05"],
+    ["D:20240315", "2024-03-15"],
+    ["D:202403", "2024-03"],
+    ["D:2024", "2024"],
+    ["20240315093000", "2024-03-15 09:30:00"],
+  ])("%s → %s", (raw, shown) => {
+    expect(formatPdfDate(raw)).toBe(shown);
+  });
+
+  it.each([
+    "D:20240101120000oops",
+    "D:2024-01-01",
+    "yesterday",
+    "D:20240315093000+1",
+  ])("shows %s as written when it does not parse completely", (raw) => {
+    expect(formatPdfDate(raw)).toBe(raw);
   });
 });
