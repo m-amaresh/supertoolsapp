@@ -6,16 +6,10 @@ rules here are decisions already made, not suggestions. A tool's _logic_ is
 its own; the site's _architecture, layout, interaction model, SEO wiring,
 privacy model and quality bar_ are shared and do not change per tool.
 
-The other docs explain the reasoning in depth. This one tells you what to do
-and in what order. Where they overlap, they must agree; if you find a
-mismatch, fix the doc and the code together, never work around it.
-
-- [getting-started.md](getting-started.md) — setup, commands, stack, environment variables, CI
-- [architecture.md](architecture.md) — core decisions, the seven Tool UI Rules and the PDF/WASM design, in full
-- [technical-reference.md](technical-reference.md) — hooks API, SEO details, testing strategy
-- [privacy.md](privacy.md) — what may and may not leave the browser, consent and GA4
-- [tool-catalog.md](tool-catalog.md) — the route inventory and non-goals
-- [../CONTRIBUTING.md](../CONTRIBUTING.md) — PR expectations
+This guide says what to do and in what order; the other docs explain why
+and how (see the [docs index](README.md)). Where they overlap they must
+agree: if you find a mismatch, fix the doc and the code together, never work
+around it.
 
 ---
 
@@ -76,11 +70,12 @@ src/components/
                                  SegmentedControl
   AlertBox.tsx, CopyButton.tsx   Status messages; the one Copy button
   ui/                            shadcn/ui primitives (do not restyle per tool)
-src/hooks/                       useToolState, useClipboard, useAnnouncement/
-                                 useAnnouncer, useRunShortcut/useFocusResult,
-                                 useLiveResult, useCodecTool,
-                                 usePdfDocument, useCheckedPdf, usePdfResult,
-                                 useWorkerRun, useWipeOnPageHide
+src/hooks/                       useToolState, useClipboard (useGuardedPaste),
+                                 useAttempt, useAnnouncement/useAnnouncer,
+                                 useRunShortcut/useFocusResult, useLiveResult,
+                                 useCodecTool, usePdfDocument, useCheckedPdf,
+                                 usePdfResult, usePdfStamp, useWorkerRun,
+                                 useWipeOnPageHide
 src/lib/                         Pure logic + tests; registry, SEO, search, analytics
 public/pdf/                      qpdf workers (plain JS, thin); engine copied at build
 public/pdfjs/                    pdf.js worker + data, copied at build
@@ -102,8 +97,8 @@ surface silently missing.
 
 ### 3.0 Scope: new tools only, the core is locked
 
-The existing tools and the shared layer were reviewed line by line and are
-locked. A change that adds tools touches **only** these files:
+The existing tools and the shared layer are locked. A change that adds tools
+touches **only** these files:
 
 | What                       | Where                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------ |
@@ -292,27 +287,27 @@ pnpm test:e2e tests/e2e/<tool>.test.ts tests/e2e/filled-state-*.test.ts \
   tests/e2e/toolbar-overflow.test.ts -t "ml-kem|ML-KEM"
 ```
 
-The first four always run and must pass. Locally, run only the browser
-tests the change affects: the tool's dedicated file (if it has one) and the
-shared filled-state and toolbar suites, filtered by `-t` to a pattern that
-matches both the tool's route (the shared suites name tests by route) and
-its dedicated file's test names (`-t` filters every file listed). The
-example is the ML-KEM key generator's. That takes seconds; the whole suite
-takes over ten minutes.
-`test:e2e` needs the build from the step before it.
+The first four always run and must pass. `test:e2e` needs the build from
+the step before it.
 
-Locally the affected tests run in Chromium; add `E2E_BROWSER=firefox` or
-`webkit` when a change touches browser APIs, layout or input handling that
-engines treat differently. Launch browsers through `tests/e2e/browser.ts`
-(`launchBrowser`, `CLIPBOARD_PERMISSIONS`, `contextOptions`), never
-`chromium.launch` directly.
-
-Run the full `pnpm test:e2e` when the change reaches shared code (scaffold,
-field components, hooks, `globals.css`, the registry's shape, layout or
-navigation), or when asked. CI runs the full suite on every push to
-`preview` that touches code, tests or build config (docs-only pushes skip
-it), so it must be green there before the change is done. Say in the
-report which browser tests ran locally and which were left to CI.
+- **Locally, run only the browser tests the change affects:** the tool's
+  dedicated file, if it has one, and the shared filled-state and toolbar
+  suites. Filter with `-t` by a pattern that matches both the tool's route
+  (the shared suites name tests by route) and its dedicated tests' names; the
+  example is the ML-KEM key generator's. That takes seconds; the whole suite
+  takes over ten minutes.
+- **Engines:** Chromium by default; add `E2E_BROWSER=firefox` or `webkit`
+  when the change touches browser APIs, layout or input handling that engines
+  treat differently. Launch browsers through `tests/e2e/browser.ts`
+  (`launchBrowser`, `CLIPBOARD_PERMISSIONS`, `contextOptions`), never
+  `chromium.launch` directly.
+- **Run the full `pnpm test:e2e`** when the change reaches shared code
+  (scaffold, field components, hooks, `globals.css`, the registry's shape,
+  layout or navigation), or when asked.
+- **CI runs the full suite in all three engines** on every push to `preview`
+  that touches code, tests or build config, and it must be green there
+  before the change is done. Say which browser tests ran locally and which
+  were left to CI.
 
 ---
 
@@ -359,7 +354,7 @@ Reference implementations to copy from:
 | Manual generator, outdated note, shortcut | `src/app/tools/ids/uuid/page.tsx`          |
 | Manual with secret, verdict going stale   | `src/app/tools/encode/rsa/page.tsx`        |
 | Several copyable regions                  | `src/app/tools/encode/hash/page.tsx`       |
-| Worker + attempt counter + form submit    | `src/app/tools/pdf/unlock/page.tsx`        |
+| One PDF in, one file out, form submit     | `src/app/tools/pdf/unlock/page.tsx`        |
 | Web Worker for untrusted-pattern work     | `src/app/tools/text/regex/regex.worker.ts` |
 
 ### 4.1 The seven UI rules (summary — full text in architecture.md)
@@ -377,13 +372,12 @@ Reference implementations to copy from:
 3. **Where field actions go.** In the label row of the field they act on, and
    on that field only. `Clear` empties its own field and what was computed
    from it — never a key, passphrase or other neighbour — and returns focus to
-   the field. A reset of several inputs says so (`Clear both`) and sits in
-   the run row; a generator's reset of its own output sits in that output's
-   header, beside `Copy`. A sample that fills several fields belongs in that row too. JWT
-   Verify labels this action `Load sample token and key` and JWT Sign uses
-   `Load all sample inputs`. Paste goes through the same update path as typing. Several copyable
-   regions → each row owns its own `Copy`; "copy all" sits in the results
-   header. Never two `Copy` buttons in one row.
+   the field. An action on several inputs says so in its label (`Clear both`,
+   `Load sample token and key`) and sits in the run row; a generator's reset
+   of its own output sits in that output's header, beside `Copy`. Paste goes
+   through the same update path as typing. Several copyable regions → each
+   row owns its own `Copy`; "copy all" sits in the results header. Never two
+   `Copy` buttons in one row.
 4. **Stale results.** A verdict (signature valid) disappears when any input
    changes. A result worth keeping (generated values, ciphertext, signatures,
    parsed certs) stays copyable with a `ToolOutdatedNote` and keeps its own
@@ -402,14 +396,13 @@ Reference implementations to copy from:
 
 - `useToolState` for the plain input/output/error trio; custom state when a
   tool has several primary inputs.
-- `useGuardedPaste(value, apply)` for Paste, so a late clipboard read never
-  overwrites an edit or a Clear; surface `pasteError` with the standard
+- Every Paste uses `useGuardedPaste`, so a late clipboard read never
+  overwrites an edit or a Clear. Show `pasteError` as the standard
   "Clipboard access denied — use Ctrl+V / Cmd+V to paste directly." alert.
-  A field that also takes a file calls `cancel()` before file validation.
-  A rejected replacement leaves an accepted file read in progress.
-  Track the read with `useAttempt` and invalidate it on edits, mode changes,
-  Clear and the optional third `onStart` callback of `useGuardedPaste`.
-  That callback runs when Paste is pressed, before awaiting the clipboard.
+  A field that also takes a file calls `cancel()` before validating the file
+  and tracks the read with `useAttempt`, invalidated on edits, mode changes,
+  Clear and Paste
+  ([technical reference](technical-reference.md#useclipboard)).
 - **Live tools:** compute with `useMemo` or `useLiveResult` for debounced work.
   A paired encoder/decoder with optional file upload uses `useCodecTool`.
   Announce with `useAnnouncement(message, delayMs, token)`, where `token`
@@ -424,8 +417,9 @@ Reference implementations to copy from:
   all" when it made several files, or the notice or text that is the result
   when there is no file. Clear focuses the drop zone's chooser
   (`FileDropZone`'s `chooserRef`).
-- **Anything async** compares against an attempt counter before publishing
-  results. Selection, input edits, Clear and unmount all increment it. A
+- **Anything async** checks it is still current before publishing (an
+  attempt counter, `useAttempt`, or a hook that does it for you). Selection,
+  input edits, Clear and unmount all invalidate the run in flight. A
   result computed asynchronously from inputs (a TOTP code, a verdict) is
   shown only while it matches the inputs on screen.
 - A success `AlertBox` on a tool with a live region takes `role="presentation"`.
@@ -443,8 +437,9 @@ Reference implementations to copy from:
   before reading and say what the cap is.
 - Use `FileDropZone` / `UploadAction` for file selection. `UploadAction` resets
   its picker and passes the selected `File` to `onChange` before work starts.
-  A tool that takes one PDF uses `PdfFileField` for that field, `usePdfResult`
-  for its run state and blob URL, and `ToolDownload` for the result row
+  A tool that takes one PDF uses `PdfFileField` for that field. When it makes
+  one file, it also uses `usePdfResult` for its run state and blob URL and
+  `ToolDownload` for the result row
   ([technical reference](technical-reference.md#usepdfresult)).
 - Use qpdf (WASM) for PDF rewrites. Image to PDF creates a new document
   in `images-to-pdf.ts`. pdf.js only reads, renders and previews.
@@ -460,17 +455,10 @@ Reference implementations to copy from:
   allowlist. A new WASM worker needs its own file in `public/pdf/` so the scoped
   `'wasm-unsafe-eval'` CSP in `next.config.ts` covers it — never widen CSP for
   pages.
-- Use `useCheckedPdf` before previewing, rendering or reading a PDF, with
-  two exceptions. In both, qpdf decides whether the operation is allowed.
-  - Merge uses `previewableFiles` to enforce per-file and total byte limits
-    before pdf.js opens covers or the viewer. At merge time qpdf rejects
-    files that require a password. Files that open freely with restrictions
-    can be merged. The tool reports the restrictions removed from the output.
-  - Split checks size and scans the first and last 8 KB for encryption hints.
-    On a hint, the qpdf count worker must clear the file before preview.
-    Otherwise pdf.js supplies the page count. If rendering fails for reasons
-    other than encryption, qpdf can count pages without a preview. Split
-    refuses protected files.
+- Pass a PDF through `useCheckedPdf` before previewing, rendering or reading
+  it, so qpdf, not pdf.js, decides whether it may be used. Merge and Split
+  are the two exceptions, with their own qpdf checks
+  ([architecture](architecture.md#webassembly-and-the-pdf-tools)).
 - Scrub secrets from raw engine output (`redactQpdfSecrets`) before display.
 
 ---
@@ -556,7 +544,7 @@ pass, you have broken the site — fix the page instead.
 - A `noindex` page must not appear in `sitemapPaths()`; a public noindex page
   goes in `publicPaths()` (see `/cookies`).
 - Bump `last-modified.ts` dates only when visible content changes, never for
-  refactors.
+  refactors (§3.7).
 - Structured data names one author via `authorSchema`; keep its `@id` and
   `sameAs` identical to amaresh.me.
 - No HowTo JSON-LD (it earns nothing); the steps stay visible on the page.
@@ -609,10 +597,8 @@ pass, you have broken the site — fix the page instead.
 - **Move logic down, not up.** When a page file grows logic, extract it to
   `src/lib` with tests.
 - **Migrate consistently.** When a rule changes, change every tool that the
-  rule covers in the same series of commits (the UI rework moved all tools
-  category by category), and update the "Conforming / Not yet conforming"
-  notes in architecture.md. Never leave a rule half-applied without listing
-  the remainder there.
+  rule covers in the same series of commits. If a rule is left half-applied,
+  list the tools not yet conforming under that rule in architecture.md.
 - **Remove what you replace.** Delete dead components, exports and files;
   `noUnusedLocals`/`noUnusedParameters` are on.
 - **Shared core changes** (metadata, brand images, robots, consent, Biome):
