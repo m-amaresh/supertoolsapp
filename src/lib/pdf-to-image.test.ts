@@ -5,6 +5,7 @@ import {
   MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,
   MAX_IMAGE_PAGES,
+  pageCanvasSize,
   renderScale,
   resolveImagePages,
   setJpegDpi,
@@ -124,5 +125,16 @@ describe("pdf-to-image: physical resolution", () => {
     const updated = setJpegDpi(later, 300);
     expect(updated.length).toBe(later.length);
     expect(Array.from(updated.subarray(18, 23))).toEqual([1, 1, 44, 1, 44]);
+  });
+});
+
+it("rounds PDF viewport dimensions down without creating a zero-sized canvas", () => {
+  expect(pageCanvasSize({ width: 1024.99, height: 0.2 })).toEqual({
+    width: 1024,
+    height: 1,
+  });
+  expect(pageCanvasSize({ width: 0, height: 200.5 })).toEqual({
+    width: 1,
+    height: 200,
   });
 });

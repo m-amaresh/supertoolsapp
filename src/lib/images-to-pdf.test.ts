@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildImagePdf,
   canEmbedJpeg,
+  imageResizeWidth,
   imagesPdfFileName,
   layoutPage,
   MAX_PAGE_POINTS,
   PAGE_MARGIN,
+  planImage,
   readJpegInfo,
   readRasterSize,
   rgbaToRgbOnWhite,
@@ -340,5 +342,49 @@ describe("images-to-pdf: helpers", () => {
   it("names the PDF after a single image, neutrally for several", () => {
     expect(imagesPdfFileName(["holiday.JPG"])).toBe("holiday.pdf");
     expect(imagesPdfFileName(["a.png", "b.png"])).toBe("images.pdf");
+  });
+});
+
+describe("image preparation", () => {
+  it("embeds upright JPEGs directly and sizes rotated JPEGs after orientation", () => {
+    const bytes = jpegHeader(8000, 4000, 3);
+    expect(planImage("test.jpg", bytes)).toMatchObject({
+      kind: "embed",
+      image: { kind: "jpeg", bytes, width: 8000, height: 4000, components: 3 },
+    });
+    const rotated = planImage("test.jpg", jpegHeader(8000, 4000, 3, 6));
+    if (rotated.kind === "embed") throw new Error("Rotation requires decoding");
+    expect(rotated).toMatchObject({
+      kind: "jpeg",
+      width: 4000,
+      height: 8000,
+      probe: false,
+      reduced: true,
+    });
+    expect(imageResizeWidth(rotated)).toBe(2828);
+  });
+
+  it("uses a probe for large non-square rasters and keeps smaller images lossless", () => {
+    const header = Uint8Array.of(71, 73, 70, 56, 57, 97, 64, 31, 160, 15);
+    const plan = planImage("test.gif", header);
+    if (plan.kind === "embed") throw new Error("GIF requires decoding");
+    expect(plan).toMatchObject({ kind: "flate", probe: true, reduced: true });
+    expect(imageResizeWidth(plan, true)).toBe(5656);
+    expect(imageResizeWidth(plan, false)).toBe(2828);
+    header[7] = 0;
+    expect(planImage("small.gif", header)).toMatchObject({
+      kind: "flate",
+      probe: false,
+      reduced: false,
+    });
+  });
+
+  it("rejects unreadable or oversized images before decoding", () => {
+    expect(() => planImage("bad.jpg", Uint8Array.of(255, 216))).toThrow(
+      /could not be read/,
+    );
+    expect(() => planImage("big.jpg", jpegHeader(8000, 8000, 4))).toThrow(
+      /megapixels/,
+    );
   });
 });

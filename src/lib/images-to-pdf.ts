@@ -13,10 +13,10 @@
  *   progressive JPEGs in grey or RGB whose EXIF orientation is upright —
  *   a PDF reader ignores EXIF, so a phone photo taken sideways would come out
  *   sideways.
- * - **Raw pixels, deflated** (`FlateDecode`), for everything else: PNG, WebP,
- *   GIF, a rotated or CMYK JPEG. The browser decodes the image (applying EXIF
- *   orientation as it does), the page flattens any transparency onto white,
- *   and the RGB samples are zlib-compressed. Lossless.
+ *   Rotated and CMYK JPEGs are decoded and re-encoded as upright RGB JPEGs.
+ * - **Raw pixels, deflated** (`FlateDecode`) for PNG, WebP, GIF and BMP. The
+ *   browser applies orientation, then the RGB samples are flattened onto
+ *   white and compressed losslessly.
  */
 
 export type PageSize = "fit" | "a4" | "letter";
@@ -323,6 +323,110 @@ export function canEmbedJpeg(info: JpegInfo | null): boolean {
     (info.components === 1 || info.components === 3) &&
     info.orientation === 1
   );
+}
+
+/**
+ * Largest canvas the raw path draws. Safari caps a canvas at about 16 MP and
+ * fails silently — a blank page — past it, so bigger images are scaled down
+ * to this first, and the reader is told.
+ */
+const MAX_CANVAS_PIXELS = 16_000_000;
+
+/**
+ * What a decoded bitmap may actually come to. The browser rounds the height
+ * it infers from a requested width, so a bitmap aimed at the budget can land
+ * a row over; 1% is that slack, and still under Safari's 16,777,216.
+ */
+export const CANVAS_PIXEL_CEILING = MAX_CANVAS_PIXELS * 1.01;
+
+interface DecodePlan {
+  kind: "jpeg" | "flate";
+  width: number;
+  height: number;
+  reduced: boolean;
+  probe: boolean;
+}
+
+export function unreadableImage(name: string): string {
+  return `${name} could not be read as an image. It may be damaged or incomplete; JPG, PNG, WebP, GIF and BMP are supported.`;
+}
+
+/** Supply the entire file for JPEGs, just the first 32 bytes for other formats. */
+export function planImage(
+  name: string,
+  bytes: Uint8Array,
+): { kind: "embed"; image: PdfImage } | DecodePlan {
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const info = isJpeg ? readJpegInfo(bytes) : null;
+  // A JPEG without an end marker is refused. Whether it lost only that
+  // marker or half its picture cannot be told without decoding the entropy
+  // data, and decoders "recover" a cut-off scan by painting the rest grey —
+  // a successful-looking PDF with part of the photo missing. One with no
+  // image data at all, which Chromium decodes as a flat grey picture, is
+  // refused for the same reason.
+  if (isJpeg && !info?.hasScanData) throw new Error(unreadableImage(name));
+  if (isJpeg && !info?.complete) {
+    throw new Error(
+      `${name} looks cut off — it ends before its image data does, so part of the picture may be missing. Download or export it again and add the new copy.`,
+    );
+  }
+
+  if (info && canEmbedJpeg(info)) {
+    return {
+      image: {
+        kind: "jpeg",
+        bytes,
+        width: info.width,
+        height: info.height,
+        components: info.components as 1 | 3,
+      },
+      kind: "embed",
+    };
+  }
+
+  // EXIF orientations 5–8 transpose the decoded dimensions.
+  const natural = info
+    ? info.orientation >= 5
+      ? { width: info.height, height: info.width }
+      : info
+    : readRasterSize(bytes);
+  if (!natural || natural.width <= 0 || natural.height <= 0) {
+    throw new Error(unreadableImage(name));
+  }
+  const pixels = natural.width * natural.height;
+  if (pixels > MAX_IMAGE_PIXELS) {
+    throw new Error(
+      `${name} is ${natural.width} × ${natural.height} pixels, more than the ${MAX_IMAGE_PIXELS / 1_000_000} megapixels this tool will decode in a browser tab. Scale it down first.`,
+    );
+  }
+
+  // Past the canvas limit, have the browser decode straight to a smaller
+  // bitmap, giving only the width so the decoded aspect ratio is kept. That
+  // width has to be the *oriented* width: PNG and WebP may carry an EXIF
+  // rotation their header size does not reflect, and sizing a quarter-turned
+  // image by its stored width allocates a bitmap several times the budget
+  // before anything can check it. So for those formats a 64-pixel-wide probe
+  // decode, which the browser orients the same way, says which way up the
+  // image comes out. A JPEG's orientation is already known from its header.
+  const reduced = pixels > MAX_CANVAS_PIXELS;
+  return {
+    kind: info ? "jpeg" : "flate",
+    width: natural.width,
+    height: natural.height,
+    reduced,
+    probe: reduced && !info && natural.width !== natural.height,
+  };
+}
+
+export function imageResizeWidth(
+  plan: DecodePlan,
+  probeLandscape?: boolean,
+): number {
+  const { width, height } = plan;
+  const transposed =
+    probeLandscape !== undefined && probeLandscape !== width > height;
+  const shrink = Math.sqrt(MAX_CANVAS_PIXELS / (width * height));
+  return Math.max(1, Math.floor((transposed ? height : width) * shrink));
 }
 
 // ─── Layout ──────────────────────────────────────────────────────────────────

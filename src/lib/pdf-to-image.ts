@@ -47,6 +47,14 @@ export const MAX_IMAGE_PAGES = 200;
 export const MAX_CANVAS_SIDE = 8192;
 export const MAX_CANVAS_PIXELS = 16_000_000;
 
+/** Canvas dimensions are whole pixels and each side must be nonzero. */
+export function pageCanvasSize(viewport: { width: number; height: number }) {
+  return {
+    width: Math.max(1, Math.floor(viewport.width)),
+    height: Math.max(1, Math.floor(viewport.height)),
+  };
+}
+
 /**
  * Scale to give pdf.js so a page renders at `dpi`, reduced if needed to stay
  * inside the canvas limits. PDF user space is 72 units to the inch.
