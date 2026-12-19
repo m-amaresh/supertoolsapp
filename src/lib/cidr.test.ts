@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseCidr, splitCidr } from "./cidr";
+import {
+  formatInfoForCopy,
+  formatSplitForCopy,
+  parseCidr,
+  splitCidr,
+  suggestNextPrefix,
+} from "./cidr";
 
 describe("cidr", () => {
   it("normalizes an IPv4 host address to its network", () => {
@@ -309,5 +315,53 @@ describe("parseCidr: shared address space", () => {
       expect(info?.isPrivate).toBe(true);
       expect(info?.isShared).toBe(false);
     }
+  });
+});
+
+describe("CIDR exports and subnet defaults", () => {
+  const requests = [
+    { id: "a", name: "office", prefix: 26 },
+    { id: "b", name: "lab", prefix: 25 },
+  ];
+
+  it("suggests /24 initially and the longest existing prefix thereafter", () => {
+    expect(suggestNextPrefix([])).toBe(24);
+    expect(suggestNextPrefix(requests)).toBe(26);
+  });
+
+  it("copies address details in display order and omits absent fields", () => {
+    const { info } = parseCidr("192.168.1.37/24");
+    if (!info) throw new Error("Missing IPv4 details");
+    expect(formatInfoForCopy(info)).toBe(`Address: 192.168.1.37/24
+Network: 192.168.1.0
+Broadcast: 192.168.1.255
+First Host: 192.168.1.1
+Last Host: 192.168.1.254
+Range: 192.168.1.0 – 192.168.1.255
+Netmask: 255.255.255.0
+Wildcard: 0.0.0.255
+Total: 256
+Usable: 254`);
+    const v6 = parseCidr("2001:db8::/64").info;
+    if (!v6) throw new Error("Missing IPv6 details");
+    expect(formatInfoForCopy(v6)).not.toMatch(/Broadcast|Wildcard|null/);
+  });
+
+  it("copies allocations before remaining space and flags partial plans first", () => {
+    const result = splitCidr("192.168.1.0/24", requests);
+    expect(formatSplitForCopy(result)).toBe(`Parent: 192.168.1.0/24
+
+Allocated:
+  192.168.1.0/25 (lab)  192.168.1.0 - 192.168.1.127  [128 addrs]
+  192.168.1.128/26 (office)  192.168.1.128 - 192.168.1.191  [64 addrs]
+
+Remaining:
+  192.168.1.192/26  192.168.1.192 - 192.168.1.255`);
+    const partial = splitCidr("192.168.1.0/25", requests);
+    expect(formatSplitForCopy(partial).split("\n").slice(0, 3)).toEqual([
+      "# PARTIAL ALLOCATION — review carefully",
+      `# Error: ${partial.error}`,
+      "# Requested: 192 / Capacity: 128",
+    ]);
   });
 });

@@ -34,9 +34,12 @@ import { useGuardedPaste } from "@/hooks/useClipboard";
 import {
   type AllocatedSubnet,
   type CidrInfo,
+  formatInfoForCopy,
+  formatSplitForCopy,
   parseCidr,
   type SubnetRequest,
   splitCidr,
+  suggestNextPrefix,
   type VlsmResult,
 } from "@/lib/cidr";
 import { toolName } from "@/lib/tools";
@@ -526,60 +529,4 @@ function FlagList({ info }: { info: CidrInfo }) {
       ))}
     </div>
   );
-}
-
-function formatInfoForCopy(info: CidrInfo): string {
-  const lines: string[] = [
-    `Address: ${info.address}/${info.prefix}`,
-    `Network: ${info.network}`,
-  ];
-  if (info.broadcast) lines.push(`Broadcast: ${info.broadcast}`);
-  if (info.firstHost) lines.push(`First Host: ${info.firstHost}`);
-  if (info.lastHost) lines.push(`Last Host: ${info.lastHost}`);
-  lines.push(`Range: ${info.rangeStart} – ${info.rangeEnd}`);
-  lines.push(`Netmask: ${info.netmask}`);
-  if (info.wildcard) lines.push(`Wildcard: ${info.wildcard}`);
-  lines.push(`Total: ${info.totalHostCount}`);
-  lines.push(`Usable: ${info.usableHostCount}`);
-  return lines.join("\n");
-}
-
-// Build the export. When allocation failed, lead with a clear PARTIAL banner
-// and include the error message so a pasted plan can never silently look
-// complete to a network reviewer.
-function formatSplitForCopy(result: VlsmResult): string {
-  const lines: string[] = [];
-  if (result.error) {
-    lines.push("# PARTIAL ALLOCATION — review carefully");
-    lines.push(`# Error: ${result.error}`);
-    lines.push(
-      `# Requested: ${result.requestedTotal} / Capacity: ${result.parentCapacity}`,
-    );
-    lines.push("");
-  }
-  if (result.parentCidr) lines.push(`Parent: ${result.parentCidr}`);
-  lines.push("");
-  lines.push(result.error ? "Allocated (partial):" : "Allocated:");
-  for (const sub of result.allocated) {
-    const label = sub.name ? ` (${sub.name})` : "";
-    lines.push(
-      `  ${sub.cidr}${label}  ${sub.rangeStart} - ${sub.rangeEnd}  [${sub.hostCount} addrs]`,
-    );
-  }
-  if (result.remaining.length > 0) {
-    lines.push("");
-    lines.push("Remaining:");
-    for (const sub of result.remaining) {
-      lines.push(`  ${sub.cidr}  ${sub.rangeStart} - ${sub.rangeEnd}`);
-    }
-  }
-  return lines.join("\n");
-}
-
-// Pick a default prefix for a newly added subnet that's unlikely to overflow:
-// same as the largest existing prefix, or one step finer if the list is empty.
-function suggestNextPrefix(existing: SubnetRequest[]): number {
-  if (existing.length === 0) return 24;
-  const biggest = existing.reduce((acc, req) => Math.max(acc, req.prefix), 0);
-  return biggest;
 }
