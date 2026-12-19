@@ -204,4 +204,4 @@ The rules that keep this promise — no payloads to remote services, no logging
 of content, no claims broader than the code — are in the
 [Agent Guide](agent-guide.md#1-ground-rules) and its
 [security](agent-guide.md#8-security-rules) and
-[analytics](agent-guide.md#7-seo-routing-and-analytics-rules) sections.
+[analytics](agent-guide.md#7-seo-routing-and-analytics) sections.

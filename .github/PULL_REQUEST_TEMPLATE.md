@@ -13,7 +13,7 @@
 
 ## Scope
 
-- [ ] Only the files listed in [agent-guide §3.0](../docs/agent-guide.md#30-scope-new-tools-only-the-core-is-locked) changed
+- [ ] Only the files listed in [agent-guide §3.1](../docs/agent-guide.md#31-scope-the-core-is-locked) changed
 - [ ] This touches the locked core, and the owner approved it: (what and why)
 
 ## Testing
