@@ -11,7 +11,7 @@ export interface PdfResultFile {
 }
 
 /** One run of a PDF tool, from `begin()` until it fails or succeeds. */
-export interface PdfRun<T extends PdfResultFile> {
+export interface PdfRun<T extends PdfRunResult> {
   /** False once an edit, Clear, another run or unmount has superseded it. */
   isCurrent: () => boolean;
   /** How to stop the engine if the run is superseded first. */
@@ -23,6 +23,17 @@ export interface PdfRun<T extends PdfResultFile> {
    * and moves focus to the Download link. Does nothing once superseded.
    */
   succeed: (blob: Blob, describe: (url: string, size: number) => T) => void;
+  /**
+   * Ends the run with a result that offers no file (its `url` is null), such
+   * as a compression that came out no smaller. Focus is left to the page.
+   * Does nothing once superseded.
+   */
+  finish: (result: T) => void;
+}
+
+/** A run's result: a file to download, or none (`url: null`). */
+export interface PdfRunResult {
+  url: string | null;
 }
 
 /**
@@ -33,7 +44,7 @@ export interface PdfRun<T extends PdfResultFile> {
  * change. A result's URL is revoked when it is replaced, on reset and on
  * unmount, so no blob holding a document outlives what the page shows.
  */
-export function usePdfResult<T extends PdfResultFile>() {
+export function usePdfResult<T extends PdfRunResult>() {
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
@@ -98,6 +109,12 @@ export function usePdfResult<T extends PdfResultFile>() {
         resultUrlRef.current = url;
         setResult(describe(url, blob.size));
         requestFocus();
+      },
+      finish: (finished) => {
+        if (!isCurrent()) return;
+        cancelRef.current = null;
+        setIsWorking(false);
+        setResult(finished);
       },
     };
   }, [reset, requestFocus]);

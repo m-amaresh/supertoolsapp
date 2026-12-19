@@ -1,26 +1,24 @@
 "use client";
 
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { PdfFileField } from "@/components/tool/PdfFileField";
-import { ToolActions } from "@/components/tool/ToolFields";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
   ToolFootnote,
   ToolHeader,
-  ToolLabel,
   ToolLiveRegion,
-  ToolMeta,
   ToolOptionsBar,
   ToolPage,
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
 import {
   type CompressionOutcome,
@@ -63,54 +61,16 @@ interface CompressedResult {
 export default function PdfCompressTool() {
   const [file, setFile] = useState<File | null>(null);
   const [level, setLevel] = useState<PdfCompressionLevel>("balanced");
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState<string>("");
-  const [result, setResult] = useState<CompressedResult | null>(null);
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
+  const output = usePdfResult<CompressedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
+  /** Drops the result and stops a run in flight. */
+  const resetOutput = output.reset;
   // With nothing to download, the notice saying so is the result.
   const [noGainRef, focusNoGain] = useFocusResult<HTMLDivElement>();
 
-  /** Terminates the run in flight, if any. */
-  const cancelRef = useRef<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Clear removes the focused control; focus the chooser that replaces it.
   const [chooserRef, focusChooser] = useFocusResult<HTMLButtonElement>();
-  const resultUrlRef = useRef<string | null>(null);
-  /** Invalidates asynchronous results after any input change or unmount. */
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      cancelRef.current?.();
-      cancelRef.current = null;
-      if (resultUrlRef.current) {
-        URL.revokeObjectURL(resultUrlRef.current);
-        resultUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  /** Clear working state here; ignored callbacks cannot reset it later. */
-  const abandonAttempt = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-  }, []);
-
-  const resetOutput = useCallback(() => {
-    abandonAttempt();
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, [abandonAttempt]);
-
   const selectFile = useCallback(
     (next: File | null) => {
       setFile(next);
@@ -130,77 +90,57 @@ export default function PdfCompressTool() {
   const handleCompress = useCallback(async () => {
     if (!file || isWorking) return;
 
-    resetOutput();
+    const run = output.begin();
 
     // Validate metadata before allocating file bytes or starting the engine.
     const invalidMetadata = validateRequestMetadata(file.size);
-    if (invalidMetadata) {
-      setError(invalidMetadata.message);
-      return;
-    }
+    if (invalidMetadata) return run.fail(invalidMetadata.message);
 
-    const attempt = attemptRef.current;
     const runLevel = level;
-    setIsWorking(true);
 
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
 
       // Ignore a read completed after an input change or unmount.
-      if (attempt !== attemptRef.current) return;
+      if (!run.isCurrent()) return;
 
       const invalid = validateRequest(bytes);
-      if (invalid) {
-        setError(invalid.message);
-        setIsWorking(false);
-        return;
-      }
+      if (invalid) return run.fail(invalid.message);
 
       // Running transfers and detaches `bytes`, so take the size first.
       const inputSize = bytes.byteLength;
 
-      const run = runCompress(runLevel, bytes);
-      cancelRef.current = run.cancel;
-      const response = await run.promise;
-      if (attempt !== attemptRef.current) return;
-      cancelRef.current = null;
-      setIsWorking(false);
-
-      if (!response.ok) {
-        setError(response.message);
-        setErrorDetail(response.detail);
-        return;
-      }
+      const job = runCompress(runLevel, bytes);
+      run.setCancel(job.cancel);
+      const response = await job.promise;
+      if (!response.ok) return run.fail(response.message, response.detail);
 
       const outcome = compressionOutcome(inputSize, response.bytes.byteLength);
 
-      // A file that came out no smaller is not offered: the original is the
-      // better copy, and downloading a rewrite of it helps nobody.
-      let url: string | null = null;
-      if (outcome.smaller) {
-        // The result occupies the whole transferred buffer; no copy needed.
-        const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-          type: "application/pdf",
-        });
-        url = URL.createObjectURL(blob);
-        resultUrlRef.current = url;
-      }
-
-      setResult({
-        url,
+      const described = {
         name: compressedFileName(file.name),
         outcome,
         level: runLevel,
         warnings: response.warnings,
-      });
-      if (outcome.smaller) requestFocus();
-      else focusNoGain();
+      };
+      // A file that came out no smaller is not offered: the original is the
+      // better copy, and downloading a rewrite of it helps nobody. The
+      // notice saying so is the result, and takes focus.
+      if (!outcome.smaller) {
+        if (run.isCurrent()) focusNoGain();
+        return run.finish({ url: null, ...described });
+      }
+      // The result occupies the whole transferred buffer; no copy needed.
+      run.succeed(
+        new Blob([response.bytes.buffer as ArrayBuffer], {
+          type: "application/pdf",
+        }),
+        (url) => ({ url, ...described }),
+      );
     } catch (e) {
-      if (attempt !== attemptRef.current) return;
-      setIsWorking(false);
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      run.fail(e instanceof Error ? e.message : "Could not read that file.");
     }
-  }, [file, focusNoGain, isWorking, level, resetOutput, requestFocus]);
+  }, [file, focusNoGain, isWorking, level, output]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -355,31 +295,13 @@ export default function PdfCompressTool() {
           </form>
 
           {result?.url && (
-            <div>
-              <ToolLabel>Compressed PDF</ToolLabel>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/25 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-mono text-sm text-foreground">
-                    {result.name}
-                  </span>
-                  <ToolMeta>
-                    {formatBytes(result.outcome.after)}
-                    {result.outcome.percent > 0 &&
-                      ` · ${result.outcome.percent}% smaller`}
-                  </ToolMeta>
-                </div>
-                <Button asChild>
-                  <a ref={resultRef} href={result.url} download={result.name}>
-                    <FontAwesomeIcon
-                      icon={faDownload}
-                      className="h-3 w-3"
-                      aria-hidden="true"
-                    />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            <ToolDownload
+              label="Compressed PDF"
+              href={result.url}
+              name={result.name}
+              meta={`${formatBytes(result.outcome.after)}${result.outcome.percent > 0 ? ` · ${result.outcome.percent}% smaller` : ""}`}
+              linkRef={resultRef}
+            />
           )}
         </ToolBody>
       </ToolCard>
