@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { errorMessage } from "@/lib/utils";
 import { useAttempt } from "./useAttempt";
@@ -33,8 +33,8 @@ const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
 /**
  * State for a paired encoder/decoder (Base64, Base32, Hex, URL): the input,
  * the direction, a text result derived as you type, and an optional file
- * result. Edits, Paste, a direction change, Swap and Clear abandon a file
- * still being read; a rejected oversized file leaves an accepted read alone.
+ * result. Edits, Paste, a direction change, a file setting change, Swap and
+ * Clear abandon a file still being read; a rejected oversized file leaves an accepted read alone.
  */
 export function useCodecTool({
   convert,
@@ -59,6 +59,14 @@ export function useCodecTool({
       return { error: errorMessage(error, "Failed to process") };
     }
   }, [input, mode, convert]);
+
+  // A setting that changes how files are encoded abandons a file still
+  // being read: its answer would otherwise clear the text and switch to
+  // Encode, then be hidden as the old setting's. A layout effect runs in the
+  // same commit as the change, before a read can resolve.
+  useLayoutEffect(() => {
+    if (encodeFile) source.invalidate();
+  }, [encodeFile, source]);
 
   // A setting that changes how files are encoded retires the file result.
   const currentFile = file?.encodeFile === encodeFile ? file : null;

@@ -24,7 +24,7 @@ import { type RunningServer, startProductionServer } from "./server";
  */
 function holdClipboard() {
   const control = { answer: null as ((text: string) => void) | null };
-  const reads = { hold: false, waiting: [] as (() => void)[] };
+  const reads = { hold: false, fail: false, waiting: [] as (() => void)[] };
   Object.assign(window, { __paste: control, __reads: reads });
   navigator.clipboard.readText = () =>
     new Promise((resolve) => {
@@ -34,7 +34,11 @@ function holdClipboard() {
     reads.hold
       ? new Promise((resolve, reject) => {
           reads.waiting.push(() => {
-            run().then(resolve, reject);
+            // With `fail` set when released, the read is refused instead.
+            (reads.fail
+              ? Promise.reject(new Error("read failed"))
+              : run()
+            ).then(resolve, reject);
           });
         })
       : run();
@@ -386,6 +390,59 @@ describe("paste guard", () => {
     expect(await decode.getAttribute("aria-checked")).toBe("true");
     expect(await page.inputValue("#base64-output")).toBe("");
   });
+
+  const settingTools: [string, string, () => Promise<void>][] = [
+    [
+      "/tools/encode/base64",
+      "base64",
+      async () => {
+        await page.click("#base64-alphabet-variant");
+        await page.getByRole("option", { name: "URL-safe" }).click();
+      },
+    ],
+    [
+      "/tools/encode/base32",
+      "base32",
+      () => page.getByRole("checkbox", { name: "Padding" }).click(),
+    ],
+    [
+      "/tools/encode/hex",
+      "hex",
+      () => page.getByRole("checkbox", { name: "Uppercase" }).click(),
+    ],
+  ];
+  for (const [route, id, changeSetting] of settingTools) {
+    for (const outcome of ["finishes", "fails"] as const) {
+      it(`${route}: a setting changed mid-upload drops the read when it ${outcome}`, async () => {
+        await open(route);
+        await page.fill(`#${id}-input`, "keep");
+        await expect.poll(() => page.inputValue(`#${id}-output`)).not.toBe("");
+        await holdReads(true);
+        await upload("x.bin", "\xff");
+        await changeSetting();
+        await page.evaluate((fail) => {
+          (window as unknown as { __reads: { fail: boolean } }).__reads.fail =
+            fail;
+        }, outcome === "fails");
+        await releaseReads();
+        await page.evaluate(() => {
+          (window as unknown as { __reads: { fail: boolean } }).__reads.fail =
+            false;
+        });
+        // The text and its output under the new setting are untouched.
+        expect(await page.inputValue(`#${id}-input`)).toBe("keep");
+        expect(await page.inputValue(`#${id}-output`)).not.toBe("");
+        expect(
+          await page
+            .getByRole("radio", { name: "Encode", exact: true })
+            .getAttribute("aria-checked"),
+        ).toBe("true");
+        expect(await page.getByText(/Failed to read|read failed/).count()).toBe(
+          0,
+        );
+      });
+    }
+  }
 
   it("respects the URL-safe variant for binary uploads", async () => {
     await open("/tools/encode/base64");
