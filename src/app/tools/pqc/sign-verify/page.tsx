@@ -9,8 +9,7 @@ import { faFileSignature } from "@fortawesome/free-solid-svg-icons/faFileSignatu
 import { faPenNib } from "@fortawesome/free-solid-svg-icons/faPenNib";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -48,6 +47,7 @@ import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { useWorkerRun } from "@/hooks/useWorkerRun";
 import {
   decodeSignatureInput,
@@ -690,37 +690,6 @@ export default function PqcSignVerifyPage() {
     if (algorithm.family !== family) changeAlgorithm(DEFAULTS[family]);
   };
 
-  // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Drop the private key, a private key
-  // pasted into the public key field by mistake, any work in flight and
-  // the announcement before the page is frozen.
-  const leaveRef = useRef({ publicKeyText, publicKeyStatus });
-  const cancelPastesRef = useRef(cancelPastes);
-  useEffect(() => {
-    leaveRef.current = { publicKeyText, publicKeyStatus };
-    cancelPastesRef.current = cancelPastes;
-  }, [publicKeyText, publicKeyStatus, cancelPastes]);
-  useEffect(() => {
-    const onPageHide = () => {
-      cancelPastesRef.current();
-      cancelWork();
-      const misplaced =
-        leaveRef.current.publicKeyStatus.state === "invalid" &&
-        leaveRef.current.publicKeyStatus.privateKeyHere === true;
-      flushSync(() => {
-        announce("");
-        setSecretKeyText("");
-        setSecretKeyIsSample(false);
-        setSampleKeyRevealed(false);
-        if (misplaced) setPublicKeyText("");
-        setVerdict(null);
-        setRunError(null);
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [announce, cancelWork]);
-
   const shownError =
     runError && runError.inputKey === inputKey ? runError.message : null;
   const signedCurrent = signed !== null && signed.inputKey === signKey;
@@ -817,6 +786,25 @@ export default function PqcSignVerifyPage() {
       )}
     </section>
   );
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Drop the private key, a private key pasted into the public key field
+  // by mistake, any work in flight and the announcement before the page is frozen, so
+  // Back shows an empty tool.
+  useWipeOnPageHide(() => {
+    cancelPastes();
+    cancelWork();
+    const misplaced =
+      publicKeyStatus.state === "invalid" &&
+      publicKeyStatus.privateKeyHere === true;
+    announce("");
+    setSecretKeyText("");
+    setSecretKeyIsSample(false);
+    setSampleKeyRevealed(false);
+    if (misplaced) setPublicKeyText("");
+    setVerdict(null);
+    setRunError(null);
+  });
 
   return (
     <ToolPage>

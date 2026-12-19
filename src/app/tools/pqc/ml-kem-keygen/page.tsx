@@ -8,7 +8,6 @@ import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -35,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   encodeMlKemKey,
   formatDurationMs,
@@ -114,29 +114,6 @@ export default function MlKemKeyGenerator() {
   }, []);
   useEffect(() => revokeDownloads, [revokeDownloads]);
 
-  // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Wipe and drop the keys, and the
-  // announcement of them, before the page is frozen, synchronously, so Back
-  // shows an empty tool.
-  const generatedRef = useRef(generated);
-  useEffect(() => {
-    generatedRef.current = generated;
-  }, [generated]);
-  useEffect(() => {
-    const onPageHide = () => {
-      const current = generatedRef.current;
-      if (current) wipeMlKemKeyPair(current.keyPair);
-      revokeDownloads();
-      flushSync(() => {
-        announce("");
-        setGenerated(null);
-        setRevealed(false);
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [announce, revokeDownloads]);
-
   const publicKeyText = useMemo(
     () => (keyPair ? encodeMlKemKey(keyPair.publicKey, encoding) : ""),
     [keyPair, encoding],
@@ -198,6 +175,17 @@ export default function MlKemKeyGenerator() {
       }, 1000),
     );
   }, [encoding, generated]);
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe and drop the keys, and the announcement of them, before the page is frozen, so
+  // Back shows an empty tool.
+  useWipeOnPageHide(() => {
+    if (generated) wipeMlKemKeyPair(generated.keyPair);
+    revokeDownloads();
+    announce("");
+    setGenerated(null);
+    setRevealed(false);
+  });
 
   return (
     <ToolPage>

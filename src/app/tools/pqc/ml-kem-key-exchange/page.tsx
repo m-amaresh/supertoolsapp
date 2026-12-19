@@ -14,7 +14,6 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -41,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   byteCount,
   decapsulateMlKem,
@@ -177,28 +177,6 @@ export default function MlKemKeyExchangePage() {
     setError(null);
     setLimitError(false);
   }, []);
-
-  // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Wipe and drop the exchange, and the
-  // announcement of it, before the page is frozen.
-  const stateRef = useRef({ aliceKeys, bob, aliceResult });
-  useEffect(() => {
-    stateRef.current = { aliceKeys, bob, aliceResult };
-  }, [aliceKeys, bob, aliceResult]);
-  useEffect(() => {
-    const onPageHide = () => {
-      const current = stateRef.current;
-      if (current.aliceKeys) wipeMlKemKeyPair(current.aliceKeys.keyPair);
-      current.bob?.sharedSecret.fill(0);
-      current.aliceResult?.sharedSecret.fill(0);
-      flushSync(() => {
-        announce("");
-        resetAll();
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [announce, resetAll]);
 
   const bobCipherText = useMemo(
     () => (bob ? encodeMlKemKey(bob.cipherText, encoding) : ""),
@@ -413,6 +391,17 @@ export default function MlKemKeyExchangePage() {
     aliceKeys && revealPrivateKey
       ? encodeMlKemKey(aliceKeys.keyPair.secretKey, encoding)
       : "";
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe and drop the exchange, and the announcement of it, before the page is frozen, so
+  // Back shows an empty tool.
+  useWipeOnPageHide(() => {
+    if (aliceKeys) wipeMlKemKeyPair(aliceKeys.keyPair);
+    bob?.sharedSecret.fill(0);
+    aliceResult?.sharedSecret.fill(0);
+    announce("");
+    resetAll();
+  });
 
   return (
     <ToolPage>

@@ -2,7 +2,6 @@
 
 import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { ToolbarGroup, ToolbarSelect } from "@/components/Toolbar";
@@ -23,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { toolName } from "@/lib/tools";
 import {
   DEFAULT_TOTP,
@@ -225,18 +225,12 @@ export default function TotpGenerator() {
   // cache, where unmount never runs. Drop the secret, its codes and their
   // announcement before the page is frozen, synchronously, so Back shows an
   // empty field. The settings are the user's and stay.
-  useEffect(() => {
-    const onPageHide = () => {
-      cancelPaste();
-      keyRef.current?.fill(0);
-      flushSync(() => {
-        setInput("");
-        setComputed(null);
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [cancelPaste]);
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    keyRef.current?.fill(0);
+    setInput("");
+    setComputed(null);
+  });
 
   // Only the field: the options are the user's, even when a link set them.
   const clear = useCallback(() => setInput(""), []);

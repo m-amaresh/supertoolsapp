@@ -8,7 +8,6 @@ import { faSignature } from "@fortawesome/free-solid-svg-icons/faSignature";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -39,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { useWorkerRun } from "@/hooks/useWorkerRun";
 import {
   SIGNATURE_ALGORITHMS,
@@ -137,29 +137,6 @@ export default function SignatureKeyGenerator() {
     pending.clear();
   }, []);
   useEffect(() => revokeDownloads, [revokeDownloads]);
-
-  // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Wipe and drop the keys, and the
-  // announcement of them, before the page is frozen.
-  const generatedRef = useRef(generated);
-  useEffect(() => {
-    generatedRef.current = generated;
-  }, [generated]);
-  useEffect(() => {
-    const onPageHide = () => {
-      const current = generatedRef.current;
-      if (current) wipeSignatureKeyPair(current.keyPair);
-      revokeDownloads();
-      cancelGeneration();
-      flushSync(() => {
-        announce("");
-        setGenerated(null);
-        setRevealed(false);
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [announce, cancelGeneration, revokeDownloads]);
 
   const publicKeyText = useMemo(
     () => (keyPair ? encodePqcBytes(keyPair.publicKey, encoding) : ""),
@@ -273,6 +250,19 @@ export default function SignatureKeyGenerator() {
     selected.family === "ML-DSA"
       ? `FIPS 204, NIST security category ${selected.securityCategory}. Signatures are ${byteCount(selected.signatureBytes)}.`
       : `FIPS 205, NIST security category ${selected.securityCategory}. Signatures are ${byteCount(selected.signatureBytes)}${selected.variant === "small" ? "; small sets take a moment to generate and to sign" : ""}.`;
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe and drop the keys, stop a generation in flight and drop the
+  // announcement, before the page is frozen, so
+  // Back shows an empty tool.
+  useWipeOnPageHide(() => {
+    if (generated) wipeSignatureKeyPair(generated.keyPair);
+    revokeDownloads();
+    cancelGeneration();
+    announce("");
+    setGenerated(null);
+    setRevealed(false);
+  });
 
   return (
     <ToolPage>

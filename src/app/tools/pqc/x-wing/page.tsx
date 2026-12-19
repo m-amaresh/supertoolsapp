@@ -9,7 +9,6 @@ import { faLockOpen } from "@fortawesome/free-solid-svg-icons/faLockOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
@@ -39,6 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   byteCount,
   encodePqcBytes,
@@ -235,57 +235,6 @@ export default function XWingPage() {
     };
   }, [decapsulated]);
 
-  // Leaving for another document can keep this one in the back/forward
-  // cache, where unmount never runs. Wipe the secrets and drop them, and the
-  // private key text, before the page is frozen, so Back shows none of them.
-  // A paste still waiting on the clipboard is cancelled, so it cannot land
-  // after Back, and the last announcement goes with the result it described.
-  // A private key pasted into the public key or ciphertext field by
-  // mistake goes too.
-  const secretsRef = useRef({
-    encapsulated,
-    decapsulated,
-    publicKeyText,
-    cipherTextInput,
-  });
-  const cancelPastesRef = useRef(() => {});
-  useEffect(() => {
-    secretsRef.current = {
-      encapsulated,
-      decapsulated,
-      publicKeyText,
-      cipherTextInput,
-    };
-  }, [encapsulated, decapsulated, publicKeyText, cipherTextInput]);
-  useEffect(() => {
-    const onPageHide = () => {
-      const current = secretsRef.current;
-      current.encapsulated?.sharedSecret.fill(0);
-      current.decapsulated?.sharedSecret.fill(0);
-      cancelPastesRef.current();
-      const misplacedPublic = looksLikeXWingPrivateKey(current.publicKeyText);
-      const misplacedCipherText = Boolean(
-        current.cipherTextInput &&
-          looksLikeXWingPrivateKey(current.cipherTextInput),
-      );
-      flushSync(() => {
-        announce("");
-        setSecretKeyText("");
-        setSecretKeyIsSample(false);
-        setSampleKeyRevealed(false);
-        if (misplacedPublic) setPublicKeyText("");
-        if (misplacedCipherText) setCipherTextInput("");
-        setEncapsulated(null);
-        setDecapsulated(null);
-        setRevealSent(false);
-        setRevealReceived(false);
-        setRunError(null);
-      });
-    };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
-  }, [announce]);
-
   const publicKeyStatus = useMemo(
     () => inspectXWing("publicKey", publicKeyText),
     [publicKeyText],
@@ -475,9 +424,6 @@ export default function XWingPage() {
     pasteSecret.cancel();
     pasteCipherText.cancel();
   }, [pastePublic.cancel, pasteSecret.cancel, pasteCipherText.cancel]);
-  useEffect(() => {
-    cancelPastesRef.current = cancelPastes;
-  }, [cancelPastes]);
 
   const changeMode = (next: Mode) => {
     cancelPastes();
@@ -540,6 +486,32 @@ export default function XWingPage() {
       </section>
     );
   };
+
+  // Leaving for another document can keep this one in the back/forward
+  // cache, where unmount never runs. Wipe and drop the secrets and the private key text, cancel a paste
+  // still waiting on the clipboard, drop the last announcement, and empty
+  // a field holding a private key pasted there by mistake, before the page is frozen, so
+  // Back shows an empty tool.
+  useWipeOnPageHide(() => {
+    encapsulated?.sharedSecret.fill(0);
+    decapsulated?.sharedSecret.fill(0);
+    cancelPastes();
+    const misplacedPublic = looksLikeXWingPrivateKey(publicKeyText);
+    const misplacedCipherText = Boolean(
+      cipherTextInput && looksLikeXWingPrivateKey(cipherTextInput),
+    );
+    announce("");
+    setSecretKeyText("");
+    setSecretKeyIsSample(false);
+    setSampleKeyRevealed(false);
+    if (misplacedPublic) setPublicKeyText("");
+    if (misplacedCipherText) setCipherTextInput("");
+    setEncapsulated(null);
+    setDecapsulated(null);
+    setRevealSent(false);
+    setRevealReceived(false);
+    setRunError(null);
+  });
 
   return (
     <ToolPage>
