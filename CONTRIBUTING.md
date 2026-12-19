@@ -1,15 +1,12 @@
 # Contributing to SuperTools
 
-SuperTools is intentionally opinionated. The product is small, but the
-standards are not: tools should feel trustworthy, predictable and safe to use
-with sensitive data.
+What a change needs before it is merged. Tools should feel trustworthy,
+predictable and safe to use with sensitive data.
 
 ## Before You Start
 
 Read the [Agent Guide](docs/agent-guide.md). It applies to people as much as
-to agents: the ground rules, the checklist for adding a tool, the tool page
-layout and interaction rules, the design system, and the definition of done.
-Setup is in [Getting Started](docs/getting-started.md).
+to agents. Setup is in [Getting Started](docs/getting-started.md).
 
 The short version:
 
@@ -20,32 +17,20 @@ The short version:
 - Make no privacy, security or crypto claim the code does not support
 - Never use `dangerouslySetInnerHTML` or raw HTML injection
 - Update the docs in the same change when behaviour changes
-- When adding tools, leave the existing code alone: change only the files in
-  the guide's §3.0 and ask before touching the locked core
+- When adding tools, change only the files in the guide's §3.0 and ask
+  before touching the locked core
 
 ## Before Opening a Pull Request
 
-```bash
-pnpm lint
-pnpm test:run
-pnpm typecheck
-pnpm build
-pnpm test:e2e
-```
-
-All five must pass. `test:e2e` needs the build from the step before it.
+Run the checks in [Getting Started](docs/getting-started.md#required-validation),
+and the browser tests the change affects
+([Agent Guide §3.10](docs/agent-guide.md#310-validate)).
 
 ## Pull Requests
 
-Keep descriptions concrete:
-
-- What changed
-- Why it changed
-- Risks or tradeoffs
-- How you validated it
-
-If a change touches privacy, SEO, security or cryptography, call that out
-explicitly.
+Keep descriptions concrete: what changed, why, the risks or tradeoffs, and
+how you validated it. Call out any change that touches privacy, SEO, security
+or cryptography.
 
 ## Security Issues
 

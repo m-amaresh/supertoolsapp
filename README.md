@@ -27,20 +27,13 @@ pnpm install
 pnpm dev        # http://localhost:3100
 ```
 
-Commands, environment variables and CI: [Getting Started](docs/getting-started.md).
+Commands, environment variables and CI are in [Getting Started](docs/getting-started.md).
 
 ## Documentation
 
-| Doc                                                | Read it for                                                       |
-| -------------------------------------------------- | ----------------------------------------------------------------- |
-| [Agent Guide](docs/agent-guide.md)                 | **Adding a tool, refactoring or changing UI** — the binding rules |
-| [Getting Started](docs/getting-started.md)         | Setup, commands, stack, environment variables, CI                 |
-| [Architecture](docs/architecture.md)               | Why the site is built this way: UI rules, PDF/WASM design         |
-| [Technical Reference](docs/technical-reference.md) | Hooks API, SEO system, testing strategy                           |
-| [Privacy](docs/privacy.md)                         | What stays in the browser, consent, GA4 launch checks             |
-| [Tool Catalog](docs/tool-catalog.md)               | Route inventory and product direction                             |
-
-Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+Start with the [documentation index](docs/README.md). Anyone changing the code
+reads the [Agent Guide](docs/agent-guide.md) first; pull requests follow
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Author
 
