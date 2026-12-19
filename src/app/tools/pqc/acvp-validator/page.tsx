@@ -6,7 +6,7 @@ import { faListCheck } from "@fortawesome/free-solid-svg-icons/faListCheck";
 import { faStop } from "@fortawesome/free-solid-svg-icons/faStop";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWorkerRun } from "@/hooks/useWorkerRun";
 import {
   type AcvpReport,
   acvpSample,
@@ -41,7 +42,7 @@ import {
 import { NOBLE_POST_QUANTUM_VERSION } from "@/lib/pqc-encoding";
 import { formatBytes } from "@/lib/qpdf";
 import { toolName } from "@/lib/tools";
-import type { ValidateResponse } from "./validate.worker";
+import type { ValidateRequest, ValidateResponse } from "./validate.worker";
 
 const TOOL_PATH = "/tools/pqc/acvp-validator";
 
@@ -101,16 +102,15 @@ export default function AcvpValidator() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reportRef, focusReport] = useFocusResult<HTMLElement>();
-  const workerRef = useRef<Worker | null>(null);
+  // One worker per run, ended when replaced, stopped or unmounted.
+  const { start: startWorker, cancel: cancelWorker } = useWorkerRun();
   const readAttempt = useAttempt();
 
   const stop = useCallback(() => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    cancelWorker();
     setRunning(false);
     setProgress(null);
-  }, []);
-  useEffect(() => stop, [stop]);
+  }, [cancelWorker]);
 
   // A new or removed file makes an earlier report stale: it goes.
   const setFile = useCallback(
@@ -155,59 +155,41 @@ export default function AcvpValidator() {
     setReport(null);
     announce("");
     setRunning(true);
-    const failed = () => {
-      stop();
-      setError("The validator failed to start in this browser.");
-    };
-    // Construction itself can throw (a blocked or unsupported worker),
-    // before any error handler exists.
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./validate.worker.ts", import.meta.url));
-    } catch {
-      failed();
-      return;
-    }
-    workerRef.current = worker;
-    worker.onmessage = (event: MessageEvent<ValidateResponse>) => {
-      if (workerRef.current !== worker) {
-        worker.terminate();
-        return;
-      }
-      const message = event.data;
-      if (message.type === "progress") {
-        setProgress({ done: message.done, total: message.total });
-        return;
-      }
-      worker.terminate();
-      workerRef.current = null;
-      setRunning(false);
-      setProgress(null);
-      if (message.type === "error") {
-        setError(message.message);
-        return;
-      }
-      setReport({ report: message.report, text: message.text });
-      focusReport();
-      const { counts, total } = message.report;
-      announce(
-        `Checked ${total} cases: ${counts.pass + counts.verified} passed, ${counts.fail} failed, ${counts.missing} missing, ${counts["not-checked"]} not checked.`,
-      );
-    };
-    worker.onerror = () => {
-      if (workerRef.current !== worker) return;
-      failed();
-    };
-    try {
-      worker.postMessage({
+    startWorker<ValidateRequest, ValidateResponse>(
+      () => new Worker(new URL("./validate.worker.ts", import.meta.url)),
+      {
         results: files.results.text,
         expected: files.expected.text,
         prompt: files.prompt?.text ?? null,
-      });
-    } catch {
-      failed();
-    }
-  }, [announce, files, focusReport, stop]);
+      },
+      [],
+      {
+        onMessage: (message) => {
+          if (message.type === "progress") {
+            setProgress({ done: message.done, total: message.total });
+            return "continue";
+          }
+          setRunning(false);
+          setProgress(null);
+          if (message.type === "error") {
+            setError(message.message);
+            return undefined;
+          }
+          setReport({ report: message.report, text: message.text });
+          focusReport();
+          const { counts, total } = message.report;
+          announce(
+            `Checked ${total} cases: ${counts.pass + counts.verified} passed, ${counts.fail} failed, ${counts.missing} missing, ${counts["not-checked"]} not checked.`,
+          );
+          return undefined;
+        },
+        onFailure: () => {
+          stop();
+          setError("The validator failed to start in this browser.");
+        },
+      },
+    );
+  }, [announce, files, focusReport, startWorker, stop]);
 
   useRunShortcut(validate);
 

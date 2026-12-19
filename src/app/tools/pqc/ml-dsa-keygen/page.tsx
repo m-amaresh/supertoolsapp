@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWorkerRun } from "@/hooks/useWorkerRun";
 import {
   SIGNATURE_ALGORITHMS,
   type SignatureAlgorithm,
@@ -101,8 +102,8 @@ export default function SignatureKeyGenerator() {
   const [resultRef, focusResultOnNextRender] =
     useFocusResult<HTMLTextAreaElement>();
   const generateRef = useRef<HTMLButtonElement>(null);
-  // The worker of the request in flight, if any; one per request.
-  const workerRef = useRef<Worker | null>(null);
+  // One worker per request, ended when replaced, cancelled or unmounted.
+  const keygenWorker = useWorkerRun();
   // Blob URLs holding an exported private key, until they are revoked.
   const downloads = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
@@ -118,12 +119,11 @@ export default function SignatureKeyGenerator() {
   }, [keyPair]);
 
   // Stop a request in flight: its answer is no longer wanted.
+  const { cancel: cancelWorker, start: startWorker } = keygenWorker;
   const cancelGeneration = useCallback(() => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    cancelWorker();
     setGenerating(false);
-  }, []);
-  useEffect(() => cancelGeneration, [cancelGeneration]);
+  }, [cancelWorker]);
 
   // A Download link is revoked shortly after the click, and at once on
   // Clear both, a new pair or leaving, so no Blob URL holding a private key
@@ -177,71 +177,52 @@ export default function SignatureKeyGenerator() {
     setError(null);
     setGenerating(true);
     const algorithm = selected;
-    const failed = () => {
-      announce("");
-      setError("Key generation failed to start in this browser.");
-    };
-    // Construction itself can throw (a blocked or unsupported worker),
-    // before any error handler exists.
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./keygen.worker.ts", import.meta.url));
-    } catch {
-      setGenerating(false);
-      failed();
-      return;
-    }
-    workerRef.current = worker;
-    const finish = () => {
-      worker.terminate();
-      if (workerRef.current === worker) {
-        workerRef.current = null;
-        setGenerating(false);
-      }
-    };
-    worker.onmessage = (event: MessageEvent<KeygenResponse>) => {
-      const answer = event.data;
-      // An answer for a request that was replaced or cancelled is dropped.
-      if (workerRef.current !== worker) {
-        if (answer.ok) answer.secretKey.fill(0);
-        worker.terminate();
-        return;
-      }
-      finish();
-      if (!answer.ok) {
-        announce("");
-        setGenerated(null);
-        setError(answer.error);
-        return;
-      }
-      setGenerated({
-        algorithm,
-        keyPair: { publicKey: answer.publicKey, secretKey: answer.secretKey },
-        durationMs: answer.durationMs,
-      });
-      setRevealed(false);
-      focusResultOnNextRender();
-      announce(
-        `${algorithm.name} key pair generated in ${formatDurationMs(answer.durationMs)}.`,
-      );
-    };
-    worker.onerror = () => {
-      if (workerRef.current !== worker) return;
-      finish();
-      failed();
-    };
-    try {
-      worker.postMessage({ algorithm: algorithm.name });
-    } catch {
-      finish();
-      failed();
-    }
+    startWorker<{ algorithm: string }, KeygenResponse>(
+      () => new Worker(new URL("./keygen.worker.ts", import.meta.url)),
+      { algorithm: algorithm.name },
+      [],
+      {
+        onMessage: (answer) => {
+          setGenerating(false);
+          if (!answer.ok) {
+            announce("");
+            setGenerated(null);
+            setError(answer.error);
+            return;
+          }
+          setGenerated({
+            algorithm,
+            keyPair: {
+              publicKey: answer.publicKey,
+              secretKey: answer.secretKey,
+            },
+            durationMs: answer.durationMs,
+          });
+          setRevealed(false);
+          focusResultOnNextRender();
+          announce(
+            `${algorithm.name} key pair generated in ${formatDurationMs(answer.durationMs)}.`,
+          );
+          return undefined;
+        },
+        onFailure: () => {
+          setGenerating(false);
+          announce("");
+          setError("Key generation failed to start in this browser.");
+        },
+        // A pair for a request that was replaced or cancelled is zeroed.
+        onStale: (answer) => {
+          if (answer.ok) answer.secretKey.fill(0);
+        },
+      },
+    );
   }, [
     announce,
     cancelGeneration,
     focusResultOnNextRender,
     revokeDownloads,
     selected,
+    startWorker,
   ]);
 
   useRunShortcut(generate);

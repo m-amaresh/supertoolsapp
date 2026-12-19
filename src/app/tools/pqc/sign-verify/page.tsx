@@ -48,6 +48,7 @@ import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWorkerRun } from "@/hooks/useWorkerRun";
 import {
   decodeSignatureInput,
   encodeSignatureContext,
@@ -230,7 +231,9 @@ export default function PqcSignVerifyPage() {
   const [signatureRef, focusSignature] = useFocusResult<HTMLTextAreaElement>();
   const [verdictRef, focusVerdict] = useFocusResult<HTMLDivElement>();
   const secretKeyFieldRef = useRef<HTMLTextAreaElement>(null);
-  const workerRef = useRef<Worker | null>(null);
+  // One worker per request (sign, verify or a sample pair), ended when
+  // replaced, cancelled or unmounted.
+  const work = useWorkerRun();
   const signCount = useRef(0);
   const fileAttempt = useAttempt();
   // The signature file read, abandoned by an edit, Paste, or a mode,
@@ -258,12 +261,11 @@ export default function PqcSignVerifyPage() {
   }, []);
 
   // Stop a request in flight: its answer is no longer wanted.
+  const { cancel: cancelWorker, start: startWorkerRun } = work;
   const cancelWork = useCallback(() => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    cancelWorker();
     setBusy(null);
-  }, []);
-  useEffect(() => cancelWork, [cancelWork]);
+  }, [cancelWorker]);
 
   const secretKeyStatus = useMemo(
     () => inspect(algorithm, "secretKey", secretKeyText),
@@ -451,45 +453,25 @@ export default function PqcSignVerifyPage() {
       onAnswer: (answer: SignResponse) => void,
       key: string,
     ) => {
-      cancelWork();
       setBusy(request.op);
-      const failed = () =>
-        fail(key, "The signature worker failed to start in this browser.");
-      // Construction itself can throw (a blocked or unsupported worker),
-      // before any error handler exists.
-      let worker: Worker;
-      try {
-        worker = new Worker(new URL("./sign.worker.ts", import.meta.url));
-      } catch {
-        setBusy(null);
-        failed();
-        return;
-      }
-      workerRef.current = worker;
-      worker.onmessage = (event: MessageEvent<SignResponse>) => {
-        worker.terminate();
-        if (workerRef.current !== worker) return;
-        workerRef.current = null;
-        setBusy(null);
-        onAnswer(event.data);
-      };
-      worker.onerror = () => {
-        worker.terminate();
-        if (workerRef.current !== worker) return;
-        workerRef.current = null;
-        setBusy(null);
-        failed();
-      };
-      try {
-        worker.postMessage(request, transfer);
-      } catch {
-        worker.terminate();
-        workerRef.current = null;
-        setBusy(null);
-        failed();
-      }
+      startWorkerRun<SignRequest, SignResponse>(
+        () => new Worker(new URL("./sign.worker.ts", import.meta.url)),
+        request,
+        transfer,
+        {
+          onMessage: (answer) => {
+            setBusy(null);
+            onAnswer(answer);
+            return undefined;
+          },
+          onFailure: () => {
+            setBusy(null);
+            fail(key, "The signature worker failed to start in this browser.");
+          },
+        },
+      );
     },
-    [cancelWork, fail],
+    [fail, startWorkerRun],
   );
 
   const sign = useCallback(() => {
@@ -646,59 +628,50 @@ export default function PqcSignVerifyPage() {
     setRunError(null);
     setBusy("sample");
     const used = algorithm;
-    const failed = () =>
-      fail(inputKey, "Key generation failed to start in this browser.");
-    // Construction itself can throw (a blocked or unsupported worker),
-    // before any error handler exists.
-    let worker: Worker;
-    try {
-      worker = new Worker(
-        new URL("../ml-dsa-keygen/keygen.worker.ts", import.meta.url),
-      );
-    } catch {
-      setBusy(null);
-      failed();
-      return;
-    }
-    workerRef.current = worker;
-    worker.onmessage = (event: MessageEvent<KeygenResponse>) => {
-      worker.terminate();
-      const answer = event.data;
-      if (workerRef.current !== worker) {
-        if (answer.ok) answer.secretKey.fill(0);
-        return;
-      }
-      workerRef.current = null;
-      setBusy(null);
-      if (!answer.ok) {
-        fail(inputKey, answer.error);
-        return;
-      }
-      editField("pk", encodePqcBytes(answer.publicKey, encoding));
-      editField("sk", encodePqcBytes(answer.secretKey, encoding));
-      answer.secretKey.fill(0);
-      setSecretKeyIsSample(true);
-      setSampleKeyRevealed(false);
-      announce(
-        `New ${used.name} test key pair loaded. The private key is hidden until you reveal it; the public key is in Verify.`,
-      );
-    };
-    worker.onerror = () => {
-      worker.terminate();
-      if (workerRef.current !== worker) return;
-      workerRef.current = null;
-      setBusy(null);
-      failed();
-    };
-    try {
-      worker.postMessage({ algorithm: used.name });
-    } catch {
-      worker.terminate();
-      workerRef.current = null;
-      setBusy(null);
-      failed();
-    }
-  }, [algorithm, announce, cancelWork, editField, encoding, fail, inputKey]);
+    startWorkerRun<{ algorithm: string }, KeygenResponse>(
+      () =>
+        new Worker(
+          new URL("../ml-dsa-keygen/keygen.worker.ts", import.meta.url),
+        ),
+      { algorithm: used.name },
+      [],
+      {
+        onMessage: (answer) => {
+          setBusy(null);
+          if (!answer.ok) {
+            fail(inputKey, answer.error);
+            return undefined;
+          }
+          editField("pk", encodePqcBytes(answer.publicKey, encoding));
+          editField("sk", encodePqcBytes(answer.secretKey, encoding));
+          answer.secretKey.fill(0);
+          setSecretKeyIsSample(true);
+          setSampleKeyRevealed(false);
+          announce(
+            `New ${used.name} test key pair loaded. The private key is hidden until you reveal it; the public key is in Verify.`,
+          );
+          return undefined;
+        },
+        onFailure: () => {
+          setBusy(null);
+          fail(inputKey, "Key generation failed to start in this browser.");
+        },
+        // A pair for a request that was replaced or cancelled is zeroed.
+        onStale: (answer) => {
+          if (answer.ok) answer.secretKey.fill(0);
+        },
+      },
+    );
+  }, [
+    algorithm,
+    announce,
+    cancelWork,
+    editField,
+    encoding,
+    fail,
+    inputKey,
+    startWorkerRun,
+  ]);
 
   const changeMode = (next: Mode) => {
     cancelPastes();
