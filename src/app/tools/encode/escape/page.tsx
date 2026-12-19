@@ -199,21 +199,22 @@ export default function StringEscape() {
               )}
             </ToolFieldHeader>
 
-            {output ? (
+            <div className="relative">
               <Textarea
                 id="escape-output"
                 readOnly
                 value={output}
                 rows={8}
-                aria-label="Output text"
-                className="font-mono min-h-40 md:min-h-56 max-h-[32rem]"
+                tabIndex={output ? undefined : -1}
+                className="field-sizing-content font-mono min-h-40 md:min-h-56 max-h-[32rem]"
               />
-            ) : (
-              <ToolEmptyState icon={faShieldHalved}>
-                {direction === "escape" ? "Escaped" : "Unescaped"} output
-                appears here as you type
-              </ToolEmptyState>
-            )}
+              {!output && (
+                <ToolEmptyState icon={faShieldHalved} overlay>
+                  {direction === "escape" ? "Escaped" : "Unescaped"} output
+                  appears here as you type
+                </ToolEmptyState>
+              )}
+            </div>
           </ToolPane>
         </ToolSplitBody>
         <ToolLiveRegion message={announcement} />
