@@ -4,9 +4,8 @@ import { faStamp } from "@fortawesome/free-solid-svg-icons/faStamp";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
-import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
-import { ToolActions } from "@/components/tool/ToolFields";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -26,6 +25,7 @@ import {
   validateRequest,
   validateRequestMetadata,
 } from "@/lib/pdf-flatten";
+import { formatBytes } from "@/lib/qpdf";
 import { toolName } from "@/lib/tools";
 
 interface FlattenedResult {
@@ -190,10 +190,12 @@ export default function PdfFlattenTool() {
           </form>
 
           {result && (
-            <PdfDownloadRow
+            <ToolDownload
               label="Flattened PDF"
-              result={result}
-              resultRef={resultRef}
+              href={result.url}
+              name={result.name}
+              meta={formatBytes(result.size)}
+              linkRef={resultRef}
             />
           )}
         </ToolBody>

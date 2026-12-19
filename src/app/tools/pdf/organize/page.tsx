@@ -10,13 +10,13 @@ import { faTrashCan } from "@fortawesome/free-solid-svg-icons/faTrashCan";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
-import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPageCanvas } from "@/components/tool/PdfPageCanvas";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
 import {
   ToolAction,
   ToolActions,
+  ToolDownload,
   ToolFieldHeader,
 } from "@/components/tool/ToolFields";
 import {
@@ -429,10 +429,12 @@ export default function PdfOrganizeTool() {
           </form>
 
           {result && (
-            <PdfDownloadRow
+            <ToolDownload
               label="Organized PDF"
-              result={result}
-              resultRef={resultRef}
+              href={result.url}
+              name={result.name}
+              meta={formatBytes(result.size)}
+              linkRef={resultRef}
             />
           )}
         </ToolBody>

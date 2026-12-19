@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useCheckedPdf } from "@/hooks/useCheckedPdf";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
-import { useFocusResult } from "@/hooks/useRunShortcut";
+import { type PdfResultFile, usePdfResult } from "@/hooks/usePdfResult";
 import {
   MAX_STAMP_PAGES,
   readStampPages,
@@ -17,10 +17,7 @@ import {
 } from "@/lib/pdf-stamp";
 import type { TransformWording } from "@/lib/qpdf-transform";
 
-export interface StampedResult {
-  url: string;
-  name: string;
-  size: number;
+export interface StampedResult extends PdfResultFile {
   summary: string;
   warnings: string[];
 }
@@ -49,38 +46,10 @@ export function usePdfStamp(wording: TransformWording) {
   const { status, pageCount, documentRef } = usePdfDocument(previewFile, {
     onFailed: (message) => setLoadError(message),
   });
-  const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState("");
-  const [result, setResult] = useState<StampedResult | null>(null);
-
-  const [resultRef, requestFocus] = useFocusResult<HTMLAnchorElement>();
-  const resultUrlRef = useRef<string | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      attemptRef.current += 1;
-      cancelRef.current?.();
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-    };
-  }, []);
-
+  const output = usePdfResult<StampedResult>();
+  const { isWorking, error, errorDetail, result, resultRef } = output;
   /** Drop the result and any run in flight; call on every input change. */
-  const resetOutput = useCallback(() => {
-    attemptRef.current += 1;
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setIsWorking(false);
-    setError(null);
-    setErrorDetail("");
-    if (resultUrlRef.current) {
-      URL.revokeObjectURL(resultUrlRef.current);
-      resultUrlRef.current = null;
-    }
-    setResult(null);
-  }, []);
+  const resetOutput = output.reset;
 
   const selectFile = useCallback(
     (next: File | null) => {
@@ -96,20 +65,11 @@ export function usePdfStamp(wording: TransformWording) {
       const document = documentRef.current;
       const source = previewFile;
       if (!document || !source || isWorking) return;
-      resetOutput();
+      const attempt = output.begin();
       const invalidMetadata = validateRequestMetadata(source.size);
-      if (invalidMetadata) {
-        setError(invalidMetadata.message);
-        return;
-      }
-      const attempt = attemptRef.current;
-      const isCancelled = () => attempt !== attemptRef.current;
-      setIsWorking(true);
-      const fail = (message: string, detail = "") => {
-        setIsWorking(false);
-        setError(message);
-        setErrorDetail(detail);
-      };
+      if (invalidMetadata) return attempt.fail(invalidMetadata.message);
+      const isCancelled = () => !attempt.isCurrent();
+      const fail = attempt.fail;
       if (document.numPages > MAX_STAMP_PAGES) return fail(STAMP_LIMIT_MESSAGE);
       try {
         const bytes = new Uint8Array(await source.arrayBuffer());
@@ -119,7 +79,7 @@ export function usePdfStamp(wording: TransformWording) {
 
         // The worker takes the bytes it is given, so each run gets a copy.
         const read = readStampPages(bytes.slice(), wording);
-        cancelRef.current = read.cancel;
+        attempt.setCancel(read.cancel);
         const pages = await read.promise;
         if (isCancelled()) return;
         if (!pages.ok) return fail(pages.message, pages.detail);
@@ -132,10 +92,10 @@ export function usePdfStamp(wording: TransformWording) {
             // Cancelling ends the worker and settles this promise, so the
             // run returns at the isCancelled check below instead of waiting
             // for an answer that will never come.
-            cancelRef.current = () => {
+            attempt.setCancel(() => {
               layout.terminate();
               resolve({ ok: false, message: "" });
-            };
+            });
             layout.onmessage = (event: MessageEvent<StampPreparation>) =>
               resolve(event.data);
             layout.onerror = () =>
@@ -150,32 +110,26 @@ export function usePdfStamp(wording: TransformWording) {
         if (prepared.count !== document.numPages)
           return fail("The page count does not match the preview.");
         const job = runStamp(bytes, prepared.update, wording);
-        cancelRef.current = job.cancel;
+        attempt.setCancel(job.cancel);
         const response = await job.promise;
-        if (isCancelled()) return;
-        cancelRef.current = null;
         if (!response.ok) return fail(response.message, response.detail);
-        setIsWorking(false);
-        const blob = new Blob([response.bytes.buffer as ArrayBuffer], {
-          type: "application/pdf",
-        });
-        const url = URL.createObjectURL(blob);
-        resultUrlRef.current = url;
-        setResult({
-          url,
-          name: stampedFileName(source.name, plan.suffix),
-          size: blob.size,
-          summary: plan.summary(prepared.count),
-          warnings: response.warnings,
-        });
-        requestFocus();
+        attempt.succeed(
+          new Blob([response.bytes.buffer as ArrayBuffer], {
+            type: "application/pdf",
+          }),
+          (url, size) => ({
+            url,
+            name: stampedFileName(source.name, plan.suffix),
+            size,
+            summary: plan.summary(prepared.count),
+            warnings: response.warnings,
+          }),
+        );
       } catch (e) {
-        if (isCancelled()) return;
-        setIsWorking(false);
-        setError(e instanceof Error ? e.message : "Could not read that file.");
+        fail(e instanceof Error ? e.message : "Could not read that file.");
       }
     },
-    [documentRef, isWorking, previewFile, requestFocus, resetOutput, wording],
+    [documentRef, isWorking, output, previewFile, wording],
   );
 
   const shownError = error ?? loadError ?? checked.error;

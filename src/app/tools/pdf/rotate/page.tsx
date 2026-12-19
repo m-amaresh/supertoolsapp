@@ -5,11 +5,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
-import { PdfDownloadRow } from "@/components/tool/PdfDownloadRow";
 import { PdfFileField } from "@/components/tool/PdfFileField";
 import { PdfPagePreview } from "@/components/tool/PdfPagePreview";
 import { PdfViewerDialog } from "@/components/tool/PdfViewerDialog";
-import { ToolActions } from "@/components/tool/ToolFields";
+import { ToolActions, ToolDownload } from "@/components/tool/ToolFields";
 import {
   ToolBody,
   ToolCard,
@@ -39,6 +38,7 @@ import {
   validateRequestMetadata,
 } from "@/lib/pdf-rotate";
 import { summarizePages } from "@/lib/pdf-split";
+import { formatBytes } from "@/lib/qpdf";
 import { toolName } from "@/lib/tools";
 
 const WORDING = { verb: "rotate", noun: "Rotation" };
@@ -331,10 +331,12 @@ export default function PdfRotateTool() {
           </form>
 
           {result && (
-            <PdfDownloadRow
+            <ToolDownload
               label="Rotated PDF"
-              result={result}
-              resultRef={resultRef}
+              href={result.url}
+              name={result.name}
+              meta={formatBytes(result.size)}
+              linkRef={resultRef}
             />
           )}
         </ToolBody>
