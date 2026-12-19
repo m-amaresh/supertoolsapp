@@ -2,7 +2,6 @@
 
 import { faArrowsRotate } from "@fortawesome/free-solid-svg-icons/faArrowsRotate";
 import { faBolt } from "@fortawesome/free-solid-svg-icons/faBolt";
-import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faForward } from "@fortawesome/free-solid-svg-icons/faForward";
 import { faHandshake } from "@fortawesome/free-solid-svg-icons/faHandshake";
@@ -19,6 +18,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  RevealToggle,
   ToolAction,
   ToolActions,
   ToolEmptyState,
@@ -536,12 +536,11 @@ export default function MlKemKeyExchangePage() {
                     Stays with Alice ·{" "}
                     {byteCount(aliceKeys.keyPair.secretKey.length)}
                   </ToolMeta>
-                  <ToolAction
-                    icon={revealPrivateKey ? faEyeSlash : faEye}
-                    onClick={() => setRevealPrivateKey((current) => !current)}
-                  >
-                    {revealPrivateKey ? "Hide" : "Reveal"}
-                  </ToolAction>
+                  <RevealToggle
+                    revealed={revealPrivateKey}
+                    onToggle={setRevealPrivateKey}
+                    what="private key"
+                  />
                 </ToolFieldHeader>
                 {revealPrivateKey ? (
                   <Textarea

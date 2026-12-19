@@ -3,7 +3,6 @@
 import { faArrowsRotate } from "@fortawesome/free-solid-svg-icons/faArrowsRotate";
 import { faAtom } from "@fortawesome/free-solid-svg-icons/faAtom";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -13,6 +12,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  RevealToggle,
   ToolAction,
   ToolActions,
   ToolEmptyState,
@@ -300,12 +300,11 @@ export default function MlKemKeyGenerator() {
                   <ToolMeta>
                     Decapsulation key · {bytes(keyPair.secretKey.length)}
                   </ToolMeta>
-                  <ToolAction
-                    icon={revealed ? faEyeSlash : faEye}
-                    onClick={() => setRevealed((current) => !current)}
-                  >
-                    {revealed ? "Hide" : "Reveal"}
-                  </ToolAction>
+                  <RevealToggle
+                    revealed={revealed}
+                    onToggle={setRevealed}
+                    what="private key"
+                  />
                   <ToolAction icon={faDownload} onClick={downloadSecretKey}>
                     Download
                   </ToolAction>

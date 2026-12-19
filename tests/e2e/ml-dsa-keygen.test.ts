@@ -86,7 +86,7 @@ describe("ML-DSA & SLH-DSA key generator", () => {
     const before = await page.content();
     expect(await privateKey().count()).toBe(0);
 
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{8064}$/);
     expect(before.includes(secretHex.slice(200, 264))).toBe(false);
@@ -122,7 +122,7 @@ describe("ML-DSA & SLH-DSA key generator", () => {
     await expect.poll(() => publicKey().count()).toBe(1);
     const publicHex = await publicKey().inputValue();
     expect(publicHex).toMatch(/^[0-9a-f]{64}$/);
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{128}$/);
     const message = new TextEncoder().encode("hash-based");
@@ -136,7 +136,7 @@ describe("ML-DSA & SLH-DSA key generator", () => {
     await chooseSlh(/^SHAKE-256s/);
     await generate().click();
     await expect.poll(() => publicKey().count(), { timeout: 20_000 }).toBe(1);
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const publicHex = await publicKey().inputValue();
     const secretHex = await privateKey().inputValue();
     expect(publicHex).toHaveLength(128);
@@ -193,7 +193,7 @@ describe("ML-DSA & SLH-DSA key generator", () => {
   it("drops the keys and the announcement when the page is hidden for the back/forward cache", async () => {
     await generate().click();
     await expect.poll(() => publicKey().count()).toBe(1);
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
     const live = page.locator('[data-slot="card"] [aria-live="polite"]');
     await expect.poll(() => live.textContent()).toMatch(/key pair generated/);
@@ -212,7 +212,7 @@ describe("ML-DSA & SLH-DSA key generator", () => {
   it("never lets a key reach a request, the URL or storage", async () => {
     await generate().click();
     await expect.poll(() => publicKey().count()).toBe(1);
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const keys = [
       await publicKey().inputValue(),
       await privateKey().inputValue(),

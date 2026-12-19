@@ -68,7 +68,9 @@ src/components/
                                  ToolStatusStack, ToolBody, ToolSplitBody, ToolPane,
                                  ToolLiveRegion, ToolFootnote, ToolHint, ToolMeta …
   tool/ToolFields.tsx            ToolFieldHeader, ToolAction, UploadAction,
-                                 ToolActions, ToolEmptyState, ToolOutdatedNote, ToolValueRow
+                                 ToolActions, ToolEmptyState, ToolOutdatedNote, ToolValueRow,
+                                 ToolDownload, RevealToggle
+  tool/PdfFileField.tsx          The file field every single-PDF tool starts with
   tool/InputActions.tsx          The standard Paste/Clear (+ Upload, Load sample) set
   Toolbar.tsx                    ToolbarGroup, ToolbarSelect, ToolbarCheckbox,
                                  SegmentedControl
@@ -430,7 +432,9 @@ Reference implementations to copy from:
 - Heavy or untrusted computation (user regexes, WASM) goes in a Web Worker,
   created per attempt and terminated when it answers (`useWorkerRun`).
 - A tool holding a secret clears it on `pagehide` with `useWipeOnPageHide`, so
-  a page kept for Back shows none of it.
+  a page kept for Back shows none of it. A secret kept off the page until asked
+  for is shown with `RevealToggle`, whose accessible name says what it reveals
+  ("Reveal private key").
 - Blob URLs for downloads are revoked on Clear and unmount.
 
 ### 4.3 Files and PDFs

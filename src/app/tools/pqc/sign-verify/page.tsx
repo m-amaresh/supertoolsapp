@@ -2,7 +2,6 @@
 
 import { faDice } from "@fortawesome/free-solid-svg-icons/faDice";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faFile } from "@fortawesome/free-solid-svg-icons/faFile";
 import { faFileSignature } from "@fortawesome/free-solid-svg-icons/faFileSignature";
@@ -21,6 +20,7 @@ import {
 import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  RevealToggle,
   ToolAction,
   ToolActions,
   ToolEmptyState,
@@ -958,17 +958,11 @@ export default function PqcSignVerifyPage() {
                 htmlFor={secretKeyHidden ? undefined : "sig-private-key"}
               >
                 {secretKeyIsSample && (
-                  <ToolAction
-                    icon={sampleKeyRevealed ? faEyeSlash : faEye}
-                    onClick={() => setSampleKeyRevealed((current) => !current)}
-                    aria-label={
-                      sampleKeyRevealed
-                        ? "Hide private key"
-                        : "Reveal private key"
-                    }
-                  >
-                    {sampleKeyRevealed ? "Hide" : "Reveal"}
-                  </ToolAction>
+                  <RevealToggle
+                    revealed={sampleKeyRevealed}
+                    onToggle={setSampleKeyRevealed}
+                    what="private key"
+                  />
                 )}
                 <InputActions
                   onPaste={pasteSecret.paste}

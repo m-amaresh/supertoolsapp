@@ -74,7 +74,7 @@ describe("ML-KEM key exchange simulator", () => {
   const live = () => page.locator('[data-slot="card"] [aria-live="polite"]');
 
   async function revealPrivateKey() {
-    await action("Reveal").click();
+    await action("Reveal private key").click();
     return value("kex-private-key");
   }
 

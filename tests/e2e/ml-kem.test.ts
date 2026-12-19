@@ -73,9 +73,9 @@ describe("ML-KEM key generator", () => {
     await generate().click();
     await expect.poll(() => publicKey().count()).toBe(1);
     const publicHex = await publicKey().inputValue();
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
-    await button("Hide").click();
+    await button("Hide private key").click();
     return { publicHex, secretHex };
   }
 
@@ -98,7 +98,7 @@ describe("ML-KEM key generator", () => {
     const before = await page.content();
     expect(await privateKey().count()).toBe(0);
 
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{4800}$/);
     expect(leaked(before, secretHex)).toBe(false);
@@ -111,7 +111,7 @@ describe("ML-KEM key generator", () => {
     const { cipherText, sharedSecret } = ml_kem768.encapsulate(pk);
     expect(ml_kem768.decapsulate(cipherText, sk)).toEqual(sharedSecret);
 
-    await button("Hide").click();
+    await button("Hide private key").click();
     expect(await privateKey().count()).toBe(0);
     expect(leaked(await page.content(), secretHex)).toBe(false);
 
@@ -194,11 +194,11 @@ describe("ML-KEM key generator", () => {
 
   it("regenerates a different pair and hides the new private key", async () => {
     const { publicHex } = await generatePair();
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     await generate().click();
     await expect.poll(() => publicKey().inputValue()).not.toBe(publicHex);
     expect(await privateKey().count()).toBe(0);
-    expect(await button("Reveal").count()).toBe(1);
+    expect(await button("Reveal private key").count()).toBe(1);
   });
 
   it("switches parameter set without relabelling the pair on screen", async () => {
@@ -223,7 +223,7 @@ describe("ML-KEM key generator", () => {
 
     const publicHex = await publicKey().inputValue();
     expect(publicHex).toMatch(/^[0-9a-f]{3136}$/);
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const secretHex = await privateKey().inputValue();
     expect(secretHex).toMatch(/^[0-9a-f]{6336}$/);
     const { cipherText, sharedSecret } = ml_kem1024.encapsulate(
@@ -340,7 +340,7 @@ describe("ML-KEM key generator", () => {
 
   it("drops the keys when the page is hidden for the back/forward cache", async () => {
     const { secretHex } = await generatePair();
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     const live = page.locator('[data-slot="card"] [aria-live="polite"]');
     await expect.poll(() => live.textContent()).toMatch(/key pair generated/);
     // What a browser does before freezing the page for Back. This page stays
@@ -360,12 +360,12 @@ describe("ML-KEM key generator", () => {
     // No field may come back holding the private key (WebKit restores form
     // fields into a reloaded page), and the announcement goes with the keys.
     const again = await generatePair();
-    await button("Reveal").click();
+    await button("Reveal private key").click();
     await page.goto(`${server.baseUrl}/about`, { waitUntil: "networkidle" });
     await page.goBack({ waitUntil: "networkidle" });
     expect(new URL(page.url()).pathname).toBe(ROUTE);
     expect(await publicKey().count()).toBe(0);
-    expect(await button("Reveal").count()).toBe(0);
+    expect(await button("Reveal private key").count()).toBe(0);
     const values = await page.evaluate(() =>
       [...document.querySelectorAll("textarea")].map((t) => t.value),
     );

@@ -2,6 +2,8 @@
 
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
+import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
+import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons/faTriangleExclamation";
 import { faUpload } from "@fortawesome/free-solid-svg-icons/faUpload";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -112,6 +114,37 @@ export function ToolAction({ icon, children, ...props }: ToolActionProps) {
       <FontAwesomeIcon icon={icon} aria-hidden="true" />
       {children}
     </Button>
+  );
+}
+
+interface RevealToggleProps {
+  revealed: boolean;
+  onToggle: (revealed: boolean) => void;
+  /** What it shows, for its name: "private key", "shared secret". */
+  what: string;
+  ref?: React.Ref<HTMLButtonElement>;
+}
+
+/**
+ * The Reveal / Hide action for a secret kept off the page until asked for.
+ * It reads "Reveal" or "Hide"; its accessible name says what it shows,
+ * "Reveal private key", which matters where a page has several.
+ */
+export function RevealToggle({
+  revealed,
+  onToggle,
+  what,
+  ref,
+}: RevealToggleProps) {
+  return (
+    <ToolAction
+      ref={ref}
+      icon={revealed ? faEyeSlash : faEye}
+      onClick={() => onToggle(!revealed)}
+      aria-label={`${revealed ? "Hide" : "Reveal"} ${what}`}
+    >
+      {revealed ? "Hide" : "Reveal"}
+    </ToolAction>
   );
 }
 

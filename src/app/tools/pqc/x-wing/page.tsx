@@ -2,7 +2,6 @@
 
 import { faBoxOpen } from "@fortawesome/free-solid-svg-icons/faBoxOpen";
 import { faDice } from "@fortawesome/free-solid-svg-icons/faDice";
-import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
 import { faLockOpen } from "@fortawesome/free-solid-svg-icons/faLockOpen";
@@ -15,6 +14,7 @@ import { SegmentedControl, ToolbarGroup } from "@/components/Toolbar";
 import { InputActions } from "@/components/tool/InputActions";
 import { RunShortcutHint } from "@/components/tool/RunShortcutHint";
 import {
+  RevealToggle,
   ToolAction,
   ToolActions,
   ToolEmptyState,
@@ -406,7 +406,7 @@ export default function XWingPage() {
   const sharedSecretSection = (
     which: "sent" | "received",
     revealed: boolean,
-    setRevealed: (update: (current: boolean) => boolean) => void,
+    setRevealed: (revealed: boolean) => void,
     text: string,
     meta: string,
     ref?: React.Ref<HTMLButtonElement>,
@@ -419,16 +419,12 @@ export default function XWingPage() {
           htmlFor={revealed ? id : undefined}
         >
           <ToolMeta>{meta}</ToolMeta>
-          <ToolAction
+          <RevealToggle
             ref={ref}
-            icon={revealed ? faEyeSlash : faEye}
-            onClick={() => setRevealed((current) => !current)}
-            aria-label={
-              revealed ? "Hide shared secret" : "Reveal shared secret"
-            }
-          >
-            {revealed ? "Hide" : "Reveal"}
-          </ToolAction>
+            revealed={revealed}
+            onToggle={setRevealed}
+            what="shared secret"
+          />
           {revealed && <CopyButton text={text} />}
         </ToolFieldHeader>
         {revealed ? (
@@ -590,19 +586,11 @@ export default function XWingPage() {
                   }
                 >
                   {secretKeyIsSample && (
-                    <ToolAction
-                      icon={sampleKeyRevealed ? faEyeSlash : faEye}
-                      onClick={() =>
-                        setSampleKeyRevealed((current) => !current)
-                      }
-                      aria-label={
-                        sampleKeyRevealed
-                          ? "Hide private key"
-                          : "Reveal private key"
-                      }
-                    >
-                      {sampleKeyRevealed ? "Hide" : "Reveal"}
-                    </ToolAction>
+                    <RevealToggle
+                      revealed={sampleKeyRevealed}
+                      onToggle={setSampleKeyRevealed}
+                      what="private key"
+                    />
                   )}
                   <InputActions
                     onPaste={pasteSecret.paste}
