@@ -653,6 +653,17 @@ describe("parsePageRange: bounded work", () => {
     expect(!result.ok && result.message).toMatch(/lists more than/);
   });
 
+  it("applies many exclusions in one pass over the group", () => {
+    // 20,000 exclusions of page 1 used to filter all 50,000 pages each
+    // time: a billion steps, within the page budget.
+    const spec = `1-z${",x1".repeat(20_000)}`;
+    const started = performance.now();
+    const result = parsePageRange(spec, 50_000);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(result.ok && result.pages.length).toBe(49_999);
+    expect(result.ok && result.pages[0]).toBe(2);
+  });
+
   it("still takes every page of a very long document", () => {
     const result = parsePageRange("1-z", 150_000);
     expect(result.ok && result.pages.length).toBe(150_000);

@@ -157,6 +157,14 @@ export function parsePageRange(
   const selected: number[] = [];
   // Pages of the latest inclusion, which any following exclusions trim.
   let group: number[] = [];
+  const excluded = new Set<number>();
+  const closeGroup = () => {
+    appendPages(
+      selected,
+      excluded.size ? group.filter((page) => !excluded.has(page)) : group,
+    );
+    excluded.clear();
+  };
   // Each term is sized before it is expanded, so the work stays bounded.
   // A pass over the whole document ("1-z") always fits, with room to spare.
   const budget = totalPages + MAX_RANGE_PAGES;
@@ -192,15 +200,17 @@ export function parsePageRange(
     const resolved = resolveTerm(body, totalPages);
     if (!resolved.ok) return fail("bad-range", resolved.message);
 
+    // A group's exclusions are gathered and applied once, when the group
+    // closes: filtering the group again for every exclusion made thousands
+    // of them on a long document slow, outside the page budget.
     if (isExclusion) {
-      const drop = new Set(resolved.pages);
-      group = group.filter((page) => !drop.has(page));
+      for (const page of resolved.pages) excluded.add(page);
     } else {
-      appendPages(selected, group);
+      closeGroup();
       group = resolved.pages;
     }
   }
-  appendPages(selected, group);
+  closeGroup();
 
   if (selected.length === 0) {
     return fail(
