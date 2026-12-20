@@ -324,6 +324,13 @@ function requiredOutputs(
         `The expected results' ${name} for ${where} is not a ${outputType(name)}.`,
       );
     }
+    // An empty expected value would pass an empty answer without checking
+    // anything: every output ACVP defines is non-empty hex.
+    if (test[name] === "") {
+      throw new AcvpError(
+        `The expected results' ${name} for ${where} is empty.`,
+      );
+    }
   }
   return names;
 }

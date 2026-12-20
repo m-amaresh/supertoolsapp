@@ -469,6 +469,17 @@ describe("validateAcvp: never passes what it did not compare", () => {
     );
   });
 
+  it("refuses empty expected outputs instead of passing empty answers", () => {
+    const expected = clone(keyGenExpected);
+    const first = expected.testGroups[0].tests[0];
+    first.ek = "";
+    first.dk = "";
+    const answers = answersFor(expected, ["ek", "dk"]);
+    expect(() => validateAcvp(expected, answers)).toThrow(
+      /expected results' ek for tgId \d+, tcId \d+ is empty/,
+    );
+  });
+
   it("refuses an expected output of the wrong type", () => {
     const expected = sigVer([{ tcId: 1, testPassed: "true" }]);
     const answers = sigVer([{ tcId: 1, testPassed: "true" }]);
