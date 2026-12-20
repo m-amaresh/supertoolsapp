@@ -32,7 +32,7 @@ function gzippedSize(chunk: string): number {
 
 function initialJavaScript(html: string): number {
   const chunks = new Set<string>();
-  for (const tag of html.match(/<script[^>]*>/g) ?? []) {
+  for (const tag of html.match(/<script[^>]*>/gi) ?? []) {
     if (/\bnoModule\b/i.test(tag)) continue;
     const src = tag.match(/src="(\/_next\/static\/chunks\/[^"]+\.js)"/)?.[1];
     if (src) chunks.add(src);
