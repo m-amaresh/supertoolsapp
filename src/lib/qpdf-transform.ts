@@ -349,7 +349,11 @@ export function runTransform(
       settled = true;
       resolve(interpretTransformResponse(event.data, wording));
     };
-    worker.onerror = () => {
+    worker.onerror = (event) => {
+      // Handled here: a worker cancelled while loading qpdf (Clear during
+      // the file check) aborts importScripts, and Firefox and WebKit would
+      // otherwise report that as an uncaught page error.
+      event.preventDefault();
       worker.terminate();
       if (settled) return;
       settled = true;

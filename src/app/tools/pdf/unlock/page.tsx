@@ -135,7 +135,8 @@ export default function PdfUnlockTool() {
         );
       };
 
-      worker.onerror = () => {
+      worker.onerror = (event) => {
+        event.preventDefault();
         worker.terminate();
         run.fail(
           "The PDF engine failed to load. Reload the page and try again.",

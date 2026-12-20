@@ -198,7 +198,8 @@ export default function PdfSplitTool() {
         }
       };
 
-      worker.onerror = () => {
+      worker.onerror = (event) => {
+        event.preventDefault();
         worker.terminate();
         if (attempt !== countAttemptRef.current) return;
         countWorkerRef.current = null;
@@ -448,7 +449,8 @@ export default function PdfSplitTool() {
         requestFocus();
       };
 
-      worker.onerror = () => {
+      worker.onerror = (event) => {
+        event.preventDefault();
         worker.terminate();
         if (attempt !== attemptRef.current) return;
         workerRef.current = null;

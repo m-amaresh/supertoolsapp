@@ -98,8 +98,10 @@ export function usePdfStamp(wording: TransformWording) {
             });
             layout.onmessage = (event: MessageEvent<StampPreparation>) =>
               resolve(event.data);
-            layout.onerror = () =>
+            layout.onerror = (event) => {
+              event.preventDefault();
               reject(new Error("Could not prepare the PDF for stamping."));
+            };
             layout.postMessage({ bytes: pages.bytes, options: plan.options }, [
               pages.bytes.buffer,
             ]);
