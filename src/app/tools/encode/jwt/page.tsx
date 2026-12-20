@@ -77,8 +77,17 @@ export default function JwtDecoder() {
   useEffect(() => {
     if (expiresAtMs === null || isExpired !== false) return;
     const refresh = () => setClockCheckedAt(Date.now());
-    const wait = msUntilExpiryChange(new Date(expiresAtMs), Date.now());
-    const timer = setTimeout(refresh, wait ?? 0);
+    // A wait past setTimeout's ~24.8-day limit is capped, so the timer arms
+    // itself again until the expiry instant has actually passed.
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const wait = msUntilExpiryChange(new Date(expiresAtMs), Date.now());
+      timer = setTimeout(() => {
+        if (Date.now() < expiresAtMs) arm();
+        else refresh();
+      }, wait ?? 0);
+    };
+    arm();
     // Timers pause in background tabs; recheck when the tab is shown.
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();

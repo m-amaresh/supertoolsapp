@@ -62,6 +62,24 @@ describe("jwt decoder", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  it("turns expired when exp is further away than one timer can wait", async () => {
+    // 30 days: past setTimeout's 2^31 - 1 ms (about 24.8 days) cap.
+    const days30 = 30 * 24 * 60 * 60;
+    await page
+      .locator("#jwt-input")
+      .fill(tokenExpiringAt(NOW_MS / 1000 + days30));
+    await expect
+      .poll(() => page.getByText("Token is not expired").count())
+      .toBe(1);
+    await page.clock.runFor(days30 * 1000 + 1_000);
+    await expect
+      .poll(() => page.getByText("Token is expired").count(), {
+        timeout: 5_000,
+      })
+      .toBe(1);
+    expect(pageErrors).toEqual([]);
+  });
+
   it("reports a small but deeply nested token instead of crashing", async () => {
     const deep = `${"[".repeat(10_000)}1${"]".repeat(10_000)}`;
     const payload = Buffer.from(`{"a":${deep}}`).toString("base64url");
