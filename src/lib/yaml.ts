@@ -115,11 +115,15 @@ function checkJsonProjection(
   input: string,
 ) {
   const { isAlias, isMap, isScalar, isSeq } = yaml;
+  const offset = (node: { range?: unknown } | null | undefined) =>
+    (node?.range as [number, number, number] | undefined)?.[0] ?? 0;
+  // Lines are counted only for the error message: counting them for every
+  // key made a long list of small maps quadratic.
   const position = (node: { range?: unknown } | null | undefined) => {
-    const range = node?.range as [number, number, number] | undefined;
-    const before = input.slice(0, range?.[0] ?? 0).split("\n");
+    const before = input.slice(0, offset(node)).split("\n");
     return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 };
   };
+  const lineAt = (at: number) => input.slice(0, at).split("\n").length;
   const fail = (
     message: string,
     node: { range?: unknown } | null | undefined,
@@ -165,17 +169,15 @@ function checkJsonProjection(
           keyNode as { range?: unknown },
         );
       }
-      const keyLine = position(
-        (pair.key ?? pair.value) as { range?: unknown },
-      ).line;
+      const keyNodeAt = (pair.key ?? pair.value) as { range?: unknown };
       const earlier = seen.get(name);
       if (earlier !== undefined) {
         fail(
-          `Keys on lines ${earlier} and ${keyLine} both become ${JSON.stringify(name)} in JSON.`,
-          (pair.key ?? pair.value) as { range?: unknown },
+          `Keys on lines ${lineAt(earlier)} and ${position(keyNodeAt).line} both become ${JSON.stringify(name)} in JSON.`,
+          keyNodeAt,
         );
       }
-      seen.set(name, keyLine);
+      seen.set(name, offset(keyNodeAt));
       visit(pair.value, depth + 1);
     }
   }

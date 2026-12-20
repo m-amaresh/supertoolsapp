@@ -97,6 +97,19 @@ describe("YAML to JSON never drops data silently", () => {
   });
 });
 
+describe("YAML to JSON stays linear in the number of keys", () => {
+  it("converts a long list of small maps without rescanning the input", async () => {
+    // 40,000 one-key maps (280 KB). Counting lines for every key made this
+    // take about 18 s; checked linearly it takes a fraction of a second, so
+    // the bound leaves room for a slow machine without hiding the regression.
+    const input = "- x: 1\n".repeat(40_000);
+    const started = performance.now();
+    const result = await convertYamlToJson(input, 0, false);
+    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(result.output?.length).toBe(1 + 40_000 * 8);
+  }, 30_000);
+});
+
 describe("YAML Sort Keys orders integer-like keys as strings", () => {
   it("in both directions", async () => {
     expect(
