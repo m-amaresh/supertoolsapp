@@ -28,7 +28,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/generators": "2026-12-13",
   "/tools/category/encode-decode": "2026-12-19",
   "/tools/category/crypto": "2026-12-13",
-  "/tools/category/post-quantum": "2026-12-19",
+  "/tools/category/post-quantum": "2026-12-20",
   "/tools/category/pdf": "2026-12-13",
   "/tools/category/data": "2026-12-13",
   "/tools/category/text": "2026-12-13",

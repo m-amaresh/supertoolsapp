@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PqcComparison } from "@/components/tool/PqcComparison";
 import { ToolDirectoryList } from "@/components/tool/ToolDirectoryItem";
 import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
@@ -110,6 +111,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         <section aria-label={`${category.heading} list`}>
           <ToolDirectoryList tools={tools} />
         </section>
+        {category.slug === "post-quantum" && <PqcComparison />}
         <nav aria-label="Other categories" className="mt-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Browse other categories

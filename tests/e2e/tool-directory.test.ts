@@ -150,3 +150,51 @@ it("does not prefetch the footer's project pages", async () => {
     await server.stop();
   }
 }, 60_000);
+
+it("compares post-quantum sizes on the hub without widening the page", async () => {
+  const server = await startProductionServer();
+  try {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage();
+      await page.route("**/*.googletagmanager.com/**", (route) =>
+        route.abort(),
+      );
+      await page.goto(`${server.baseUrl}/tools/category/post-quantum`, {
+        waitUntil: "networkidle",
+      });
+      const kem = page.getByRole("table", {
+        name: "Key encapsulation sizes in bytes",
+      });
+      const signatures = page.getByRole("table", {
+        name: "Signature sizes in bytes",
+      });
+      // Numbers come from the tools' own parameter sets.
+      expect(
+        await kem.getByRole("row", { name: /ML-KEM-768/ }).textContent(),
+      ).toMatch(/FIPS 203.*3.*1,184.*2,400.*1,088.*32/);
+      expect(
+        await signatures.getByRole("row", { name: /ML-DSA-65/ }).textContent(),
+      ).toMatch(/FIPS 204.*3.*1,952.*4,032.*3,309/);
+      expect(await signatures.getByRole("row").count()).toBe(16);
+      for (const width of [320, 375, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const sideways = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth >
+            document.documentElement.clientWidth,
+        );
+        expect(sideways, `${width}px: the page scrolls sideways`).toBe(false);
+      }
+      // Other hubs don't show it.
+      await page.goto(`${server.baseUrl}/tools/category/crypto`, {
+        waitUntil: "networkidle",
+      });
+      expect(await page.getByRole("table").count()).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.stop();
+  }
+});

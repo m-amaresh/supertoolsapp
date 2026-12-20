@@ -58,6 +58,11 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/pqc/x-wing`
 - `/tools/pqc/acvp-validator`
 
+The hub also compares the algorithms: key, ciphertext and signature sizes and
+NIST security categories for ML-KEM, X-Wing, ML-DSA and SLH-DSA. The numbers
+come from the tools' own parameter sets (`src/lib/pqc-comparison.ts`), so they
+cannot drift from what the tools check. It is the only hub with extra content.
+
 ### PDF (`/tools/category/pdf`)
 
 - `/tools/pdf/unlock`
