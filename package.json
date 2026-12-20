@@ -24,7 +24,7 @@
     "test:e2e": "vitest run --config vitest.config.e2e.mts",
     "test:e2e:firefox": "E2E_BROWSER=firefox vitest run --config vitest.config.e2e.mts",
     "test:e2e:webkit": "E2E_BROWSER=webkit vitest run --config vitest.config.e2e.mts",
-    "browsers:install": "playwright-core install firefox webkit"
+    "browsers:install": "playwright-core install chromium firefox webkit"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.3.1",

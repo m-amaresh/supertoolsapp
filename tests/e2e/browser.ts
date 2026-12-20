@@ -8,15 +8,12 @@ import {
   webkit,
 } from "playwright-core";
 
-import { resolveChromiumPath } from "./chromium";
-
 /**
  * The browser engine the e2e suite runs in, chosen with E2E_BROWSER:
  * `chromium` (the default; also Edge, Opera, Brave), `firefox` (Gecko) or
  * `webkit` (Safari, and every browser on iOS). Together they cover almost
- * every visitor. Chromium comes from `resolveChromiumPath`; Firefox and
- * WebKit are Playwright's own builds, installed with
- * `pnpm exec playwright-core install firefox webkit`.
+ * every visitor. Each is Playwright's own build for the installed
+ * playwright-core, installed with `pnpm browsers:install`, as CI does.
  */
 export type Engine = "chromium" | "firefox" | "webkit";
 
@@ -35,15 +32,12 @@ export const ENGINE: Engine = (() => {
 export async function launchBrowser(
   options: LaunchOptions = {},
 ): Promise<Browser> {
-  if (ENGINE === "chromium") {
-    return chromium.launch({
-      executablePath: resolveChromiumPath(),
-      ...options,
-    });
-  }
-  const browser = await (ENGINE === "firefox" ? firefox : webkit).launch(
-    options,
-  );
+  // Chromium runs the full browser in its new headless mode, not the
+  // separate headless shell, so it measures what a real visitor's Chrome does.
+  const browser = await { chromium, firefox, webkit }[ENGINE].launch({
+    ...(ENGINE === "chromium" ? { channel: "chromium" } : {}),
+    ...options,
+  });
   if (ENGINE === "webkit") servePlainHttp(browser);
   return browser;
 }

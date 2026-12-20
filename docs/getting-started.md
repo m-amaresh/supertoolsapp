@@ -36,7 +36,7 @@ engine and the pdf.js worker into `public/` (see
 | `pnpm test:e2e`         | Browser tests (needs `pnpm build` first) |
 | `pnpm test:e2e:firefox` | Browser tests in Firefox                 |
 | `pnpm test:e2e:webkit`  | Browser tests in WebKit (Safari)         |
-| `pnpm browsers:install` | Download Firefox and WebKit              |
+| `pnpm browsers:install` | Download Chromium, Firefox and WebKit    |
 | `pnpm typecheck`        | Type-check without emitting              |
 
 Browser tests:
@@ -45,8 +45,9 @@ Browser tests:
   are properties of the built CSS.
 - It runs in Chromium unless `E2E_BROWSER` says `firefox` or `webkit`; the
   three engines cover Chrome, Edge, Firefox, Safari and every iOS browser.
-- Install Chromium with `pnpm exec playwright-core install chromium` and the
-  other two with `pnpm browsers:install` (WebKit on Linux may also need
+- Install the three browsers with `pnpm browsers:install`, and again after
+  each playwright-core update: the tests use the builds made for the
+  installed version, as CI does (WebKit on Linux may also need
   `sudo pnpm exec playwright-core install-deps webkit`).
 - The real-touch sidebar tests need the Chrome DevTools Protocol and run in
   Chromium only.
