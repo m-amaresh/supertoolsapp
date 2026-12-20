@@ -65,6 +65,10 @@ describe("category hub copy names the tools it lists", () => {
     }
   });
 
+  it("Network mentions DNS", () => {
+    expect(description("network")).toContain("DNS");
+  });
+
   it("Encode / Decode mentions ASN.1", () => {
     expect(description("encode-decode")).toContain("ASN.1");
   });

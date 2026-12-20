@@ -13,7 +13,7 @@ A dependable toolkit for everyday developer tasks, not a warehouse of loosely ma
 
 ## Current Tool Count
 
-60 public tools
+61 public tools
 
 ## Routes by Category
 
@@ -103,6 +103,7 @@ cannot drift from what the tools check. It is the only hub with extra content.
 ### Network (`/tools/category/network`)
 
 - `/tools/network/cidr`
+- `/tools/network/dns`
 
 ### Time (`/tools/category/time`)
 

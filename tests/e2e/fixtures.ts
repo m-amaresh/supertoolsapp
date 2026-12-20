@@ -245,6 +245,11 @@ export const TOOL_FIXTURES: ToolFixture[] = [
     refill: "hellllo",
   },
   { route: "/tools/network/cidr", fill: "10.0.0.0/24", refill: "10.0.1.0/24" },
+  {
+    route: "/tools/network/dns",
+    cannotDrive:
+      "A lookup goes to a public resolver; tests/e2e/dns.test.ts drives it against a mocked resolver, at phone widths too.",
+  },
   { route: "/tools/time/cron", fill: "* * * * *", refill: "0 * * * *" },
   {
     route: "/tools/time/timezone",

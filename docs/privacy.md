@@ -7,7 +7,8 @@ may receive.
 ## Core Promise
 
 The content you give a tool is processed in your browser, not sent to a
-server to be transformed. That covers:
+server to be transformed. The one exception is DNS Lookup, which exists to
+ask a DNS server (below). The promise covers:
 
 - pasted text, and JSON, YAML, CSV and diff input
 - uploaded files handled by local tools
@@ -25,6 +26,19 @@ server to be transformed. That covers:
 - PDF files, the passwords used to unlock or protect them, and the documents
   merged or split
 - post-quantum keys and secrets, handled as below
+
+### DNS Lookup
+
+A web page cannot use the computer's own DNS, so DNS Lookup asks a public
+DNS-over-HTTPS resolver: Cloudflare (1.1.1.1) or Google (8.8.8.8), as the
+user picks. When Look up is selected, the browser sends the
+DNS question (the domain and record type) from a worker straight to that
+resolver; the resolver also sees the user's IP address, as any DNS provider
+does. Nothing is sent while typing, nothing else is sent, and the SuperTools
+server never sees the lookup. The worker is served from `/dns/` with a
+Content-Security-Policy that allows only those hosts; every page keeps
+`connect-src 'self'`, so no page can reach them. The resolvers are named in
+`src/lib/dns-resolvers.ts`.
 
 ### Post-quantum keys and secrets
 

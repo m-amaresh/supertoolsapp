@@ -80,7 +80,8 @@ expensive), `pdf-unlock` and `pdf-encrypt` (WASM plus a password),
 `pdf-page-numbers` and `pdf-watermark` (WASM over a whole document),
 `pdf-to-image` and `pdf-from-images` (render or encode every page),
 `pdf-to-text` and `pdf-compare` (read every page of one or two documents),
-`tls-cert` (parses a certificate chain on demand), `jwt-verify` (needs a
+`tls-cert` (parses a certificate chain on demand), `dns` (each lookup is a
+request to a third-party resolver, sent only when asked), `jwt-verify` (needs a
 secret or key), `ml-kem-encapsulation` and `x-wing` (need a key, and each
 encapsulation is random), `ml-kem-key-exchange` (each step is a move the
 user makes, and keys are random), `sign-verify` (needs a key, and SLH-DSA

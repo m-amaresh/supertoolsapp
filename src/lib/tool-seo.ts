@@ -179,6 +179,12 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
     "pem certificate inspector",
     "certificate fingerprint",
   ],
+  "/tools/network/dns": [
+    "dns lookup",
+    "check dns records",
+    "mx record lookup",
+    "txt record lookup",
+  ],
   "/tools/network/cidr": [
     "cidr calculator",
     "subnet calculator",
@@ -1512,6 +1518,54 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
         question: "Is my input sent to a server?",
         answer:
           "No. All CIDR parsing and subnet math runs locally in your browser using BigInt arithmetic. Nothing is transmitted.",
+      },
+    ],
+  },
+  "/tools/network/dns": {
+    about:
+      "Look up a domain's DNS records from your browser: A and AAAA addresses, CNAME aliases, MX mail servers, TXT records (SPF, DMARC, site verification), NS name servers, the SOA record and CAA certificate rules. A web page cannot use your computer's own DNS, so the lookup goes over DNS-over-HTTPS (RFC 8484) straight from your browser to the public resolver you choose: Cloudflare (1.1.1.1) or Google (8.8.8.8). The SuperTools server is not involved. Answers are shown as dig prints them, with each record's TTL.",
+    howToUse: [
+      "Choose a resolver and a record type, or leave All common types.",
+      "Type or paste a domain, such as example.com. A pasted URL or email address works too.",
+      "Select Look up.",
+      "Read the records by type, and copy one type or all of them.",
+    ],
+    items: [
+      {
+        question: "Is my lookup private?",
+        answer:
+          "The domain you look up, and your IP address, go to the resolver you choose, as they would to any DNS provider; the SuperTools server never sees them. Each resolver publishes its own privacy policy. Nothing is sent until you select Look up.",
+      },
+      {
+        question: "Why can't it use my computer's DNS?",
+        answer:
+          "Browsers give web pages no access to the system's DNS resolver, so a page can only ask a resolver that speaks DNS-over-HTTPS. The answers are the same public DNS your computer sees, unless your network uses its own internal names or filtering.",
+      },
+      {
+        question: "Why do different resolvers show different answers?",
+        answer:
+          "Records cached at different times can differ until their TTL runs out, and some domains answer by location (CDNs, geo-DNS). Comparing resolvers is a quick way to check whether a DNS change has spread.",
+      },
+      {
+        question: "How do I check SPF, DMARC and DKIM records?",
+        answer:
+          "All three are TXT records, labelled when found. SPF sits on the domain itself: look up example.com. DMARC sits under _dmarc: look up _dmarc.example.com. DKIM sits under a selector the mail provider chose, such as google._domainkey.example.com or selector1._domainkey.example.com; the selector appears in the DKIM-Signature header of a message the domain sent.",
+      },
+      {
+        question: "How do I check whether a DNS change has spread?",
+        answer:
+          "Look the record up with each resolver and compare. Resolvers keep an answer until its TTL, shown beside each record, runs out; once every resolver shows the new value and the old TTL has passed, the change has spread.",
+      },
+      {
+        question: "What does DNSSEC validated mean here?",
+        answer:
+          "The resolver set the AD flag, saying it checked the answer's DNSSEC signatures. This page reports that claim; it does not check the signatures itself.",
+      },
+      {
+        question:
+          "Can it do reverse (PTR) lookups or query other record types?",
+        answer:
+          "Not yet. It looks up A, AAAA, CNAME, MX, TXT, NS, SOA and CAA records for a domain name. Records of other types that come back with an answer are shown as raw bytes.",
       },
     ],
   },

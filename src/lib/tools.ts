@@ -32,6 +32,7 @@ export type ToolIconKey =
   | "clock"
   | "calendarDays"
   | "networkWired"
+  | "globe"
   | "qrcode"
   | "filePdf"
   | "layerGroup"
@@ -711,6 +712,17 @@ export const toolDefinitions: ToolDefinition[] = [
     sidebarOrder: 1,
     icon: "networkWired",
   },
+  {
+    name: "DNS Lookup",
+    description: "Look up DNS records over DNS-over-HTTPS",
+    href: "/tools/network/dns",
+    available: true,
+    featured: false,
+    sidebarCategory: "Network",
+    sidebarLabel: "DNS Lookup",
+    sidebarOrder: 2,
+    icon: "globe",
+  },
 
   // ── Time ──
   {
@@ -828,7 +840,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "network",
     heading: "Network Tools",
     description:
-      "Network calculators for developers and sysadmins, including CIDR and subnet math for IPv4 and IPv6.",
+      "Network tools for developers and sysadmins: CIDR and subnet math for IPv4 and IPv6, and DNS lookups over DNS-over-HTTPS.",
   },
   {
     name: "Time",

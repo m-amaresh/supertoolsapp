@@ -94,6 +94,14 @@ export default function PrivacyPage() {
               processing your payload — the first happens over the network, the
               second does not.
             </p>
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
+              One tool is different by design. DNS Lookup asks a DNS server,
+              which a web page can only do over the network: when you select
+              Look up, your browser sends the domain and record type straight to
+              the public resolver you choose (Cloudflare or Google), which also
+              sees your IP address. Nothing is sent while you type, and the
+              SuperTools server never sees the lookup.
+            </p>
           </section>
 
           <section id="analytics">

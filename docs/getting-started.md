@@ -85,6 +85,7 @@ full suite in all three engines, which must be green before merging. A green
 | Post-quantum  | @noble/post-quantum, pinned to an exact version (owner-approved exception; see the agent guide, §8)                                                                                 |
 | PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js (pdfjs-dist) for previews, rendering and text, its worker copied to `public/pdfjs/` at build; jszip for "Download all" archives |
 | Data          | yaml for YAML parsing and writing; qr for QR codes                                                                                                                                  |
+| DNS           | @dnsquery/dns-packet, pinned: the browser build of dns-packet, encoding DNS questions and decoding answers; DNS Lookup sends them over DNS-over-HTTPS from its `/dns/` worker       |
 | SQL           | sql-formatter (MIT), dialects imported individually                                                                                                                                 |
 | Lint & Format | Biome                                                                                                                                                                               |
 | Tests         | Vitest (unit); Vitest + playwright-core in Chromium, Firefox and WebKit (browser)                                                                                                   |

@@ -22,9 +22,9 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-19";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-19",
+  "/": "2026-12-20",
   "/about": "2026-12-12",
-  "/privacy": "2026-12-19",
+  "/privacy": "2026-12-20",
   "/tools/category/generators": "2026-12-13",
   "/tools/category/encode-decode": "2026-12-19",
   "/tools/category/crypto": "2026-12-13",
@@ -32,7 +32,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/pdf": "2026-12-13",
   "/tools/category/data": "2026-12-13",
   "/tools/category/text": "2026-12-13",
-  "/tools/category/network": "2026-09-05",
+  "/tools/category/network": "2026-12-20",
   "/tools/category/time": "2026-12-13",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
@@ -44,6 +44,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/data/yaml": "2026-12-19",
   "/tools/encode/aes": "2026-12-19",
   "/tools/network/cidr": "2026-12-19",
+  "/tools/network/dns": "2026-12-20",
   "/tools/encode/base32": "2026-12-19",
   "/tools/encode/base58": "2026-12-19",
   "/tools/encode/base64": "2026-12-19",
