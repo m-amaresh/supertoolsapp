@@ -206,8 +206,7 @@ import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
   title: "<Search-shaped title> | SuperTools",
-  description:
-    "<what it does, that it is free and runs client-side>",
+  description: "<what it does, that it is free and runs client-side>",
   path: "/tools/<folder>/<slug>",
   // keywords: [...] — optional extras beyond TOOL_INTENT_KEYWORDS
 });
