@@ -19,6 +19,8 @@
  *   white and compressed losslessly.
  */
 
+import { MAX_CANVAS_PIXELS } from "./constants";
+
 export type PageSize = "fit" | "a4" | "letter";
 
 /** Points (1/72 inch) for the fixed sizes, portrait. */
@@ -324,13 +326,6 @@ export function canEmbedJpeg(info: JpegInfo | null): boolean {
     info.orientation === 1
   );
 }
-
-/**
- * Largest canvas the raw path draws. Safari caps a canvas at about 16 MP and
- * fails silently — a blank page — past it, so bigger images are scaled down
- * to this first, and the reader is told.
- */
-const MAX_CANVAS_PIXELS = 16_000_000;
 
 /**
  * What a decoded bitmap may actually come to. The browser rounds the height

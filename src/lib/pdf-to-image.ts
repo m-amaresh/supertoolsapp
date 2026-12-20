@@ -6,6 +6,7 @@
  * to take — lives here.
  */
 
+import { MAX_CANVAS_PIXELS } from "./constants";
 import { crc32FromBytes } from "./crc32";
 import { parsePageRange } from "./pdf-split";
 import { pdfStem } from "./qpdf-transform";
@@ -45,7 +46,6 @@ export const MAX_IMAGE_PAGES = 200;
  * format page at 300 DPI (an A0 poster is ~9900 × 14000) would cross it.
  */
 export const MAX_CANVAS_SIDE = 8192;
-export const MAX_CANVAS_PIXELS = 16_000_000;
 
 /** Canvas dimensions are whole pixels and each side must be nonzero. */
 export function pageCanvasSize(viewport: { width: number; height: number }) {

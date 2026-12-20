@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { MAX_CANVAS_PIXELS } from "./constants";
 import {
   archiveFileName,
   imageFileName,
-  MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,
   MAX_IMAGE_PAGES,
   pageCanvasSize,
