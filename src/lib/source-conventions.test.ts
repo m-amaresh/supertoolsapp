@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DNS_RESOLVERS } from "./dns-resolvers";
 
 /**
  * The design-system and security rules in docs/agent-guide.md §5 and §8,
@@ -91,6 +92,35 @@ describe("hand-written PDF workers", () => {
         /\.innerHTML\s*=|\beval\(|new Function\(/.test(source(file)),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("hand-written DNS worker", () => {
+  // The one owner-approved network exception (docs/agent-guide.md §8): the
+  // DNS Lookup worker sends a DNS question to one of the public resolvers dns-resolvers.ts names.
+  // Its CSP allows only those (next.config.ts); this keeps the code in step.
+  const file = "public/dns/doh-worker.js";
+  const source = readFileSync(file, "utf8");
+
+  it("is the only DNS worker", () => {
+    expect(globSync("public/dns/*.js")).toEqual([file]);
+  });
+
+  it("accepts exactly the resolvers dns-resolvers.ts names", () => {
+    const urls = [...source.matchAll(/"(https:\/\/[^"]+)"/g)].map((m) => m[1]);
+    expect(urls).toEqual(DNS_RESOLVERS.map((resolver) => resolver.url));
+    expect(source).toMatch(/RESOLVERS\.includes\(request\.resolver\)/);
+  });
+
+  it("makes one kind of request, a fetch, and loads nothing", () => {
+    expect(source.match(/\bfetch\(/g)).toHaveLength(1);
+    expect(source).not.toMatch(
+      /XMLHttpRequest|sendBeacon|new WebSocket|new EventSource|importScripts/,
+    );
+  });
+
+  it("never injects raw HTML", () => {
+    expect(source).not.toMatch(/\.innerHTML\s*=|\beval\(|new Function\(/);
   });
 });
 

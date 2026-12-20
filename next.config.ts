@@ -5,6 +5,7 @@ import {
   GA_SCRIPT_HOSTS,
   isAnalyticsConfigured,
 } from "./src/lib/analytics";
+import { DNS_RESOLVER_ORIGINS } from "./src/lib/dns-resolvers";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -21,8 +22,16 @@ const vercelInsightsScript = "https://va.vercel-scripts.com";
 const vercelInsightsEvents = "https://vitals.vercel-insights.com";
 
 // Workers use the CSP of their own script response. Scope qpdf's required
-// 'wasm-unsafe-eval' to /pdf/ so pages and other workers keep the strict policy.
-function buildCsp({ allowWasm }: { allowWasm: boolean }): string {
+// 'wasm-unsafe-eval' to /pdf/, and the DNS resolvers to /dns/, so pages and
+// other workers keep the strict policy, connect-src 'self' included.
+function buildCsp({
+  allowWasm = false,
+  connect = [],
+}: {
+  allowWasm?: boolean;
+  connect?: readonly string[];
+}): string {
+  const extraConnect = connect.map((origin) => ` ${origin}`).join("");
   const scriptSrc = [
     "script-src 'self' 'unsafe-inline'",
     isDev ? " 'unsafe-eval'" : "",
@@ -37,7 +46,7 @@ function buildCsp({ allowWasm }: { allowWasm: boolean }): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${gaImg}`,
     "font-src 'self' data:",
-    `connect-src 'self'${isDev ? ` ${vercelInsightsScript} ${vercelInsightsEvents}` : ""}${gaConnect}`,
+    `connect-src 'self'${extraConnect}${isDev ? ` ${vercelInsightsScript} ${vercelInsightsEvents}` : ""}${gaConnect}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -47,8 +56,13 @@ function buildCsp({ allowWasm }: { allowWasm: boolean }): string {
   ].join("; ");
 }
 
-const contentSecurityPolicy = buildCsp({ allowWasm: false });
+const contentSecurityPolicy = buildCsp({});
 const wasmWorkerContentSecurityPolicy = buildCsp({ allowWasm: true });
+// The DNS Lookup worker alone may reach the DNS-over-HTTPS resolvers
+// (owner-approved, docs/agent-guide.md §8). Its CSP differs only there.
+const dnsWorkerContentSecurityPolicy = buildCsp({
+  connect: DNS_RESOLVER_ORIGINS,
+});
 
 const baseSecurityHeaders = [
   {
@@ -89,6 +103,14 @@ const wasmWorkerSecurityHeaders = [
   },
 ];
 
+const dnsWorkerSecurityHeaders = [
+  ...baseSecurityHeaders,
+  {
+    key: "Content-Security-Policy",
+    value: dnsWorkerContentSecurityPolicy,
+  },
+];
+
 const nextConfig: NextConfig = {
   // Lets the dev server answer through a Cloudflare quick tunnel, whose
   // hostname is random on every run. Dev only: production ignores it.
@@ -118,13 +140,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       // Avoid overlapping CSP headers: browsers enforce their intersection,
-      // which would remove the /pdf/ worker's 'wasm-unsafe-eval' permission.
+      // which would remove the /pdf/ worker's 'wasm-unsafe-eval' permission
+      // and the /dns/ worker's resolvers.
       {
         source: "/pdf/:path*",
         headers: wasmWorkerSecurityHeaders,
       },
       {
-        source: "/:path((?!pdf/).*)",
+        source: "/dns/:path*",
+        headers: dnsWorkerSecurityHeaders,
+      },
+      {
+        source: "/:path((?!pdf/|dns/).*)",
         headers: securityHeaders,
       },
       {

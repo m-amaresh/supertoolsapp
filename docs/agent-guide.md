@@ -15,7 +15,9 @@ change; never work around it.
 1. **Payloads never leave the browser.** Every transformation of user input
    runs client-side. No API route, server action, remote fetch or third-party
    CDN may touch user content. A new network dependency needs the owner's
-   decision, not an agent's judgement.
+   decision, not an agent's judgement. The one approved exception is DNS
+   Lookup, whose worker sends the DNS question to the public resolver the
+   user picks (§8).
 2. **Logic lives in `src/lib/`, pages orchestrate.** Parsing, encoding,
    crypto, validation, formatting and argument building are pure functions in
    `src/lib/<tool>.ts`, tested in `src/lib/<tool>.test.ts`. A page holds
@@ -125,7 +127,8 @@ Two unit tests enforce this guide, so a missed step fails before review:
   theme colours only; inline styles only for runtime values; no new
   stylesheets or handwritten classes. The PDF workers in `public/pdf/` are
   held to the network and raw-HTML rules and may load only `/pdf/qpdf.js`
-  and `/pdf/qpdf-fonts.js`.
+  and `/pdf/qpdf-fonts.js`. The DNS worker in `public/dns/` may fetch only
+  the resolvers `src/lib/dns-resolvers.ts` names.
 
 Fix the code, not the check. Adding an allowlist entry is a core change.
 
@@ -549,8 +552,12 @@ If a test fails, fix the page; weakening the test breaks the site.
 ## 8. Security rules
 
 - No `dangerouslySetInnerHTML` or raw HTML injection, anywhere.
-- Do not relax the CSP in `next.config.ts` for pages. The only relaxation is
-  `'wasm-unsafe-eval'` scoped to `/pdf/`; `connect-src 'self'` stays.
+- Do not relax the CSP in `next.config.ts` for pages. The only relaxations
+  are scoped to workers, which take the CSP of their own script:
+  `'wasm-unsafe-eval'` for `/pdf/`, and the DNS-over-HTTPS resolvers in
+  `connect-src` for `/dns/` (owner-approved, for DNS Lookup). Every page
+  keeps `connect-src 'self'`. A new resolver goes in `dns-resolvers.ts`, the
+  one list the CSP, the worker check and the tool read.
   `'unsafe-inline'` in `script-src` is a deliberate, tested decision that
   keeps pages static: read
   [Core Decisions](architecture.md#core-decisions) before proposing nonces
