@@ -1794,7 +1794,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How do I rotate just one page?",
         answer:
-          "Choose Some pages and type that page's number, such as 4. Ranges, lists and positions from the end all work: 2-5, 1,3,9 or r1 for the last page. The thumbnails show which pages will turn.",
+          "Choose Some pages and type that page's number, such as 4. Ranges, lists and positions from the end all work: 2-5, 1,3,9 or r1 for the last page. The thumbnails show which pages will turn. A selection may list up to 100,000 pages more than the document has, counting repeats and exclusions, so the browser never stalls expanding it.",
       },
       {
         question: "Is the rotation added to the current orientation?",
@@ -1852,7 +1852,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "How many pages can I convert at once?",
         answer:
-          "Up to 200 per run. Each image is kept in memory until you download it, and at high resolution a few hundred pages would strain the tab. For a longer document, convert it in ranges.",
+          "Up to 200 per run. Each image is kept in memory until you download it, and at high resolution a few hundred pages would strain the tab. For a longer document, convert it in ranges. A range itself may list up to 100,000 pages more than the document has, counting repeats and exclusions, so the browser never stalls expanding it.",
       },
       {
         question: "Can I convert a password-protected PDF?",
