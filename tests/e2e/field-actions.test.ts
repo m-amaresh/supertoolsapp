@@ -189,7 +189,11 @@ describe("field actions", () => {
       .poll(() => page.getByRole("button", { name: "Copied" }).count())
       .toBe(1);
     await page.locator("#base64-input").fill("b");
-    expect(await page.getByRole("button", { name: "Copied" }).count()).toBe(0);
+    // The button resets in an effect after the new value renders; WebKit
+    // can be checked before that effect runs, so wait for it.
+    await expect
+      .poll(() => page.getByRole("button", { name: "Copied" }).count())
+      .toBe(0);
     expect(
       await page.getByRole("button", { name: "Copy to clipboard" }).count(),
     ).toBe(1);
@@ -214,9 +218,9 @@ describe("field actions", () => {
     ).toBe(1);
     // A new value clears the failure too.
     await page.locator("#base64-input").fill("b");
-    expect(
-      await page.getByRole("button", { name: "Copy failed" }).count(),
-    ).toBe(0);
+    await expect
+      .poll(() => page.getByRole("button", { name: "Copy failed" }).count())
+      .toBe(0);
   });
 
   it("shows an HMAC key's decode error once and keeps the digests", async () => {
