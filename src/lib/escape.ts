@@ -102,7 +102,11 @@ export function unescapeString(input: string, mode: EscapeMode): string {
         (entity, decimal?: string, hex?: string, name?: string) => {
           if (decimal) return fromCodePointReference(decimal, 10) ?? entity;
           if (hex) return fromCodePointReference(hex, 16) ?? entity;
-          return (name && HTML_NAMED[name]) ?? entity;
+          // Own keys only: "constructor" and "toString" are not entities,
+          // whatever Object.prototype says.
+          return name && Object.hasOwn(HTML_NAMED, name)
+            ? HTML_NAMED[name]
+            : entity;
         },
       );
 

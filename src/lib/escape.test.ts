@@ -69,6 +69,12 @@ describe("escape: HTML character references", () => {
     expect(unescapeString(input, "html")).toBe(expected);
   });
 
+  it("leaves names that only Object.prototype knows as written", () => {
+    expect(
+      unescapeString("&constructor; &toString; &__proto__; &amp;", "html"),
+    ).toBe("&constructor; &toString; &__proto__; &");
+  });
+
   it("leaves unknown names and impossible numbers as written", () => {
     expect(unescapeString("&madeup; &#xD800; &#1114112;", "html")).toBe(
       "&madeup; &#xD800; &#1114112;",
