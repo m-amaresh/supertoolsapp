@@ -258,13 +258,16 @@ describe("field actions", () => {
       )
       .toBe(0);
     // HMAC is offered for SHA-1, SHA-256, SHA-512 and SHA3-256, not MD5.
-    expect(
-      await page
-        .getByText(
-          "9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab",
-        )
-        .count(),
-    ).toBe(1);
+    // The digests are computed asynchronously, after the key error clears.
+    await expect
+      .poll(() =>
+        page
+          .getByText(
+            "9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab",
+          )
+          .count(),
+      )
+      .toBe(1);
     expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
   });
 
