@@ -11,7 +11,7 @@ import { crc32FromBytes } from "./crc32";
 import { parsePageRange } from "./pdf-split";
 import { pdfStem } from "./qpdf-transform";
 
-export { formatBytes, MAX_PDF_BYTES } from "./qpdf";
+export { formatBytes } from "./qpdf";
 
 export type ImageFormat = "png" | "jpeg";
 

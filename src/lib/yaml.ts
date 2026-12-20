@@ -1,6 +1,6 @@
 import { checkJsonTree, jsonInteger, stringifySortedJson } from "./json";
 
-export interface YamlError {
+interface YamlError {
   message: string;
   line?: number;
   column?: number;

@@ -18,7 +18,6 @@ import {
   type TransformWording,
 } from "./qpdf-transform";
 
-export { formatBytes, MAX_PDF_BYTES } from "./qpdf";
 export {
   validateTransformInput as validateRequest,
   validateTransformMetadata as validateRequestMetadata,

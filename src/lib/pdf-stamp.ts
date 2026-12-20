@@ -38,7 +38,7 @@ import {
   type TransformWording,
 } from "./qpdf-transform";
 
-export { formatBytes, MAX_PDF_BYTES } from "./qpdf";
+export { formatBytes } from "./qpdf";
 export {
   validateTransformInput as validateRequest,
   validateTransformMetadata as validateRequestMetadata,
@@ -341,7 +341,7 @@ export function watermarkContent(
 // ── Page geometry, from qpdf's JSON ──
 
 /** A PDF value as qpdf's JSON v2 writes it: names "/X", references "5 0 R". */
-export type QpdfJsonValue =
+type QpdfJsonValue =
   | string
   | number
   | boolean

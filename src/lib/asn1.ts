@@ -9,7 +9,7 @@ import { pemBlocks } from "./pem";
  * Pure TypeScript, no dependencies.
  */
 
-export type Asn1TagClass = "universal" | "application" | "context" | "private";
+type Asn1TagClass = "universal" | "application" | "context" | "private";
 
 export interface Asn1Node {
   /** Byte offset of the tag in the decoded input. */
@@ -527,7 +527,7 @@ export function parseDer(bytes: Uint8Array): Asn1Parse {
   };
 }
 
-export type Asn1InputFormat = "pem" | "base64" | "hex" | "binary";
+type Asn1InputFormat = "pem" | "base64" | "hex" | "binary";
 
 export interface Asn1Input {
   bytes: Uint8Array;

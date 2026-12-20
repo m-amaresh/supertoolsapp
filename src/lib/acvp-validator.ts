@@ -15,12 +15,12 @@ import {
  * with @noble/post-quantum instead.
  */
 
-export interface AcvpTest {
+interface AcvpTest {
   tcId: number;
   [field: string]: unknown;
 }
 
-export interface AcvpGroup {
+interface AcvpGroup {
   tgId: number;
   tests: AcvpTest[];
   [field: string]: unknown;
@@ -239,7 +239,7 @@ function outputFields(mode: Mode, group: AcvpGroup): string[] | null {
 export type CaseStatus =
   "pass" | "fail" | "missing" | "verified" | "not-checked";
 
-export interface CaseResult {
+interface CaseResult {
   tgId: number;
   tcId: number;
   status: CaseStatus;
@@ -247,7 +247,7 @@ export interface CaseResult {
   detail?: string;
 }
 
-export interface GroupSummary {
+interface GroupSummary {
   tgId: number;
   /** "ML-DSA-65 · external · pure · deterministic", as far as known. */
   label: string;

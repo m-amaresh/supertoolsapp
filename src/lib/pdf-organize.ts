@@ -33,7 +33,7 @@ export {
  */
 export const MAX_ORGANIZE_PAGES = MAX_PREVIEW_PAGES;
 
-export type QuarterTurn = 0 | 90 | 180 | 270;
+type QuarterTurn = 0 | 90 | 180 | 270;
 
 export interface OrganizedPage {
   /** Stable across moves, so React keys and focus follow the page. */
