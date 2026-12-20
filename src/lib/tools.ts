@@ -800,7 +800,7 @@ export const toolCategories: ToolCategoryPage[] = [
     slug: "post-quantum",
     heading: "Post-Quantum Cryptography Tools",
     description:
-      "Make ML-KEM, ML-DSA and SLH-DSA keys, sign and verify, exchange keys with ML-KEM or X-Wing, and check NIST ACVP vectors, all in your browser.",
+      "Make ML-KEM, ML-DSA and SLH-DSA keys, sign and verify, exchange keys with X-Wing, check NIST ACVP vectors and compare algorithm sizes, in your browser.",
   },
   {
     name: "PDF",
