@@ -64,7 +64,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/pdf/compare": "2026-12-19",
   "/tools/pdf/encrypt": "2026-12-19",
   "/tools/pdf/flatten": "2026-12-14",
-  "/tools/pdf/metadata": "2026-12-19",
+  "/tools/pdf/metadata": "2026-12-20",
   "/tools/pdf/page-numbers": "2026-12-14",
   "/tools/pdf/rotate": "2026-12-20",
   "/tools/pdf/split": "2026-12-19",

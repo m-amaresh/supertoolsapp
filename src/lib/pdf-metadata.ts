@@ -114,8 +114,12 @@ export function formatPdfDate(raw: string): string {
   let text = y;
   if (mo !== undefined) text += `-${mo}`;
   if (d !== undefined) text += `-${d}`;
+  // An hour alone is "12h": "12:00" would claim minutes the date lacks.
   if (h !== undefined)
-    text += ` ${h}:${mi ?? "00"}${s !== undefined ? `:${s}` : ""}`;
+    text +=
+      mi === undefined
+        ? ` ${h}h`
+        : ` ${h}:${mi}${s !== undefined ? `:${s}` : ""}`;
   if (zone) {
     text +=
       zone[0].toUpperCase() === "Z"
