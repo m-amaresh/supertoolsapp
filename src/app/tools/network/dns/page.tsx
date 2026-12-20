@@ -47,7 +47,6 @@ import {
   parseResponse,
   type RecordView,
   rcodeMessage,
-  resolverUrl,
 } from "@/lib/dns";
 import { DNS_RESOLVERS, type DnsResolverId } from "@/lib/dns-resolvers";
 import { toolName } from "@/lib/tools";
@@ -129,7 +128,7 @@ export default function DnsLookup() {
     setBusy(true);
     start<{ resolver: string; queries: ArrayBuffer[] }, DohResponse>(
       () => new Worker("/dns/doh-worker.js"),
-      { resolver: resolverUrl(resolver), queries },
+      { resolver, queries },
       queries,
       {
         onMessage: (response) => {

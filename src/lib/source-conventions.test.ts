@@ -106,10 +106,14 @@ describe("hand-written DNS worker", () => {
     expect(globSync("public/dns/*.js")).toEqual([file]);
   });
 
-  it("accepts exactly the resolvers dns-resolvers.ts names", () => {
-    const urls = [...source.matchAll(/"(https:\/\/[^"]+)"/g)].map((m) => m[1]);
-    expect(urls).toEqual(DNS_RESOLVERS.map((resolver) => resolver.url));
-    expect(source).toMatch(/RESOLVERS\.includes\(request\.resolver\)/);
+  it("maps exactly the resolvers dns-resolvers.ts names, by name", () => {
+    const entries = [
+      ...source.matchAll(/^\s+(\w+): "(https:\/\/[^"]+)",$/gm),
+    ].map((m) => [m[1], m[2]]);
+    expect(entries).toEqual(DNS_RESOLVERS.map((r) => [r.id, r.url]));
+    // The URL is looked up from that list; the message only names it.
+    expect(source).toMatch(/Object\.hasOwn\(RESOLVERS, request\.resolver\)/);
+    expect(source).toMatch(/ask\(RESOLVERS\[request\.resolver\], query\)/);
   });
 
   it("makes one kind of request, a fetch, and loads nothing", () => {

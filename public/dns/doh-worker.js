@@ -7,15 +7,18 @@
  * connect-src names these resolvers and nothing else (next.config.ts):
  * pages keep connect-src 'self', so no page can reach the network this way.
  *
- * The only data sent is the DNS question (the domain and record type), to
- * one of the URLs below; src/lib/dns-resolvers.ts is the same list, and a
- * source test checks they match.
+ * The page names a resolver ("cloudflare", "google"); the URL comes from
+ * the list below, never from the message. The only data sent is the DNS
+ * question (the domain and record type). src/lib/dns-resolvers.ts is the
+ * same list, and a source test checks they match.
  */
 
-const RESOLVERS = [
-  "https://cloudflare-dns.com/dns-query",
-  "https://dns.google/dns-query",
-];
+// The page names a resolver; the URL always comes from this list, never
+// from the message.
+const RESOLVERS = {
+  cloudflare: "https://cloudflare-dns.com/dns-query",
+  google: "https://dns.google/dns-query",
+};
 
 // A DNS question is a few dozen bytes; an answer over HTTPS is at most 64 KiB.
 const MAX_QUERY_BYTES = 512;
@@ -32,12 +35,12 @@ function base64Url(bytes) {
     .replace(/=+$/, "");
 }
 
-async function ask(resolver, query) {
+async function ask(url, query) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(
-      `${resolver}?dns=${base64Url(new Uint8Array(query))}`,
+      `${url}?dns=${encodeURIComponent(base64Url(new Uint8Array(query)))}`,
       {
         headers: { accept: "application/dns-message" },
         signal: controller.signal,
@@ -72,7 +75,7 @@ self.onmessage = async (event) => {
   const queries = request?.queries;
   const valid =
     request &&
-    RESOLVERS.includes(request.resolver) &&
+    Object.hasOwn(RESOLVERS, request.resolver) &&
     Array.isArray(queries) &&
     queries.length > 0 &&
     queries.length <= MAX_QUERIES &&
@@ -87,7 +90,7 @@ self.onmessage = async (event) => {
     return;
   }
   const answers = await Promise.all(
-    queries.map((query) => ask(request.resolver, query)),
+    queries.map((query) => ask(RESOLVERS[request.resolver], query)),
   );
   self.postMessage(
     { ok: true, answers },

@@ -4,7 +4,6 @@ import {
   encode,
   RECURSION_DESIRED,
 } from "@dnsquery/dns-packet";
-import { DNS_RESOLVERS, type DnsResolverId } from "./dns-resolvers";
 
 /**
  * DNS Lookup: builds DNS questions for DNS-over-HTTPS (RFC 8484) and reads
@@ -34,12 +33,6 @@ export const DNS_RECORD_TYPES = [
 ] as const;
 
 export type DnsRecordType = (typeof DNS_RECORD_TYPES)[number]["type"];
-
-export function resolverUrl(id: DnsResolverId): string {
-  const resolver = DNS_RESOLVERS.find((r) => r.id === id);
-  if (!resolver) throw new DnsError(`Unknown resolver ${id}.`);
-  return resolver.url;
-}
 
 // ─── Domain names ────────────────────────────────────────────────────────────
 

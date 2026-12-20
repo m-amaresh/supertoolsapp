@@ -11,7 +11,6 @@ import {
   normalizeDomain,
   parseResponse,
   rcodeMessage,
-  resolverUrl,
   txtKind,
 } from "./dns";
 
@@ -225,10 +224,6 @@ describe("wording", () => {
         },
       ]),
     ).toBe("example.com.\t300\tIN\tA\t192.0.2.1");
-  });
-
-  it("knows each resolver's URL", () => {
-    expect(resolverUrl("google")).toBe("https://dns.google/dns-query");
   });
 });
 
