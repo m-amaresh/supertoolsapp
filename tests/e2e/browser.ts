@@ -57,6 +57,10 @@ const LOCAL_HTTP = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//;
 
 function servePlainHttp(browser: Browser) {
   const allowHttp = async (context: BrowserContext) => {
+    // Under the parallel suite, a WebKit page load now and then takes more
+    // than Playwright's 30 s to reach network idle, on whichever page is
+    // loading. Give navigation 60 s, matching the test timeout for WebKit.
+    context.setDefaultNavigationTimeout(60_000);
     // blob: and data: URLs (file downloads, previews) never match.
     await context.route(LOCAL_HTTP, async (route) => {
       try {

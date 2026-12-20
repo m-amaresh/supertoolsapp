@@ -16,7 +16,9 @@ export default defineConfig({
     globals: true,
     fileParallelism: true,
     maxWorkers: 2,
-    testTimeout: 30_000,
+    // WebKit occasionally takes longer than 30 s to settle a page load when
+    // two files run in parallel; it gets twice the time (see browser.ts).
+    testTimeout: process.env.E2E_BROWSER === "webkit" ? 60_000 : 30_000,
     hookTimeout: 120_000,
     reporters: isCi
       ? [
