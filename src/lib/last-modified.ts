@@ -14,7 +14,7 @@ import { toolDefinitions } from "./tools";
  * Tool pages share one date unless listed in PAGE_LAST_MODIFIED. Bump it for
  * changes that touch every tool page (shared FAQ, schema or layout copy).
  */
-const TOOL_PAGES_LAST_MODIFIED = "2026-12-13";
+const TOOL_PAGES_LAST_MODIFIED = "2026-12-19";
 
 /**
  * Every non-tool page in the sitemap needs an entry here; a missing one
@@ -36,11 +36,9 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/time": "2026-12-13",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
-  "/tools/data/baseconv": "2026-12-15",
   "/tools/data/color": "2026-12-19",
   "/tools/data/csv": "2026-12-19",
   "/tools/data/json": "2026-12-19",
-  "/tools/data/json-to-ts": "2026-12-14",
   "/tools/data/sql": "2026-12-20",
   "/tools/data/xml": "2026-12-19",
   "/tools/data/yaml": "2026-12-19",
@@ -58,36 +56,24 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/encode/rsa": "2026-12-19",
   "/tools/encode/tls-cert": "2026-12-19",
   "/tools/encode/totp": "2026-12-19",
-  "/tools/encode/url": "2026-12-15",
-  "/tools/encode/url-parser": "2026-12-15",
-  "/tools/ids/password": "2026-12-15",
-  "/tools/ids/qrcode": "2026-12-18",
   "/tools/pdf/compare": "2026-12-19",
   "/tools/pdf/encrypt": "2026-12-19",
-  "/tools/pdf/flatten": "2026-12-14",
   "/tools/pdf/metadata": "2026-12-20",
-  "/tools/pdf/page-numbers": "2026-12-14",
   "/tools/pdf/rotate": "2026-12-20",
   "/tools/pdf/split": "2026-12-19",
   "/tools/pdf/to-image": "2026-12-20",
-  "/tools/pdf/watermark": "2026-12-14",
   "/tools/pqc/ml-kem-encapsulation": "2026-12-19",
   "/tools/pqc/ml-kem-key-exchange": "2026-12-19",
   "/tools/pqc/ml-dsa-keygen": "2026-12-19",
   "/tools/pqc/sign-verify": "2026-12-19",
-  "/tools/pqc/x-wing": "2026-12-18",
   "/tools/encode/asn1": "2026-12-19",
   "/tools/pqc/acvp-validator": "2026-12-20",
   "/tools/pqc/ml-kem-keygen": "2026-12-19",
   "/tools/text/case": "2026-12-19",
-  "/tools/text/diff": "2026-12-15",
   "/tools/text/lines": "2026-12-19",
-  "/tools/text/lorem": "2026-12-15",
   "/tools/text/regex": "2026-12-19",
   "/tools/time/cron": "2026-12-20",
-  "/tools/time/date-diff": "2026-12-14",
   "/tools/time/timestamp": "2026-12-19",
-  "/tools/time/timezone": "2026-12-14",
 };
 
 const TOOL_PATHS = new Set(toolDefinitions.map((tool) => tool.href));
