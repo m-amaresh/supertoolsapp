@@ -2,6 +2,8 @@ import {
   type Asn1Node as Asn1ReadNode,
   decodeOid,
   decodeText,
+  isPostQuantumOid,
+  OID_NAMES,
   readDerElement,
 } from "./asn1";
 
@@ -307,8 +309,15 @@ function parseExtensions(tbsCertificate: Asn1Node, data: Uint8Array): string[] {
   return names;
 }
 
+/**
+ * A signature or key algorithm's name. Classical algorithms keep the names
+ * OpenSSL prints; post-quantum ones (ML-DSA, SLH-DSA, ML-KEM, X-Wing) take
+ * the ASN.1 decoder's NIST list, so both tools name an OID the same way.
+ */
 function algorithmNameForOid(oid: string): string {
-  return ALGORITHM_NAME_MAP[oid] ?? oid;
+  return (
+    ALGORITHM_NAME_MAP[oid] ?? (isPostQuantumOid(oid) ? OID_NAMES[oid] : oid)
+  );
 }
 
 function formatFingerprint(bytes: Uint8Array): string {

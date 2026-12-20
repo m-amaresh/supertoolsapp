@@ -1582,6 +1582,11 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "SANs list the domain names and IP addresses that a certificate is valid for. Modern browsers require the domain to appear in the SAN field, not just the Common Name.",
       },
       {
+        question: "Does it read post-quantum certificates?",
+        answer:
+          "Yes. ML-DSA and SLH-DSA signatures (FIPS 204 and 205) and ML-KEM keys (FIPS 203) are named by parameter set, such as ML-DSA-65 or ML-KEM-768, from the same NIST identifier list as the ASN.1 / DER Decoder. No bit size is shown for these keys: each parameter set has a fixed size and a NIST security category instead. The signature is not checked.",
+      },
+      {
         question: "Is my certificate data sent to a server?",
         answer:
           "No. All certificate parsing happens locally in your browser. Your PEM data never leaves your device.",

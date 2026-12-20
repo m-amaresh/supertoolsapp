@@ -33,6 +33,30 @@ describe("inspectTlsCertificates", () => {
   });
 });
 
+describe("inspectTlsCertificates: post-quantum certificates", () => {
+  // Made with OpenSSL 3.5: an ML-DSA-65 self-signed CA, an ML-KEM-768 key
+  // certified by it, and an SLH-DSA-SHA2-128s self-signed certificate.
+  it.each([
+    ["mldsa65", "ML-DSA-65", "ML-DSA-65"],
+    ["mlkem768", "ML-DSA-65", "ML-KEM-768"],
+    ["slhdsa128s", "SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128s"],
+  ])(
+    "names %s's algorithms as OpenSSL does",
+    async (name, signature, publicKey) => {
+      const [cert] = await inspectTlsCertificates(fixture(name));
+      expect(cert.signatureAlgorithm).toBe(signature);
+      expect(cert.publicKeyAlgorithm).toBe(publicKey);
+      // A parameter set has one size; there is no bit length to report.
+      expect(cert.publicKeyBitLength).toBeNull();
+    },
+  );
+
+  it("keeps OpenSSL's names for classical algorithms", async () => {
+    const [cert] = await inspectTlsCertificates(fixture("rsa2048"));
+    expect(cert.signatureAlgorithm).toBe("sha256WithRSAEncryption");
+  });
+});
+
 describe("inspectTlsCertificates: bounds and dates", () => {
   it("reads two-digit UTCTime years with the 50-year pivot", async () => {
     const [cert] = await inspectTlsCertificates(fixture("utctime"));
