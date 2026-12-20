@@ -49,10 +49,11 @@ const indentOptions = [
 ];
 
 /** The formatter is loaded on first use; a failed load is shown, not thrown. */
+const ENGINE_FAILURE =
+  "The SQL formatter could not be loaded. Check your connection and try again.";
 const engineFailure = (): SqlFormatResult => ({
   ok: false,
-  error:
-    "The SQL formatter could not be loaded. Check your connection and try again.",
+  error: ENGINE_FAILURE,
 });
 
 /** SQL is parsed, not just reflowed, so cap it lower than plain text tools. */
@@ -149,13 +150,21 @@ export default function SqlFormatter() {
               </span>
             </AlertBox>
           )}
-          {error && (
+          {error === ENGINE_FAILURE ? (
+            // Not a problem with the SQL: dialect advice would mislead.
             <AlertBox variant="error">
-              <span className="font-medium">Could not format this SQL</span>
-              <span className="mt-0.5 text-sm text-muted-foreground">
-                {error}. Check the dialect matches your database.
-              </span>
+              <span>{ENGINE_FAILURE}</span>
             </AlertBox>
+          ) : (
+            error && (
+              <AlertBox variant="error">
+                <span className="font-medium">Could not format this SQL</span>
+                <span className="mt-0.5 text-sm text-muted-foreground">
+                  {error.replace(/\.$/, "")}. Check the dialect matches your
+                  database.
+                </span>
+              </AlertBox>
+            )
           )}
         </ToolStatusStack>
 

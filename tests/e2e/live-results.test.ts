@@ -147,6 +147,36 @@ describe("live conversions", () => {
     },
   );
 
+  it("says the SQL formatter failed to load, without dialect advice, and recovers", async () => {
+    const page = s.page();
+    await page.goto(`${s.baseUrl()}/tools/data/sql`, {
+      waitUntil: "networkidle",
+    });
+    // The formatter loads on first use: refuse it, as an offline tab would.
+    const chunks = "**/_next/static/chunks/**";
+    await page.route(chunks, (route) => route.abort());
+    try {
+      await page.locator("#sql-input").fill("SELECT 1");
+      const alert = page.getByText(/could not be loaded/);
+      await expect.poll(() => alert.count()).toBe(1);
+      const text = await page
+        .locator('[data-slot="card"]')
+        .getByRole("alert")
+        .first()
+        .textContent();
+      expect(text).toBe(
+        "The SQL formatter could not be loaded. Check your connection and try again.",
+      );
+    } finally {
+      await page.unroute(chunks);
+    }
+    await page.locator("#sql-input").fill("select 2");
+    await expect
+      .poll(() => page.locator("#sql-output").inputValue())
+      .toMatch(/SELECT\s+2/);
+    expect(await page.getByText(/could not be loaded/).count()).toBe(0);
+  });
+
   it("keeps the previous output while typing, hides the stale verdict and clears on a setting change", async () => {
     const page = s.page();
     await page.goto(`${s.baseUrl()}/tools/data/json`, {
