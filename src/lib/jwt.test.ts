@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decodeJwt, msUntilExpiryChange } from "./jwt";
 
 const b64url = (value: unknown) =>
@@ -89,6 +89,31 @@ describe("decodeJwt: deeply nested claims", () => {
     expect(result.error).toBe(
       "Failed to decode JWT header: nesting exceeds 256 levels.",
     );
+  });
+
+  it("reports Firefox's stack overflow, an InternalError, the same way", async () => {
+    // Firefox throws InternalError ("too much recursion"), not RangeError,
+    // when the number-preserving parse recurses too deep; Node cannot, so
+    // the parse is made to throw it in a fresh copy of the module.
+    class InternalError extends Error {}
+    vi.resetModules();
+    vi.doMock("./json", async (load) => ({
+      ...(await load<typeof import("./json")>()),
+      parseJsonPreservingNumbers: () => {
+        throw new InternalError("too much recursion");
+      },
+    }));
+    try {
+      const fresh = await import("./jwt");
+      const result = fresh.decodeJwt(raw("{}", `{"a":${deep(10_000)}}`));
+      expect(result.decoded).toBeNull();
+      expect(result.error).toBe(
+        "Failed to decode JWT header: nesting exceeds 256 levels.",
+      );
+    } finally {
+      vi.doUnmock("./json");
+      vi.resetModules();
+    }
   });
 });
 

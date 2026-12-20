@@ -48,13 +48,15 @@ function displayJson(text: string): string {
   let preserved: unknown;
   try {
     preserved = parseJsonPreservingNumbers(text);
-  } catch (e) {
-    // The reviver walk recurses: a stack overflow means very deep nesting.
-    if (e instanceof RangeError) {
-      throw new TreeError("Nesting exceeds 256 levels.");
+  } catch {
+    // The text already parsed as JSON, so a failure here is either the
+    // reviver walk overflowing the stack on very deep nesting (RangeError in
+    // Chromium and WebKit, InternalError in Firefox) or a browser without
+    // source-text JSON, which cannot keep numbers exact.
+    if (typeof (JSON as { rawJSON?: unknown }).rawJSON !== "function") {
+      return text;
     }
-    // No source-text JSON in this browser: show the text as it came.
-    return text;
+    throw new TreeError("Nesting exceeds 256 levels.");
   }
   try {
     checkJsonTree(preserved, 2);
