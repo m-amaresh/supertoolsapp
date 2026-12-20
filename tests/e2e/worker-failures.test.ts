@@ -10,17 +10,35 @@ import { type RunningServer, startProductionServer } from "./server";
  * an error, leaves its button usable and works once workers do.
  */
 
-/** Makes `new Worker` throw while `__blockWorkers` is true. */
+/**
+ * Makes `new Worker` throw while `__blockWorkers` is true. While
+ * `__failSend` is true, `postMessage` keeps the request's private key
+ * buffer in `__sentKey` and then throws before anything is transferred, as
+ * a browser does for data it cannot clone.
+ */
 function controlWorkers() {
   const RealWorker = window.Worker;
-  const control = window as unknown as { __blockWorkers: boolean };
+  const control = window as unknown as {
+    __blockWorkers: boolean;
+    __failSend: boolean;
+    __sentKey?: ArrayBuffer;
+  };
   control.__blockWorkers = false;
+  control.__failSend = false;
   window.Worker = class extends RealWorker {
     constructor(url: string | URL, options?: WorkerOptions) {
       if (control.__blockWorkers) {
         throw new DOMException("Workers are blocked", "SecurityError");
       }
       super(url, options);
+    }
+    postMessage(message: unknown, transfer?: unknown) {
+      if (control.__failSend) {
+        control.__sentKey = (message as { secretKey?: ArrayBuffer }).secretKey;
+        throw new DOMException("Cannot clone", "DataCloneError");
+      }
+      // biome-ignore lint/suspicious/noExplicitAny: forwards either overload
+      super.postMessage(message, transfer as any);
     }
   };
 }
@@ -60,6 +78,32 @@ describe("worker failures", () => {
       (window as unknown as { __blockWorkers: boolean }).__blockWorkers = value;
     }, block);
   const crashed = () => page.getByText("Something went wrong").count();
+
+  it("Sign & Verify wipes a private key the worker was never sent", async () => {
+    await open("/tools/pqc/sign-verify");
+    await page.locator("#sig-message").fill("test");
+    // A synthetic ML-DSA-65 private key: 4,032 bytes, never a real key.
+    await page.locator("#sig-private-key").fill("ab".repeat(4032));
+    await page.evaluate(() => {
+      (window as unknown as { __failSend: boolean }).__failSend = true;
+    });
+    await page.getByRole("button", { name: /^Sign(ing…)?(Ctrl|⌘|$)/ }).click();
+    await expect
+      .poll(() =>
+        page
+          .getByText("The signature worker failed to start in this browser.")
+          .count(),
+      )
+      .toBe(1);
+    const sent = await page.evaluate(() => {
+      const key = (window as unknown as { __sentKey?: ArrayBuffer }).__sentKey;
+      const bytes = key ? new Uint8Array(key) : new Uint8Array(0);
+      return { length: bytes.length, zeroed: bytes.every((b) => b === 0) };
+    });
+    expect(sent).toEqual({ length: 4032, zeroed: true });
+    expect(await crashed()).toBe(0);
+    expect(pageErrors).toEqual([]);
+  });
 
   it("ML-DSA key generation reports the failure and can try again", async () => {
     await open("/tools/pqc/ml-dsa-keygen");

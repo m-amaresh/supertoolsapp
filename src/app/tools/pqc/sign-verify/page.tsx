@@ -445,16 +445,20 @@ export default function PqcSignVerifyPage() {
     [messageFile, messageText],
   );
 
-  /** One worker per request; its answer is dropped once replaced. */
+  /**
+   * One worker per request; its answer is dropped once replaced. False when
+   * the worker could not be started or sent the request, so the request's
+   * buffers were never transferred and still belong to the caller.
+   */
   const startWorker = useCallback(
     (
       request: SignRequest,
       transfer: ArrayBuffer[],
       onAnswer: (answer: SignResponse) => void,
       key: string,
-    ) => {
+    ): boolean => {
       setBusy(request.op);
-      startWorkerRun<SignRequest, SignResponse>(
+      return startWorkerRun<SignRequest, SignResponse>(
         () => new Worker(new URL("./sign.worker.ts", import.meta.url)),
         request,
         transfer,
@@ -499,7 +503,7 @@ export default function PqcSignVerifyPage() {
       const transfer = [request.message, request.secretKey, request.context];
       const used = algorithm;
       const usedDeterministic = deterministic;
-      startWorker(
+      const started = startWorker(
         request,
         transfer,
         (answer) => {
@@ -527,6 +531,8 @@ export default function PqcSignVerifyPage() {
         },
         key,
       );
+      // Never transferred: the key's bytes are still the page's to wipe.
+      if (!started) secretKey.fill(0);
     } catch (e) {
       secretKey?.fill(0);
       fail(key, e instanceof Error ? e.message : "Signing failed.");
