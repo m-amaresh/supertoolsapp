@@ -127,6 +127,8 @@ describe("cron", () => {
         "25/20 * * * *",
         "Every 20 minutes from minute 25 on, restarting each hour",
       ],
+      ["15 */5 * * *", "At minute 15 past every 5 hours, restarting each day"],
+      ["15 */6 * * *", "At minute 15 past every 6 hours"],
     ])("%s → %s", (expression, description) => {
       expect(parseCron(expression).description).toBe(description);
     });
@@ -169,6 +171,10 @@ describe("cron", () => {
     it.each([
       ["0 0 * * FUNDAY", "Invalid day-of-week field"],
       ["0 0 * MON *", "Invalid month field"],
+      ["0 0 * JAN2 *", "Invalid month field"],
+      ["0 0 * 1JAN *", "Invalid month field"],
+      ["0 0 * */JAN *", "Invalid month field"],
+      ["0 0 * * MON1", "Invalid day-of-week field"],
       ["0 0 JAN * *", "Invalid day-of-month field"],
     ])("refuses %s", (expression, error) => {
       expect(parseCron(expression).error).toBe(error);

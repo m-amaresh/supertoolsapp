@@ -48,13 +48,20 @@ const DAY_ABBREVIATIONS = DAY_NAMES.map((name) =>
 
 /**
  * Replaces names with their numbers ("MON-FRI" → "1-5", "jan,Jul" → "1,7").
- * An unknown word is left for parseField to refuse.
+ * Only a whole value or range end is a name: "JAN2", "1JAN" or a name after
+ * "/" is left as written for parseField to refuse, never read as a month.
  */
 function numberNames(field: string, names: string[]): string {
-  return field.replace(/[a-z]+/gi, (word) => {
-    const index = names.indexOf(word.toLowerCase());
-    return index > 0 || (index === 0 && names[0] !== "") ? String(index) : word;
-  });
+  return field
+    .split(/([,/-])/)
+    .map((token, i, tokens) => {
+      if (!/^[a-z]+$/i.test(token) || tokens[i - 1] === "/") return token;
+      const index = names.indexOf(token.toLowerCase());
+      return index > 0 || (index === 0 && names[0] !== "")
+        ? String(index)
+        : token;
+    })
+    .join("");
 }
 
 /** The standard macros and the five fields each stands for. */
@@ -284,7 +291,13 @@ function buildDescription(fields: CronFields): string {
         `At ${fields.hour.padStart(2, "0")}:${fields.minute.padStart(2, "0")}`,
       );
     } else {
-      parts.push(`At minute ${minDesc} past ${hourDesc}`);
+      // A stepped hour or minute starts again each day or hour, so say so
+      // ("past every 5 hours" runs at 20:15 and then 00:15).
+      parts.push(
+        `At minute ${minDesc} past ${hourDesc}` +
+          restarting(fields.hour, 24, 0, "day") +
+          restarting(fields.minute, 60, 0, "hour"),
+      );
     }
   } else if (fields.minute.includes("/")) {
     const minuteDesc = describeField(fields.minute, null, "minute");
