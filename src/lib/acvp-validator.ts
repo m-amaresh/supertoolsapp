@@ -190,11 +190,7 @@ export function mergeAcvp(
 }
 
 type Mode =
-  | "ML-KEM keyGen"
-  | "ML-KEM encapDecap"
-  | "keyGen"
-  | "sigGen"
-  | "sigVer";
+  "ML-KEM keyGen" | "ML-KEM encapDecap" | "keyGen" | "sigGen" | "sigVer";
 
 function modeOf(set: AcvpVectorSet): Mode {
   const { algorithm, mode } = set;
@@ -241,11 +237,7 @@ function outputFields(mode: Mode, group: AcvpGroup): string[] | null {
 }
 
 export type CaseStatus =
-  | "pass"
-  | "fail"
-  | "missing"
-  | "verified"
-  | "not-checked";
+  "pass" | "fail" | "missing" | "verified" | "not-checked";
 
 export interface CaseResult {
   tgId: number;

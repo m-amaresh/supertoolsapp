@@ -7,11 +7,7 @@ import {
 } from "./bytes";
 
 export type HashAlgorithm =
-  | "MD5"
-  | "SHA-1"
-  | "SHA-256"
-  | "SHA-512"
-  | "SHA3-256";
+  "MD5" | "SHA-1" | "SHA-256" | "SHA-512" | "SHA3-256";
 export type HashTextEncoding = "utf8" | "latin1" | "hex";
 export type HashOutputEncoding = "hex" | "base64" | "base64url";
 

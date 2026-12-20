@@ -65,12 +65,7 @@ interface OrganizedResult {
 }
 
 type PageAction =
-  | "earlier"
-  | "later"
-  | "rotate-left"
-  | "rotate-right"
-  | "duplicate"
-  | "delete";
+  "earlier" | "later" | "rotate-left" | "rotate-right" | "duplicate" | "delete";
 
 export default function PdfOrganizeTool() {
   const checked = useCheckedPdf(WORDING);

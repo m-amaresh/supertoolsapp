@@ -1,10 +1,5 @@
 export type LineSort =
-  | "none"
-  | "asc"
-  | "desc"
-  | "natural"
-  | "shortest"
-  | "longest";
+  "none" | "asc" | "desc" | "natural" | "shortest" | "longest";
 
 export interface LineOptions {
   sort: LineSort;

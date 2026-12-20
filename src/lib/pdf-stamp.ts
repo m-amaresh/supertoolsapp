@@ -59,8 +59,7 @@ export interface DisplayedSize {
 // ── Text ──
 
 export type EncodedText =
-  | { ok: true; codes: number[] }
-  | { ok: false; character: string };
+  { ok: true; codes: number[] } | { ok: false; character: string };
 
 /** WinAnsiEncoding codes for `text`, or the first character it cannot show. */
 export function encodeWinAnsi(text: string): EncodedText {

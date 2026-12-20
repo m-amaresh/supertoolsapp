@@ -103,8 +103,7 @@ function joinForCompare(pages: string[]): string {
 }
 
 export type PdfCompareResult =
-  | { ok: true; lines: DiffLine[] }
-  | { ok: false; message: string };
+  { ok: true; lines: DiffLine[] } | { ok: false; message: string };
 
 /**
  * Line diff of two documents' text. Page breaks are ignored, so text that
