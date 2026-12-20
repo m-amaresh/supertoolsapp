@@ -223,7 +223,12 @@ function decodeInteger(content: Uint8Array): string {
   return `${hexPreview(content)} (${plural(bits, "bit")})`;
 }
 
-function decodeText(tagNumber: number, content: Uint8Array): string {
+/**
+ * A string type's content as text: BMPString as UTF-16BE, UTF8String with
+ * a leading U+FEFF kept, the others one byte per character. Shared with
+ * the TLS certificate decoder, so both read the same bytes the same way.
+ */
+export function decodeText(tagNumber: number, content: Uint8Array): string {
   if (tagNumber === 30) {
     // BMPString: UTF-16BE.
     const units: string[] = [];

@@ -41,6 +41,27 @@ describe("inspectTlsCertificates: bounds and dates", () => {
     expect(cert.notAfter).toBe("2049-12-31T23:59:59.000Z");
   });
 
+  it("refuses a malformed OID as the ASN.1 decoder does", async () => {
+    // sha256WithRSAEncryption with its last byte's continuation bit set:
+    // the OID now ends mid-arc. The old TLS reader quietly dropped the
+    // unfinished arc and showed 1.2.840.113549.1.1.
+    const der = Buffer.from(
+      fixture("rsa2048").replace(/-----[A-Z ]+-----|\s/g, ""),
+      "base64",
+    );
+    const oid = Buffer.from("06092a864886f70d01010b", "hex");
+    let at = der.indexOf(oid);
+    expect(at).toBeGreaterThan(0);
+    while (at !== -1) {
+      der[at + oid.length - 1] = 0x8b;
+      at = der.indexOf(oid, at + 1);
+    }
+    const pem = `-----BEGIN CERTIFICATE-----\n${der.toString("base64")}\n-----END CERTIFICATE-----`;
+    await expect(inspectTlsCertificates(pem)).rejects.toThrow(
+      /Object identifier ends mid-arc/,
+    );
+  });
+
   it("refuses deeply nested DER with a clear error, not a stack overflow", async () => {
     // 20,000 nested SEQUENCE headers, each with a 3-byte long-form length.
     const depth = 20_000;

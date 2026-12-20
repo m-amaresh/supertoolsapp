@@ -1,4 +1,13 @@
-import { type Asn1Node as Asn1ReadNode, readDerElement } from "./asn1";
+import {
+  type Asn1Node as Asn1ReadNode,
+  decodeOid,
+  decodeText,
+  readDerElement,
+} from "./asn1";
+
+/** IA5String's tag: times and SAN names are one byte per character. */
+const IA5_STRING = 22;
+
 import { base64ToBytes, bytesToHex, sha256 } from "./bytes";
 import { decodePemBody, pemBlocks } from "./pem";
 
@@ -67,29 +76,6 @@ const ALGORITHM_NAME_MAP: Record<string, string> = {
   "1.3.101.113": "Ed448",
 };
 
-function decodeAscii(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
-}
-
-function decodeBmpString(bytes: Uint8Array): string {
-  if (bytes.length % 2 !== 0) return "";
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 2) {
-    out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
-  }
-  return out;
-}
-
-function decodeString(tag: number, bytes: Uint8Array): string {
-  if (tag === 0x0c) {
-    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-  }
-  if (tag === 0x1e) {
-    return decodeBmpString(bytes);
-  }
-  return decodeAscii(bytes);
-}
-
 const TAG_CLASSES = ["universal", "application", "context", "private"];
 
 /** asn1.ts's node in the shape this module reads: numbers and offsets. */
@@ -120,22 +106,6 @@ function parseAsn1Node(data: Uint8Array, offset: number): Asn1Node {
 // first, is base-128 with a continuation high bit; the first one packs the
 // first two arcs as first*40 + second, where second may exceed 39 under arc 2
 // (e.g. 2.999). BigInt keeps very large arcs such as 2.25.<UUID> exact.
-function parseOid(bytes: Uint8Array): string {
-  const subidentifiers: bigint[] = [];
-  let value = 0n;
-  for (const byte of bytes) {
-    value = (value << 7n) | BigInt(byte & 0x7f);
-    if ((byte & 0x80) === 0) {
-      subidentifiers.push(value);
-      value = 0n;
-    }
-  }
-  const [first, ...rest] = subidentifiers;
-  if (first === undefined) return "";
-  const head = first < 40n ? 0n : first < 80n ? 1n : 2n;
-  return [head, first - head * 40n, ...rest].join(".");
-}
-
 // Key sizes as OpenSSL reports them, for algorithms whose size is fixed by
 // the curve rather than readable from the key bytes.
 const CURVE_BITS: Record<string, number> = {
@@ -177,7 +147,7 @@ function publicKeyBits(
   if (algorithmOid in FIXED_KEY_BITS) return FIXED_KEY_BITS[algorithmOid];
   if (algorithmOid === EC_PUBLIC_KEY_OID) {
     if (parameters?.tag !== 0x06) return null;
-    return CURVE_BITS[parseOid(asn1Value(parameters, der))] ?? null;
+    return CURVE_BITS[decodeOid(asn1Value(parameters, der))] ?? null;
   }
   if (RSA_OIDS.has(algorithmOid) && bitString.length > 1) {
     try {
@@ -209,7 +179,7 @@ function formatSerial(integerBytes: Uint8Array): string {
 // UTCTime: YYMMDDHHmmssZ — two-digit year, pivot at 50 (>=50 → 19xx, <50 → 20xx).
 // GeneralizedTime: YYYYMMDDHHmmssZ — four-digit year.
 function parseTime(node: Asn1Node, data: Uint8Array): string | null {
-  const raw = decodeAscii(asn1Value(node, data));
+  const raw = decodeText(IA5_STRING, asn1Value(node, data));
   if (node.tag === 0x17) {
     const match = raw.match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/);
     if (!match) return raw || null;
@@ -255,9 +225,9 @@ function parseName(
       const valueNode = attrSeq.children[1];
       if (oidNode.tagClass !== 0 || oidNode.tag !== 6) continue;
 
-      const oid = parseOid(asn1Value(oidNode, data));
+      const oid = decodeOid(asn1Value(oidNode, data));
       const name = OID_NAME_MAP[oid] ?? oid;
-      const value = decodeString(valueNode.tag, asn1Value(valueNode, data));
+      const value = decodeText(valueNode.tag, asn1Value(valueNode, data));
       attributes.push({ oid, name, value });
     }
   }
@@ -280,11 +250,11 @@ function parseSubjectAltNamesFromExtensionValue(value: Uint8Array): string[] {
     const bytes = value.subarray(nameNode.valueStart, nameNode.valueEnd);
 
     if (nameNode.tag === 1) {
-      names.push(`EMAIL:${decodeAscii(bytes)}`);
+      names.push(`EMAIL:${decodeText(IA5_STRING, bytes)}`);
     } else if (nameNode.tag === 2) {
-      names.push(`DNS:${decodeAscii(bytes)}`);
+      names.push(`DNS:${decodeText(IA5_STRING, bytes)}`);
     } else if (nameNode.tag === 6) {
-      names.push(`URI:${decodeAscii(bytes)}`);
+      names.push(`URI:${decodeText(IA5_STRING, bytes)}`);
     } else if (nameNode.tag === 7) {
       if (bytes.length === 4) {
         names.push(`IP:${Array.from(bytes).join(".")}`);
@@ -296,7 +266,7 @@ function parseSubjectAltNamesFromExtensionValue(value: Uint8Array): string[] {
         names.push(`IP:${parts.join(":")}`);
       }
     } else if (nameNode.tag === 8) {
-      names.push(`RID:${parseOid(bytes)}`);
+      names.push(`RID:${decodeOid(bytes)}`);
     }
   }
 
@@ -318,7 +288,7 @@ function parseExtensions(tbsCertificate: Asn1Node, data: Uint8Array): string[] {
     if (extension.children.length < 2) continue;
 
     const oidNode = extension.children[0];
-    const oid = parseOid(asn1Value(oidNode, data));
+    const oid = decodeOid(asn1Value(oidNode, data));
 
     let extnValueNode = extension.children[1];
     if (extnValueNode.tagClass === 0 && extnValueNode.tag === 1) {
@@ -400,7 +370,7 @@ function parseCertificateDer(
 
   const signatureAlgorithmOidNode = signatureAlgorithmNode.children[0];
   const signatureAlgorithmOid = signatureAlgorithmOidNode
-    ? parseOid(asn1Value(signatureAlgorithmOidNode, der))
+    ? decodeOid(asn1Value(signatureAlgorithmOidNode, der))
     : "";
 
   const issuer = parseName(issuerNode, der);
@@ -416,7 +386,7 @@ function parseCertificateDer(
   const spkiAlgorithm = subjectPublicKeyInfoNode.children[0];
   const spkiAlgNode = spkiAlgorithm?.children[0];
   const publicKeyAlgorithmOid = spkiAlgNode
-    ? parseOid(asn1Value(spkiAlgNode, der))
+    ? decodeOid(asn1Value(spkiAlgNode, der))
     : "";
 
   const publicKeyBitString = subjectPublicKeyInfoNode.children[1];
