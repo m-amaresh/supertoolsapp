@@ -116,7 +116,7 @@ export default function Asn1Decoder() {
   }, [file, input]);
   const active =
     Boolean(file) || (input.trim() !== "" && input.length <= MAX_INPUT_SIZE);
-  const { value } = useLiveResult(active ? compute : null, {
+  const { value, pending } = useLiveResult(active ? compute : null, {
     onError: decodeFailure,
     delayMs: 200,
   });
@@ -283,7 +283,8 @@ export default function Asn1Decoder() {
                   {parse.count.toLocaleString("en-US")} elements · depth{" "}
                   {parse.depth}
                 </ToolMeta>
-                <CopyButton text={dump} />
+                {/* While an edit waits, this is the previous input's dump. */}
+                <CopyButton text={dump} disabled={pending} />
               </ToolFieldHeader>
               <div className="max-h-[40rem] overflow-auto rounded-md border border-border bg-background p-3">
                 <ul aria-label="ASN.1 structure">

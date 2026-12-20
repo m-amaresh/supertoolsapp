@@ -116,6 +116,37 @@ describe("live conversions", () => {
     },
   );
 
+  it.each([
+    ["text/case", "case", "hello world", "goodbye moon"],
+    ["encode/asn1", "asn1", "020101", "020102"],
+  ])(
+    "%s offers no Copy of the previous result while an edit is pending",
+    async (route, id, first, second) => {
+      const page = s.page();
+      await page.goto(`${s.baseUrl()}/tools/${route}`, {
+        waitUntil: "networkidle",
+      });
+      const field = page.locator(`#${id}-input`);
+      const copies = page
+        .locator('[data-slot="card"]')
+        .getByRole("button", { name: "Copy to clipboard" });
+      const enabled = () =>
+        copies.evaluateAll(
+          (buttons) =>
+            buttons.filter((b) => !(b as HTMLButtonElement).disabled).length,
+        );
+      await field.fill(first);
+      await expect.poll(enabled).toBeGreaterThan(0);
+
+      // Straight after the edit every result on screen is the first input's.
+      await field.fill(second);
+      expect(await enabled()).toBe(0);
+
+      // Copy comes back once the new result is in.
+      await expect.poll(enabled).toBeGreaterThan(0);
+    },
+  );
+
   it("keeps the previous output while typing, hides the stale verdict and clears on a setting change", async () => {
     const page = s.page();
     await page.goto(`${s.baseUrl()}/tools/data/json`, {

@@ -37,10 +37,14 @@ export default function CaseConverter() {
       })),
     [input],
   );
-  const allConversions = useLiveResult(
+  const live = useLiveResult(
     input.trim() && input.length <= MAX_INPUT_SIZE ? compute : null,
     { delayMs: 200 },
-  ).value;
+  );
+  const allConversions = live.value;
+  // While an edit waits for its result, the conversions are the previous
+  // input's: they must not be copied as if they were current.
+  const outputStale = live.pending;
   const output =
     allConversions?.find((option) => option.value === activeCase)?.converted ??
     "";
@@ -105,7 +109,7 @@ export default function CaseConverter() {
               label={`Selected · ${allConversions.find((opt) => opt.value === activeCase)?.label}`}
               className="mb-0 px-4 py-3"
             >
-              {output && <CopyButton text={output} />}
+              {output && <CopyButton text={output} disabled={outputStale} />}
             </ToolFieldHeader>
             <div className="divide-y divide-border">
               {allConversions.map((opt) => {
@@ -136,7 +140,7 @@ export default function CaseConverter() {
                     <code className="min-w-12 flex-1 break-all whitespace-pre-wrap font-mono text-sm text-foreground">
                       {converted}
                     </code>
-                    <CopyButton text={converted} />
+                    <CopyButton text={converted} disabled={outputStale} />
                   </div>
                 );
               })}
