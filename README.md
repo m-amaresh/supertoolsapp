@@ -8,7 +8,7 @@
     <img src="https://img.shields.io/badge/Vercel-deployed-000000?style=for-the-badge&logo=vercel&logoColor=white" />
   </a>
   <br/>
-  <img src="https://img.shields.io/badge/node-26.15.0-339933?style=for-the-badge&logo=node.js&logoColor=white" />
+  <img src="https://img.shields.io/badge/node-26.15.1-339933?style=for-the-badge&logo=node.js&logoColor=white" />
   <img src="https://img.shields.io/badge/Next.js-16.x.x-black?style=for-the-badge&logo=next.js&logoColor=white" />
 </p>
 
@@ -20,7 +20,7 @@ A fast, privacy-first suite of developer utilities that run entirely in your bro
 
 ## Quick Start
 
-Requires Node.js `26.15.0` and pnpm `12.29.0`.
+Requires Node.js `26.15.1` and pnpm `12.30.1`.
 
 ```bash
 pnpm install

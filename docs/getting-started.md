@@ -5,10 +5,10 @@ and how to build a tool, see the [Agent Guide](agent-guide.md).
 
 ## Requirements
 
-- Node.js `26.15.0` — pinned in `.github/actions/setup/action.yml`, the setup
+- Node.js `26.15.1` — pinned in `.github/actions/setup/action.yml`, the setup
   step every CI job shares. `package.json`'s `engines` stays at `26.x`, the
   form Vercel uses to pick the runtime's major version.
-- pnpm `12.29.0` — pinned only in `package.json`'s `packageManager` field; CI
+- pnpm `12.30.1` — pinned only in `package.json`'s `packageManager` field; CI
   reads it from there. The lockfile records it too, so commit the lockfile
   change `pnpm install` produces.
 
