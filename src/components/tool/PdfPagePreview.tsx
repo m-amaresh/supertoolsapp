@@ -124,8 +124,8 @@ export function PdfPagePreview({
                     className={cn(
                       "flex cursor-pointer items-center justify-center overflow-hidden rounded-sm border bg-background transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       isSelected
-                        ? "border-ring ring-2 ring-ring"
-                        : "border-border hover:border-ring/60",
+                        ? "border-primary ring-2 ring-primary"
+                        : "border-border hover:border-primary/50",
                       dimmed && !isSelected && "opacity-40 hover:opacity-70",
                     )}
                     style={{

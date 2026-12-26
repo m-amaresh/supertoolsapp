@@ -467,7 +467,13 @@ integration stay in their existing stylesheets.
   (`bg-surface`, `text-muted-foreground`, `border-border`, `border-strong`,
   `primary`, `success`/`warn`/`error` with `-foreground`/`-muted`, `match`…).
   No hex or rgb literals, no Tailwind palette colours (`text-gray-500`). All
-  greys share the cool tint. A new token needs values for both themes and
+  greys share the cool tint. `primary` is the one brand colour, cobalt (a
+  lighter blue in dark mode): main buttons, the labels of every other
+  button (Copy, Clear, Paste, Upload), inline links, whatever is selected or
+  active (options, checkboxes, the sidebar bar, a picked page, a drop target),
+  card hover borders and the logo mark. Headings, body text, borders, focus
+  rings, icon-only buttons and presets (`variant="preset"`) not in use stay
+  neutral. A new token needs values for both themes and
   must pass the contrast test.
 - **Type scale, four steps:** `text-base` (body, descriptions), `text-sm`
   (labels, buttons, hints, alert details, summaries), `text-xs` (compact

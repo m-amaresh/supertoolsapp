@@ -91,7 +91,7 @@ export function FileDropZone({
         }}
         className={cn(
           "flex min-w-0 flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center wrap-anywhere transition-colors",
-          isDragging ? "border-ring bg-accent" : "border-input bg-muted/20",
+          isDragging ? "border-primary bg-accent" : "border-input bg-muted/20",
           className,
         )}
       >

@@ -94,7 +94,7 @@ export function PdfCoverThumbnail({
       aria-label={`Open ${file?.name ?? "document"}`}
       className={cn(
         frame,
-        "cursor-pointer transition-colors hover:border-ring/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "cursor-pointer transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
       style={size}
     >

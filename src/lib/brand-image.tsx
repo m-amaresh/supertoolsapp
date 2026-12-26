@@ -21,10 +21,11 @@ import { ImageResponse } from "next/og";
 export const OG_SIZE = { width: 1200, height: 630 };
 
 // ImageResponse can't read CSS custom properties: these mirror the light
-// theme's tokens in globals.css (`--background`, `--primary`,
+// theme's tokens in globals.css (`--background`, `--foreground`, `--primary`,
 // `--primary-foreground`, `--muted-foreground`), so change both together.
 const BACKGROUND = "#ffffff";
-const PRIMARY = "#1c2230";
+const FOREGROUND = "#202633";
+const PRIMARY = "#2547f4";
 const PRIMARY_FOREGROUND = "#ffffff";
 const MUTED = "#505b6d";
 
@@ -93,7 +94,7 @@ export async function renderCard(): Promise<ImageResponse> {
         height: "100%",
         padding: "0 72px",
         backgroundColor: BACKGROUND,
-        color: PRIMARY,
+        color: FOREGROUND,
         fontFamily: "Inter",
       }}
     >

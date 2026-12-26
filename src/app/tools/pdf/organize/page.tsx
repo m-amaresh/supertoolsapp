@@ -331,7 +331,7 @@ export default function PdfOrganizeTool() {
                         type="button"
                         onClick={() => setViewerPage(page.source)}
                         aria-label={`Open original page ${page.source}`}
-                        className="flex cursor-pointer items-center justify-center overflow-hidden rounded-sm border border-border bg-background hover:border-ring/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="flex cursor-pointer items-center justify-center overflow-hidden rounded-sm border border-border bg-background hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         style={{
                           width: THUMBNAIL_WIDTH,
                           height: THUMBNAIL_WIDTH * 1.3,

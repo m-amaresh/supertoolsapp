@@ -28,7 +28,7 @@ const PRODUCTION_SITE_URL = "https://www.supertoolsapp.com";
  * Bump when the Open Graph card's *design* changes. Why the URL needs a manual
  * version at all is explained on `socialImages` in `src/lib/metadata.ts`.
  */
-export const OG_IMAGE_VERSION = "2";
+export const OG_IMAGE_VERSION = "3";
 
 /**
  * The person behind the site. `AUTHOR_ID` is the exact `@id` amaresh.me gives

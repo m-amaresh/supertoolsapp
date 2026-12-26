@@ -387,6 +387,7 @@ export default function UrlParserBuilder() {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="text-foreground"
                     onClick={() => removeParam(param.id)}
                     aria-label={`Remove query parameter ${index + 1}`}
                   >

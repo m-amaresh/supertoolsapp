@@ -129,7 +129,7 @@ export default function CaseConverter() {
                       size="sm"
                       className={`w-36 flex-shrink-0 justify-start px-2 ${
                         isActive
-                          ? "text-foreground hover:text-foreground"
+                          ? "text-primary hover:text-primary"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                       onClick={() => setActiveCase(opt.value)}

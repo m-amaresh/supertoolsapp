@@ -202,9 +202,8 @@ export default function CidrCalculator() {
                 <Button
                   key={preset.value}
                   type="button"
-                  variant="secondary"
+                  variant="preset"
                   size="sm"
-                  className={isActive ? "ring-1 ring-ring" : undefined}
                   onClick={() => setInput(preset.value)}
                   aria-pressed={isActive}
                 >
@@ -333,6 +332,7 @@ function RequestRow({
           type="button"
           variant="ghost"
           size="sm"
+          className="text-foreground"
           onClick={onRemove}
           aria-label={`Remove subnet ${index + 1}`}
         >

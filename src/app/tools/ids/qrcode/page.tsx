@@ -176,7 +176,7 @@ export default function QrCodeGenerator() {
               <Button
                 key={preset.name}
                 type="button"
-                variant="secondary"
+                variant="preset"
                 size="sm"
                 onClick={() => setInput(preset.template)}
                 title={preset.description}

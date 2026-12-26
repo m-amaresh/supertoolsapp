@@ -31,6 +31,7 @@ import {
   ToolStatusStack,
 } from "@/components/tool/ToolScaffold";
 import { Button } from "@/components/ui/button";
+import { inlineLink } from "@/components/ui/inline-link";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { usePdfResult } from "@/hooks/usePdfResult";
 import { useRunShortcut } from "@/hooks/useRunShortcut";
@@ -478,7 +479,7 @@ export default function PdfMergeTool() {
               onDrop={handleDrop}
               className={`rounded-md border border-dashed transition-colors ${
                 isDragging
-                  ? "border-ring bg-accent"
+                  ? "border-primary bg-accent"
                   : "border-input bg-muted/20"
               }`}
             >
@@ -616,7 +617,7 @@ export default function PdfMergeTool() {
                       <button
                         type="button"
                         onClick={openFilePicker}
-                        className="cursor-pointer underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="cursor-pointer text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         choose files
                       </button>
@@ -700,10 +701,7 @@ export default function PdfMergeTool() {
         </strong>{" "}
         Password-protected PDFs cannot be merged until their protection is
         removed — the{" "}
-        <Link
-          href="/tools/pdf/unlock"
-          className="underline underline-offset-2 hover:text-foreground"
-        >
+        <Link href="/tools/pdf/unlock" className={inlineLink}>
           PDF Password Remover
         </Link>{" "}
         does that locally as well.

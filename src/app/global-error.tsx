@@ -70,7 +70,7 @@ export default function GlobalError({
                 alignItems: "center",
                 gap: "0.375rem",
                 borderRadius: "0.375rem",
-                background: "#2563eb",
+                background: "#2547f4",
                 padding: "0 0.875rem",
                 fontSize: "13px",
                 fontWeight: 500,

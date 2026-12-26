@@ -116,7 +116,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
             href="/"
             onClick={onClose}
             aria-current={pathname === "/" ? "page" : undefined}
-            className="relative mb-5 flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-r-full aria-[current=page]:before:bg-foreground"
+            className="relative mb-5 flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-r-full aria-[current=page]:before:bg-primary"
           >
             <FontAwesomeIcon
               icon={faTableCellsLarge}
@@ -157,7 +157,7 @@ export function Sidebar({ isOpen, onClose, onDismiss }: SidebarProps) {
                             isActive
                               ? // The bar carries the state: a tint alone is too
                                 // close to the panel to see (WCAG 1.4.11).
-                                "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-foreground bg-accent font-semibold text-accent-foreground"
+                                "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary bg-accent font-semibold text-accent-foreground"
                               : "font-medium text-foreground hover:bg-accent"
                           }`}
                         >

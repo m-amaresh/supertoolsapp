@@ -322,9 +322,8 @@ export default function RegexTester() {
                 <Button
                   key={preset.name}
                   type="button"
-                  variant="secondary"
+                  variant="preset"
                   size="sm"
-                  className={isActive ? "ring-1 ring-ring" : undefined}
                   onClick={() => handlePreset(preset)}
                   title={preset.description}
                   aria-pressed={isActive}

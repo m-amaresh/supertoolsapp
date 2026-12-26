@@ -19,7 +19,7 @@
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
-  --primary: #1c2230;
+  --primary: #2547f4;
   --primary-foreground: #ffffff;
   --secondary: #edf0f4;
   --secondary-foreground: var(--foreground);
@@ -106,7 +106,8 @@
   --card-foreground: var(--foreground);
   --popover: #222833;
   --popover-foreground: var(--foreground);
-  --primary: #e6e9f0;
+  /* Lighter than the light theme's cobalt, which is only 2.7:1 here. */
+  --primary: #7b93ff;
   --primary-foreground: #171b23;
   --secondary: #2a3140;
   --secondary-foreground: var(--foreground);

@@ -350,7 +350,7 @@ export default function CronParser() {
                     onClick={() => handlePreset(preset.expression)}
                     title={preset.expression}
                     size="sm"
-                    variant="secondary"
+                    variant="preset"
                   >
                     {preset.name}
                   </Button>
@@ -375,7 +375,7 @@ export default function CronParser() {
                       key={template.name}
                       type="button"
                       size="sm"
-                      variant="secondary"
+                      variant="preset"
                       onClick={() => handleBuilderTemplate(template)}
                     >
                       {template.name}

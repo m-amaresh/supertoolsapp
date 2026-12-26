@@ -156,7 +156,8 @@ export default function TimestampConverter() {
                 key={zone}
                 type="button"
                 size="sm"
-                variant={timezone === zone ? "default" : "secondary"}
+                variant="preset"
+                aria-pressed={timezone === zone}
                 className="h-auto min-h-9 max-w-full break-all whitespace-normal"
                 onClick={() => setTimezone(zone)}
               >

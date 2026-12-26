@@ -13,11 +13,12 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "border border-input bg-surface hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "border border-input bg-surface text-primary hover:bg-accent dark:hover:bg-accent/50",
+        secondary: "bg-secondary text-primary hover:bg-secondary/80",
+        // A preset is a choice, not an action: neutral until it is the one in use.
+        preset:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90",
+        ghost: "text-primary hover:bg-accent dark:hover:bg-accent/50",
         success:
           "border border-success/20 bg-success-muted text-success-foreground hover:bg-success-muted/80 dark:hover:bg-success-muted/80",
         link: "text-primary underline-offset-4 hover:underline",
@@ -33,6 +34,14 @@ const buttonVariants = cva(
         "icon-lg": "size-10",
       },
     },
+    // A label in the brand colour marks an action; a bare icon stays neutral.
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: ["icon", "icon-xs", "icon-sm", "icon-lg"],
+        className: "text-foreground",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
