@@ -3,11 +3,8 @@ import localFont from "next/font/local";
 import { Measurement } from "@/components/Measurement";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
-import { ConsentManager } from "@/components/ConsentManager";
 import { Footer } from "@/components/Footer";
-import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { GA_MEASUREMENT_ID, isAnalyticsConfigured } from "@/lib/analytics";
 import {
   homeSocialMetadata,
   pageRobots,
@@ -64,15 +61,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       <body className={`${inter.variable} ${ibmPlexMono.variable}`}>
-        {isAnalyticsConfigured() && (
-          <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />
-        )}
         <ThemeProvider>
           <AppShell footer={<Footer />}>{children}</AppShell>
         </ThemeProvider>
-        {/* Vercel measurement runs independently of Google cookie consent. */}
         <Measurement />
-        {isAnalyticsConfigured() && <ConsentManager />}
       </body>
     </html>
   );

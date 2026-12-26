@@ -12,8 +12,3 @@ export function sitemapPaths(): string[] {
       .map((tool) => tool.href),
   ];
 }
-
-/** Include public noindex pages in the measurement allowlist. */
-export function publicPaths(): string[] {
-  return [...sitemapPaths(), "/cookies"];
-}

@@ -14,8 +14,7 @@
       "!dist",
       "!build",
       "!.pnpm-store",
-      "!.devcontainer",
-      "!public/consent"
+      "!.devcontainer"
     ]
   },
   "formatter": {

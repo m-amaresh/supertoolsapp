@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { trackTool } from "@/lib/tool-events";
 
 // Wraps clipboard writes with a transient "copied" or "failed" state that
 // resets after a timeout, so callers get feedback without managing timers.
@@ -43,7 +42,6 @@ export function useClipboard(timeout = 2000) {
         if (token === tokenRef.current) show("failed", 2 * timeout);
         return false;
       }
-      trackTool("tool_copy", location.pathname);
       if (token === tokenRef.current) show("copied", timeout);
       return true;
     },

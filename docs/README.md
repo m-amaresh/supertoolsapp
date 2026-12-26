@@ -11,7 +11,7 @@ fast, private, consistent, honest about limits and accessible.
 | [Agent Guide](agent-guide.md)         | **Start here** for any change: the rules, new-tool checklist, definition of done      |
 | [Getting Started](getting-started.md) | Setup, commands, stack, environment variables, deployment, CI                         |
 | [Architecture](architecture.md)       | Why and how: core decisions, UI rule reasons, shared hooks, SEO, testing, PDF engines |
-| [Privacy](privacy.md)                 | What stays in the browser, storage, consent and GA4 launch checks                     |
+| [Privacy](privacy.md)                 | What stays in the browser, storage and analytics                                      |
 | [Tool Catalog](tool-catalog.md)       | Route inventory, product direction, non-goals                                         |
 | [Contributing](../CONTRIBUTING.md)    | What a pull request needs                                                             |
 

@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
-import { isAnalyticsConfigured } from "@/lib/analytics";
 import { AUTHOR_NAME, AUTHOR_URL, GITHUB_REPO_URL } from "@/lib/site";
 import { toolCategories } from "@/lib/tools";
 
@@ -68,20 +66,6 @@ export function Footer() {
                   Privacy
                 </Link>
               </li>
-              <li>
-                <Link
-                  prefetch={false}
-                  href="/cookies"
-                  className="inline-flex min-h-6 items-center text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Cookies
-                </Link>
-              </li>
-              {isAnalyticsConfigured() && (
-                <li>
-                  <CookiePreferencesButton />
-                </li>
-              )}
               <li>
                 <a
                   href={GITHUB_REPO_URL}

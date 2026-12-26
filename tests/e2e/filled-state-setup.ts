@@ -75,17 +75,6 @@ export function useFilledState(kind: keyof typeof VIEWPORTS) {
     page = await (
       await browser.newContext(contextOptions(VIEWPORTS[kind]))
     ).newPage();
-
-    // CI builds with an analytics ID, so the consent banner shows and, at
-    // 375px, covers action buttons that now sit in the first screen. Decline
-    // once: the choice persists for the context. Builds without an ID have no
-    // banner; the wait just lapses.
-    await page.goto(server.baseUrl, { waitUntil: "networkidle" });
-    const reject = page.locator("#stcm-banner .stcm-reject-all");
-    await reject
-      .waitFor({ state: "visible", timeout: 5_000 })
-      .then(() => reject.click())
-      .catch(() => {});
   }, 120_000);
 
   afterAll(async () => {

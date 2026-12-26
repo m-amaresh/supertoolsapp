@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CookiePreferencesButton } from "@/components/CookiePreferencesButton";
 import { inlineLink } from "@/components/ui/inline-link";
-import { isAnalyticsConfigured } from "@/lib/analytics";
-import { RENEWAL_DAYS } from "@/lib/consent-record";
 import { createPageMetadata } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 
@@ -109,57 +106,22 @@ export default function PrivacyPage() {
               Analytics
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-              Vercel Analytics and Speed Insights record page views and
-              performance timings without cookies. Web Analytics uses a
-              temporary hash derived from the request to distinguish visitors.
+              Vercel hosts this site. Its Web Analytics and Speed Insights count
+              page views and measure loading speed, along with details such as
+              the referring site, country, browser and device type. They don't
+              use cookies. Web Analytics tells visits apart with a hash made
+              from each request, and discards it after 24 hours. Tool input is
+              never included.
+            </p>
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
+              This site sets no cookies and has no advertising, so there is
+              nothing to accept or decline.
+            </p>
+            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Directory searches appear in the address bar and browser history,
               and, like any address, are sent to this site with the page
               requests that follow. Tool input never is. Avoid entering private
-              data in the directory search. These services run independently of
-              your Google Analytics cookie preference. Tool input is not
-              included in these measurements.
-            </p>
-            {isAnalyticsConfigured() && (
-              <>
-                <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                  Google Analytics loads before you answer the banner. Before
-                  you allow analytics cookies, and when you decline, it sends
-                  limited page-view and engagement measurements without reading
-                  or writing analytics cookies. Requests can include page URLs,
-                  referrers, browser information and temporary values. Google
-                  receives your IP address when your browser connects.
-                </p>
-                <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                  Allowing analytics cookies lets Google recognise returning
-                  visits and connect activity across pages. Google can set _ga
-                  and _ga_ followed by the measurement stream ID. These cookies
-                  normally expire after two years, subject to browser limits and
-                  Google settings. Advertising features are disabled. With
-                  consent we also count tool selections and successful copies by
-                  tool ID. We never include clipboard contents in these events.
-                </p>
-                <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                  You can turn Analytics cookies off and save using Cookie
-                  preferences below or in the footer. This updates consent in
-                  other open tabs on this origin and removes existing GA cookies
-                  for this site. Cookieless Google and Vercel measurement
-                  continues. It does not reload the page or delete previously
-                  collected data.
-                </p>
-                <div className="mt-2">
-                  <CookiePreferencesButton />
-                </div>
-                <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                  Analytics does not receive what you put into a tool. Tool
-                  input is processed in your browser. Every tool also works if
-                  Google's script is blocked.
-                </p>
-              </>
-            )}
-            <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-              <Link href="/cookies" className={inlineLink}>
-                About cookie preferences
-              </Link>
+              data in the directory search.
             </p>
           </section>
 
@@ -205,24 +167,10 @@ export default function PrivacyPage() {
               Browser storage
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-              Stored state is kept minimal: your light or dark theme preference,
-              {isAnalyticsConfigured()
-                ? " your cookie choice, the browser's ordinary cache of the site's assets, and — only if you accept analytics — Google Analytics' own cookies."
-                : " plus the browser's ordinary cache of the site's assets."}{" "}
-              Tool input is not persisted between visits.
+              Stored state is kept minimal: your light or dark theme preference
+              and the browser's ordinary cache of the site's assets. Tool input
+              is not persisted between visits.
             </p>
-            {isAnalyticsConfigured() && (
-              <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
-                We store your latest choice, its date and the consent version in
-                localStorage under supertools.analytics. Silktide also saves an
-                essential storage flag. We ask again after {RENEWAL_DAYS} days
-                for either choice, when the version changes or when you clear
-                site data. Visiting again does not extend the period. If saving
-                fails, cookies stay off in this tab and an earlier choice may
-                return on reload. Clear site data to remove it. Google receives
-                your consent state.
-              </p>
-            )}
           </section>
 
           <section id="verify">
@@ -233,11 +181,8 @@ export default function PrivacyPage() {
               You do not have to take it on trust. Open your browser's network
               panel and use any tool — you will see no request carrying your
               input. The source is public, and the site sends a strict Content
-              Security Policy that confines network access to this origin
-              {isAnalyticsConfigured()
-                ? " and, where analytics is enabled, to Google's measurement endpoints — nothing else"
-                : ""}
-              . See the{" "}
+              Security Policy that confines network access to this origin. See
+              the{" "}
               <Link href="/about" className={inlineLink}>
                 about page
               </Link>{" "}

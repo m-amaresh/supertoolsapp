@@ -90,17 +90,15 @@ full suite in all three engines, which must be green before merging. A green
 | Lint & Format | Biome                                                                                                                                                                               |
 | Tests         | Vitest (unit); Vitest + playwright-core in Chromium, Firefox and WebKit (browser)                                                                                                   |
 | Deployment    | Vercel, with Vercel Analytics and Speed Insights                                                                                                                                    |
-| Consent       | [Silktide Consent Manager](https://github.com/silktide/consent-manager) (MIT), vendored in `public/consent/`                                                                        |
 
 ## Environment Variables
 
 Local development works without a `.env` file.
 
-| Variable                        | Purpose                                                                                                                                                                           |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`          | HTTP(S) origin for canonicals, sitemap, robots and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`.                                      |
-| `NEXT_PUBLIC_GITHUB_REPO_URL`   | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                                                                        |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional direct GA4 ID such as `G-XXXXXXXXXX`. Missing or invalid IDs and Vercel previews disable Google, its CSP hosts and Silktide. See [Privacy](privacy.md#google-analytics). |
+| Variable                      | Purpose                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`        | HTTP(S) origin for canonicals, sitemap, robots and structured data. Required on Vercel and in CI. Local fallback is `http://localhost:3100`. |
+| `NEXT_PUBLIC_GITHUB_REPO_URL` | Optional public HTTPS repository link without credentials, query or fragment. Defaults to this repository.                                   |
 
 A build without `NEXT_PUBLIC_SITE_URL` on Vercel or in CI fails on purpose: a
 localhost canonical in production would send every SEO signal to the wrong
@@ -130,8 +128,6 @@ skip it; manual dispatch is available.
 - **Actions** are pinned to commit SHAs with the version in a comment;
   Dependabot's `github-actions` updates keep both current. Merge Dependabot
   updates through their pull requests, so Dependency Review sees them.
-- **Build job:** sets the canonical origin and a placeholder GA4 ID, builds,
-  and runs the browser suite against `next start`, once per engine (Chromium,
-  Firefox, WebKit) in parallel jobs. Without a GA4 ID the
-  browser suite skips GA-specific assertions, so use a test ID for local
-  consent checks.
+- **Build job:** sets the canonical origin, builds, and runs the browser suite
+  against `next start`, once per engine (Chromium, Firefox, WebKit) in
+  parallel jobs.

@@ -10,15 +10,7 @@ it("combines search with category filters and restores the directory when cleare
       const page = await browser.newPage({
         viewport: { width: 375, height: 812 },
       });
-      await page.route("**/*.googletagmanager.com/**", (route) =>
-        route.abort(),
-      );
-      await page.goto(server.baseUrl);
-      const banner = page.locator("#stcm-banner .stcm-reject-all");
-      await banner
-        .waitFor({ state: "visible", timeout: 3000 })
-        .then(() => banner.click())
-        .catch(() => {});
+      await page.goto(server.baseUrl, { waitUntil: "networkidle" });
       const results = page.locator("#all-tools li");
       const total = await results.count();
       const search = page.getByRole("searchbox", { name: "Search tools" });
@@ -56,15 +48,7 @@ it("opens a lone result with Enter and restores the search on Back", async () =>
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage();
-      await page.route("**/*.googletagmanager.com/**", (route) =>
-        route.abort(),
-      );
-      await page.goto(server.baseUrl);
-      const banner = page.locator("#stcm-banner .stcm-reject-all");
-      await banner
-        .waitFor({ state: "visible", timeout: 3000 })
-        .then(() => banner.click())
-        .catch(() => {});
+      await page.goto(server.baseUrl, { waitUntil: "networkidle" });
 
       const search = page.getByRole("searchbox", { name: "Search tools" });
       await search.fill("sha256");
@@ -125,9 +109,6 @@ it("does not prefetch the footer's project pages", async () => {
       const page = await browser.newPage({
         viewport: { width: 1280, height: 900 },
       });
-      await page.route("**/*.googletagmanager.com/**", (route) =>
-        route.abort(),
-      );
       const requested: string[] = [];
       page.on("request", (request) => {
         requested.push(new URL(request.url()).pathname);
@@ -139,9 +120,7 @@ it("does not prefetch the footer's project pages", async () => {
         .scrollIntoViewIfNeeded();
       await page.waitForTimeout(1500);
       expect(
-        requested.filter((path) =>
-          ["/about", "/privacy", "/cookies"].includes(path),
-        ),
+        requested.filter((path) => ["/about", "/privacy"].includes(path)),
       ).toEqual([]);
     } finally {
       await browser.close();
@@ -157,9 +136,6 @@ it("compares post-quantum sizes on the hub without widening the page", async () 
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage();
-      await page.route("**/*.googletagmanager.com/**", (route) =>
-        route.abort(),
-      );
       await page.goto(`${server.baseUrl}/tools/category/post-quantum`, {
         waitUntil: "networkidle",
       });

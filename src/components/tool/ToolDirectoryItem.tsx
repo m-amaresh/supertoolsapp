@@ -1,7 +1,5 @@
-"use client";
 import Link from "next/link";
 import { ToolIcon } from "@/components/tool/ToolIcon";
-import { trackTool } from "@/lib/tool-events";
 import type { ToolDefinition } from "@/lib/tools";
 
 export function ToolDirectoryList({
@@ -33,7 +31,6 @@ export function ToolDirectoryItem({
   return (
     <Link
       href={tool.href}
-      onClick={() => trackTool("tool_select", tool.href)}
       prefetch={false}
       className={
         featured

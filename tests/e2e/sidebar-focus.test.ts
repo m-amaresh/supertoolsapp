@@ -18,11 +18,6 @@ it("keeps keyboard focus inside the open mobile drawer", async () => {
       await page.goto(`${server.baseUrl}/tools/data/json`, {
         waitUntil: "networkidle",
       });
-      const banner = page.locator("#stcm-banner .stcm-reject-all");
-      await banner
-        .waitFor({ state: "visible", timeout: 3000 })
-        .then(() => banner.click())
-        .catch(() => {});
 
       const where = () =>
         page.evaluate(() => {

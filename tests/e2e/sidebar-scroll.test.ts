@@ -37,19 +37,6 @@ describe("mobile sidebar scrolling", () => {
     );
     page = await context.newPage();
     if (ENGINE === "chromium") cdp = await context.newCDPSession(page);
-
-    // Answer the cookie banner first, as a returning visitor would have. It
-    // sits at z-index 99999 over the bottom of the screen, so while it is up
-    // it catches the touches these tests aim at the drawer and backdrop.
-    // Builds without an analytics ID have no banner; the wait just lapses.
-    await page.goto(`${server.baseUrl}/tools/data/json`, {
-      waitUntil: "networkidle",
-    });
-    const reject = page.locator("#stcm-banner .stcm-reject-all");
-    await reject
-      .waitFor({ state: "visible", timeout: 5_000 })
-      .then(() => reject.click())
-      .catch(() => {});
   }, 120_000);
 
   afterAll(async () => {

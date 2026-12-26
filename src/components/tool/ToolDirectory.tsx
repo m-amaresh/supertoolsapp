@@ -11,7 +11,6 @@ import {
   ToolDirectoryList,
 } from "@/components/tool/ToolDirectoryItem";
 import { ToolAction } from "@/components/tool/ToolFields";
-import { trackTool } from "@/lib/tool-events";
 import { searchTools } from "@/lib/tool-search";
 import { toolCategories, homeTools as tools } from "@/lib/tools";
 
@@ -148,7 +147,6 @@ function Directory({ urlQuery, urlCategory, syncUrl = false }: DirectoryProps) {
             onKeyDown={(event) => {
               // With one result left, Enter is the obvious next step.
               if (event.key === "Enter" && matches.length === 1) {
-                trackTool("tool_select", matches[0].href);
                 router.push(matches[0].href);
               }
             }}

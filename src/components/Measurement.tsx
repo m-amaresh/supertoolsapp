@@ -2,35 +2,21 @@
 
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { publicPaths } from "@/lib/public-paths";
+import { sitemapPaths } from "@/lib/public-paths";
 
-const paths = new Set(publicPaths());
+const paths = new Set(sitemapPaths());
 
-function publicUrl(path: string) {
-  return location.origin + (paths.has(path) ? path : "/404");
-}
-
+/** Report known paths only: no query, hash or mistyped address. */
 function sanitize<T extends { url: string }>(event: T): T {
+  const { pathname } = new URL(event.url, location.origin);
   return {
     ...event,
-    url: publicUrl(new URL(event.url, location.origin).pathname),
+    url: location.origin + (paths.has(pathname) ? pathname : "/404"),
   };
 }
 
+/** Vercel's cookieless page-view and speed measurement. */
 export function Measurement() {
-  const path = usePathname();
-  const lastPath = useRef<string | null>(null);
-  useEffect(() => {
-    if (!window.gtag || lastPath.current === path) return;
-    lastPath.current = path;
-    // The history event precedes this effect. Send the destination explicitly
-    // and keep automatic history views disabled in GA4 Admin.
-    const page = { page_location: publicUrl(path), page_referrer: "" };
-    window.gtag("set", page);
-    window.gtag("event", "page_view", page);
-  }, [path]);
   return (
     <>
       <Analytics beforeSend={sanitize} />

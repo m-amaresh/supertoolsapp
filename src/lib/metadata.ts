@@ -10,8 +10,8 @@ export const OG_IMAGE_ALT = `${SITE_NAME} - ${SITE_TAGLINE}`;
 export const OG_IMAGE_SIZE = { width: 2400, height: 1260 };
 
 /** Keep general and Google-specific directives aligned on every route. */
-export function pageRobots(noindex = false): Metadata["robots"] {
-  const index = shouldIndexSite() && !noindex;
+export function pageRobots(): Metadata["robots"] {
+  const index = shouldIndexSite();
   return {
     index,
     follow: shouldIndexSite(),
@@ -67,12 +67,6 @@ type PageMetadataOptions = {
   /** The cards' title and description, where they differ from the page's. */
   socialTitle?: string;
   socialDescription?: string;
-  /**
-   * Keep the page out of the index while still following its links, so it
-   * passes equity onward. Anything marked here must also stay out of
-   * `sitemapPaths()` — a noindex URL in the sitemap is a contradiction.
-   */
-  noindex?: boolean;
 };
 
 /**
@@ -114,13 +108,12 @@ export function createPageMetadata({
   path,
   socialTitle = title,
   socialDescription = description,
-  noindex = false,
 }: PageMetadataOptions): Metadata {
   return {
     title,
     description,
     alternates: { canonical: path },
-    robots: pageRobots(noindex),
+    robots: pageRobots(),
     ...socialMetadata({
       title: socialTitle,
       description: socialDescription,

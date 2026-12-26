@@ -1,19 +1,7 @@
 import type { NextConfig } from "next";
-import {
-  GA_CONNECT_HOSTS,
-  GA_IMG_HOSTS,
-  GA_SCRIPT_HOSTS,
-  isAnalyticsConfigured,
-} from "./src/lib/analytics";
 import { DNS_RESOLVER_ORIGINS } from "./src/lib/dns-resolvers";
 
 const isDev = process.env.NODE_ENV !== "production";
-
-// Only configured GA builds allow third-party hosts; the consent banner is self-hosted.
-const withAnalytics = isAnalyticsConfigured();
-const gaScript = withAnalytics ? ` ${GA_SCRIPT_HOSTS.join(" ")}` : "";
-const gaConnect = withAnalytics ? ` ${GA_CONNECT_HOSTS.join(" ")}` : "";
-const gaImg = withAnalytics ? ` ${GA_IMG_HOSTS.join(" ")}` : "";
 
 // Vercel Analytics + Speed Insights load debug scripts from these hosts only
 // in dev. Production uses same-origin `/_vercel/insights/*` paths rewritten
@@ -41,12 +29,12 @@ function buildCsp({
   return [
     "default-src 'self'",
     scriptSrc,
-    `script-src-elem 'self' 'unsafe-inline'${isDev ? ` ${vercelInsightsScript}` : ""}${gaScript}`,
+    `script-src-elem 'self' 'unsafe-inline'${isDev ? ` ${vercelInsightsScript}` : ""}`,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${gaImg}`,
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self'${extraConnect}${isDev ? ` ${vercelInsightsScript} ${vercelInsightsEvents}` : ""}${gaConnect}`,
+    `connect-src 'self'${extraConnect}${isDev ? ` ${vercelInsightsScript} ${vercelInsightsEvents}` : ""}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

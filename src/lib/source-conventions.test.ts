@@ -39,7 +39,7 @@ describe("security", () => {
   });
 
   it("makes no network request with user content", () => {
-    // Analytics and Vercel insights load through their own components.
+    // Vercel's measurement loads through its own components.
     expect(
       offenders(
         sources,
@@ -159,7 +159,6 @@ describe("design system", () => {
         "src/app/tools/category/[slug]/page.tsx",
         "src/app/about/page.tsx",
         "src/app/privacy/page.tsx",
-        "src/app/cookies/page.tsx",
         "src/app/not-found.tsx",
       ]),
     ).toEqual([]);
@@ -196,12 +195,12 @@ describe("design system", () => {
     ).toEqual([]);
   });
 
-  it("adds no stylesheet beyond the theme and the vendored consent styles", () => {
+  it("adds no stylesheet beyond the theme", () => {
     expect(
       globSync("src/**/*.css")
         .map((f) => f.replaceAll("\\", "/"))
         .sort(),
-    ).toEqual(["src/app/consent.css", "src/app/globals.css"]);
+    ).toEqual(["src/app/globals.css"]);
   });
 
   it("defines no handwritten classes or utilities in the theme stylesheet", () => {

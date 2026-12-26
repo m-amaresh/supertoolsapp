@@ -35,8 +35,8 @@ change; never work around it.
    announcements are checked by browser tests against a production build. A
    green unit suite says nothing about the page.
 7. **Peers, not copies.** SuperTools and amaresh.me share core plumbing
-   (metadata helper, brand-image renderer, robots, Biome config, analytics
-   and consent, author schema `@id`). Keep that core in step; never copy
+   (metadata helper, brand-image renderer, robots, Biome config,
+   author schema `@id`). Keep that core in step; never copy
    design or UI between them.
 8. **Read the Next.js docs in `node_modules/next/dist/docs/`** before using a
    framework API ([AGENTS.md](../AGENTS.md)). This is Next 16, with breaking
@@ -74,8 +74,8 @@ src/hooks/                       useToolState, useClipboard (useGuardedPaste),
                                  useCodecTool, usePdfDocument, useCheckedPdf,
                                  usePdfResult, usePdfStamp, useWorkerRun,
                                  useWipeOnPageHide
-src/lib/                         Pure logic + tests; registry, SEO, search,
-                                 analytics; constants.ts (shared limits),
+src/lib/                         Pure logic + tests; registry, SEO, search;
+                                 constants.ts (shared limits),
                                  utils.ts (class merging, small helpers)
 public/pdf/                      qpdf workers (plain JS, thin); engine copied at build
 public/pdfjs/                    pdf.js worker + data, copied at build
@@ -110,7 +110,7 @@ A change that adds tools touches **only** these files:
 
 Everything else is the **locked core**: the scaffold and field components,
 `ui/` primitives, hooks, shared `src/lib` modules (`bytes`, `json`, `random`,
-`constants`, `utils`, `seo`, analytics and consent), `globals.css`,
+`constants`, `utils`, `seo`), `globals.css`,
 `next.config.ts`, other tools' files and the existing tests. If a new tool
 seems to need a core change, **stop and ask the owner first**. An approved
 core change is its own commit, with its own tests, before the tool that uses
@@ -181,7 +181,7 @@ Add one `ToolDefinition` in its category block:
 | `icon`            | A `ToolIconKey`; a new key also needs an `iconByKey` entry in `ToolIcon.tsx`, imported per icon from `@fortawesome/free-solid-svg-icons/<faName>`. |
 
 Everything else (sidebar, home directory, category hubs, sitemap, related
-tools, search index, analytics `tool_id` allowlist, `publicPaths()`) derives
+tools, search index, the page paths analytics may report) derives
 from this entry. Do not register the tool anywhere else by hand.
 
 ### 3.5 Search and SEO copy
@@ -461,8 +461,7 @@ How the PDF engines fit together is in
 
 Use existing tokens, Tailwind utilities and shared components, and
 `tw-animate-css` for Radix animations. No handwritten CSS classes or inline
-SVG. Global theme tokens, accessibility rules and the vendored consent
-integration stay in their existing stylesheets.
+SVG. Global theme tokens and accessibility rules stay in `globals.css`.
 
 - **Colour:** theme tokens from [`globals.css`](../src/app/globals.css) only
   (`bg-surface`, `text-muted-foreground`, `border-border`, `border-strong`,
@@ -482,7 +481,7 @@ integration stay in their existing stylesheets.
   12px), `text-lg` (section headings on content pages). No arbitrary sizes
   like `text-[13px]`. The only exceptions are display headings, each in its
   shared component: page `<h1>`s `text-2xl sm:text-3xl` (`ToolHeader`,
-  About, Privacy, Cookies, 404), the home and category hub `<h1>`s
+  About, Privacy, 404), the home and category hub `<h1>`s
   `text-3xl sm:text-4xl`, and the home page's section headings `text-xl`.
   Uppercase captions use `tracking-wider`. Inputs and text areas are 16px at
   every width: never add `text-sm` to an editable field.
@@ -545,17 +544,14 @@ If a test fails, fix the page; weakening the test breaks the site.
   localhost fallback for deployments.
 - Repeated site-wide link lists (sidebar, footer, directory, category pages,
   related tools) use `prefetch={false}`, and so does any new one.
-- A `noindex` page must not be in `sitemapPaths()`; a public noindex page
-  goes in `publicPaths()` (see `/cookies`).
+- Every page is indexable and listed in `sitemapPaths()`.
 - Sitemap dates follow §3.7.
 - Structured data names one author via `authorSchema`; its `@id` and
   `sameAs` stay identical to amaresh.me's.
 - No HowTo JSON-LD; the steps stay visible on the page.
-- Analytics: `trackTool("tool_select" | "tool_copy", href)` sends only the
-  registry tool id, and only with verified consent. **Never** send user
-  input, search text, file names or clipboard contents. Consent logic lives
-  in `analytics-consent.ts` and `consent-record.ts`; bump the consent version
-  for a material change of purpose.
+- Analytics are Vercel's page views and speed measurements, without cookies.
+  **Never** send user input, search text, file names or clipboard contents,
+  and add no tracker, cookie or consent banner without the owner's decision.
 
 ---
 
@@ -610,7 +606,7 @@ If a test fails, fix the page; weakening the test breaks the site.
   in Architecture.
 - **Remove what you replace.** Delete dead components, exports and files;
   `noUnusedLocals` and `noUnusedParameters` are on.
-- **Shared core changes** (metadata, brand images, robots, consent, Biome):
+- **Shared core changes** (metadata, brand images, robots, Biome):
   compare with amaresh.me and note which project should follow.
 - **Every bug fix gets a regression test** at the lowest level that can see
   it: a `src/lib` unit test for logic, a browser test for layout, focus or

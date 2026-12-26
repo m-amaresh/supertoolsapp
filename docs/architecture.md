@@ -25,7 +25,7 @@ per-tool lists behind its rules. The rules themselves are in the
   in `src/lib`, tested directly; pages only hold state and render the shared
   scaffold.
 - **One registry.** The sidebar, directory, category hubs, sitemap, search,
-  analytics allowlist, headings and structured data all derive from
+  analytics paths, headings and structured data all derive from
   `src/lib/tools.ts`, so they cannot disagree.
 - **Defensive limits.** Heavy work has guardrails and says so. A tool degrades
   honestly instead of freezing the tab.
@@ -35,7 +35,7 @@ per-tool lists behind its rules. The rules themselves are in the
 - **Static pages, so the CSP allows inline scripts.** Every page is
   prerendered and served as a static file, which keeps the site fast and
   cheap to host. Next.js writes inline scripts into each page (React page
-  data, its bootstrap, the theme and consent scripts), so `script-src` keeps
+  data, its bootstrap, the theme script), so `script-src` keeps
   `'unsafe-inline'`. A nonce-based CSP would remove it but makes every page
   render per request; the owner chose static pages (2026-12-19). Next's
   experimental SRI (`experimental.sri`) keeps pages static but hashes only
@@ -43,7 +43,7 @@ per-tool lists behind its rules. The rules themselves are in the
   scripts and the tools stopped working (Next 16.5.1). The protection that
   matters is that no code injects raw HTML (`source-conventions.test.ts`);
   the rest of the policy stays strict (no inline handlers, scripts and
-  connections from this origin and Google Analytics only, no framing).
+  connections from this origin only, no framing).
   Revisit if Next can hash its own inline scripts for static pages.
 - **Narrow scope.** No accounts, sync, backend processing or generic CMS
   ([Tool Catalog](tool-catalog.md#non-goals)). Keeping the scope narrow is
@@ -448,7 +448,7 @@ validation or flag handling starts with a small regression test there.
 
 Browser tests in [`tests/e2e`](../tests/e2e) cover what unit tests cannot:
 control clipping at 320 to 1280 px, colour contrast in both themes,
-live-region announcements, focus, consent ordering, reduced motion, and the
+live-region announcements, focus, reduced motion, and the
 PDF tools end to end, including the page-selection parser against real qpdf
 output. They drive Chromium, Firefox or WebKit (`E2E_BROWSER`) through
 `playwright-core` against the production build; `tests/e2e/browser.ts` holds
@@ -461,7 +461,7 @@ polyfill chunk) under 310 KB. Parsers, engines and archives load on first use
 usually imported one eagerly. Measured on 2026-12-19, the shared baseline is
 about 200 KB: React DOM (73 KB), the Next.js runtime (46 KB), the tool
 registry for the sidebar (27 KB), Font Awesome with the Radix primitives, and
-the consent manager.
+a consent manager that has since been removed.
 
 ## WebAssembly and the PDF Tools
 
