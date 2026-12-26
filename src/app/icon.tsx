@@ -1,6 +1,7 @@
 import { renderIcon } from "@/lib/brand-image";
 
-export const size = { width: 64, height: 64 };
+// For Google Search, which asks for more than 48px and lists no SVG support.
+export const size = { width: 192, height: 192 };
 export const contentType = "image/png";
 
 export default function Icon() {

@@ -1,8 +1,8 @@
-import { OG_SIZE, renderCard } from "@/lib/brand-image";
-import { OG_IMAGE_ALT } from "@/lib/metadata";
+import { renderCard } from "@/lib/brand-image";
+import { OG_IMAGE_ALT, OG_IMAGE_SIZE } from "@/lib/metadata";
 
 export const alt = OG_IMAGE_ALT;
-export const size = OG_SIZE;
+export const size = OG_IMAGE_SIZE;
 export const contentType = "image/png";
 
 export default function Image() {

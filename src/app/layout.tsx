@@ -13,6 +13,7 @@ import {
   pageRobots,
   SITE_DESCRIPTION,
   SITE_NAME,
+  siteIcons,
 } from "@/lib/metadata";
 import { GLOBAL_KEYWORDS } from "@/lib/seo";
 import { AUTHOR_NAME, AUTHOR_URL, getSiteUrl } from "@/lib/site";
@@ -48,6 +49,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  icons: siteIcons,
   ...homeSocialMetadata,
   robots: pageRobots(),
 };

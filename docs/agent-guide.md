@@ -53,7 +53,8 @@ src/app/                         Routes. Tool pages at /tools/<folder>/<slug>/
   tools/category/[slug]/page.tsx     Category hubs, generated from the registry
   sitemap.ts, robots.ts              Generated from the registry + last-modified
   opengraph-image.tsx, icon.tsx,     Brand images drawn in code (lib/brand-image.tsx)
-  apple-icon.tsx, logo.png/route.tsx
+  apple-icon.tsx, logo.png/,
+  favicon.ico/, favicon.svg/
 src/components/
   tool/ToolScaffold.tsx          ToolPage, ToolHeader, ToolCard, ToolOptionsBar,
                                  ToolStatusStack, ToolBody, ToolSplitBody, ToolPane,
@@ -507,8 +508,11 @@ integration stay in their existing stylesheets.
   not override the system preference. `global-error.tsx` sits outside the
   provider and uses inline styles with `matchMedia`.
 - **Brand images** (OG card, icons, logo) are drawn in code by
-  [`brand-image.tsx`](../src/lib/brand-image.tsx); never commit image files
-  for them. Bump `OG_IMAGE_VERSION` in `site.ts` when the card changes.
+  [`brand-image.tsx`](../src/lib/brand-image.tsx) from the shapes in
+  `brand-mark.ts` and the colours in `globals.css`; never commit image files
+  for them. Bump `OG_IMAGE_VERSION` in `site.ts` when the card changes, a
+  change of `primary` included. A new icon also needs its entry in
+  `siteIcons` (`metadata.ts`).
 
 ---
 

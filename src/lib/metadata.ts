@@ -4,7 +4,10 @@ import { OG_IMAGE_VERSION, shouldIndexSite } from "@/lib/site";
 export const SITE_NAME = "SuperTools";
 export const SITE_DESCRIPTION =
   "Fast, privacy-first developer utilities that run 100% in your browser";
-export const OG_IMAGE_ALT = `${SITE_NAME} - Privacy-first browser developer tools`;
+export const SITE_TAGLINE = "Privacy-first browser developer tools";
+export const OG_IMAGE_ALT = `${SITE_NAME} - ${SITE_TAGLINE}`;
+/** Twice the usual 1200x630, for high-resolution screens. */
+export const OG_IMAGE_SIZE = { width: 2400, height: 1260 };
 
 /** Keep general and Google-specific directives aligned on every route. */
 export function pageRobots(noindex = false): Metadata["robots"] {
@@ -37,12 +40,24 @@ export function pageRobots(noindex = false): Metadata["robots"] {
 const socialImages = [
   {
     url: `/opengraph-image?v=${OG_IMAGE_VERSION}`,
-    width: 1200,
-    height: 630,
+    ...OG_IMAGE_SIZE,
     type: "image/png",
     alt: OG_IMAGE_ALT,
   },
 ];
+
+/**
+ * Named explicitly because Next's own tags would leave out the two favicon
+ * routes. The ICO lists its sizes, so browsers that read SVG prefer the SVG.
+ */
+export const siteIcons: Metadata["icons"] = {
+  icon: [
+    { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
+    { url: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
+    { url: "/icon", type: "image/png", sizes: "192x192" },
+  ],
+  apple: { url: "/apple-icon", type: "image/png", sizes: "180x180" },
+};
 
 type PageMetadataOptions = {
   /** The document title. Pages here carry the brand in it themselves. */
