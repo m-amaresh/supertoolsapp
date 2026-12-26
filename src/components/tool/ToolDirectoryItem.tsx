@@ -12,7 +12,9 @@ export function ToolDirectoryList({
       {tools.map((tool) => (
         <li
           key={tool.href}
-          className="min-w-0 border-t first:border-t-0 md:even:border-l md:nth-2:border-t-0"
+          // An odd number of tools leaves the last cell empty: draw its edges
+          // too, so the last tool doesn't look stretched across the row.
+          className="relative min-w-0 border-t first:border-t-0 md:even:border-l md:nth-2:border-t-0 md:last:odd:after:absolute md:last:odd:after:-top-px md:last:odd:after:bottom-0 md:last:odd:after:left-full md:last:odd:after:w-full md:last:odd:after:border-t md:last:odd:after:border-l md:last:odd:after:border-border md:last:odd:after:bg-muted/40"
         >
           <ToolDirectoryItem tool={tool} />
         </li>

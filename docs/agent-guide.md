@@ -50,7 +50,8 @@ change; never work around it.
 src/app/                         Routes. Tool pages at /tools/<folder>/<slug>/
   tools/<folder>/<slug>/layout.tsx   Server: metadata, breadcrumbs, FAQ + JSON-LD
   tools/<folder>/<slug>/page.tsx     "use client": the tool UI
-  tools/category/[slug]/page.tsx     Category hubs, generated from the registry
+  tools/category/[slug]/page.tsx     Category hubs, generated from the registry and
+                                     lib/category-comparison.ts
   sitemap.ts, robots.ts              Generated from the registry + last-modified
   opengraph-image.tsx, icon.tsx,     Brand images drawn in code (lib/brand-image.tsx)
   apple-icon.tsx, logo.png/,
@@ -144,8 +145,8 @@ Fix the code, not the check. Adding an allowlist entry is a core change.
 - **Split or stacked?** Split (`ToolSplitBody` + two `ToolPane`s) when one
   text becomes another; stacked when the output is a set of values.
 - **Which category?** One of the nine `SidebarToolCategory` values. A new
-  category is an architecture change (hub page, sitemap entry, lastmod,
-  search): ask first.
+  category is an architecture change (hub page with its comparison in
+  `category-comparison.ts`, sitemap entry, lastmod, search): ask first.
 - **What are the limits?** Input size, file size, count ranges, and what the
   user sees when they are exceeded.
 

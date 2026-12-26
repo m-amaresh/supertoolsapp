@@ -19,6 +19,8 @@ A dependable toolkit for everyday developer tasks, not a warehouse of loosely ma
 
 Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route's folder is historical and does not always match its category — the Lorem Ipsum generator lives under `/tools/text/`, and the crypto tools under `/tools/encode/`.
 
+Below its tools, every hub compares something they work with: encodings, hashes, subnet sizes, naming styles and so on. The content is in [`src/lib/category-comparison.ts`](../src/lib/category-comparison.ts), which takes its figures from the tools' own code where it can, so they cannot drift from what the tools do.
+
 ### Generators (`/tools/category/generators`)
 
 - `/tools/ids/uuid`
@@ -57,11 +59,6 @@ Categories match the sidebar and the `/tools/category/<slug>` hub pages. A route
 - `/tools/pqc/sign-verify`
 - `/tools/pqc/x-wing`
 - `/tools/pqc/acvp-validator`
-
-The hub also compares the algorithms: key, ciphertext and signature sizes and
-NIST security categories for ML-KEM, X-Wing, ML-DSA and SLH-DSA. The numbers
-come from the tools' own parameter sets (`src/lib/pqc-comparison.ts`), so they
-cannot drift from what the tools check. It is the only hub with extra content.
 
 ### PDF (`/tools/category/pdf`)
 

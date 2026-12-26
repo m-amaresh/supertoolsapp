@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { categoryComparison } from "../../src/lib/category-comparison";
+import { toolCategories, toolsInCategory } from "../../src/lib/tools";
 import { launchBrowser } from "./browser";
 import { startProductionServer } from "./server";
 
@@ -130,12 +132,41 @@ it("does not prefetch the footer's project pages", async () => {
   }
 }, 60_000);
 
-it("compares post-quantum sizes on the hub without widening the page", async () => {
+it("compares something on every hub without widening the page", async () => {
   const server = await startProductionServer();
   try {
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage();
+      for (const category of toolCategories) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(`${server.baseUrl}/tools/category/${category.slug}`, {
+          waitUntil: "networkidle",
+        });
+        const { heading, tables } = categoryComparison(category.name);
+        await page
+          .getByRole("heading", { level: 2, name: heading, exact: true })
+          .waitFor();
+        expect(await page.getByRole("table").count()).toBe(tables.length);
+        for (const { caption, rows } of tables) {
+          const table = page.getByRole("table", { name: caption, exact: true });
+          expect(await table.getByRole("row").count()).toBe(rows.length + 1);
+        }
+        for (const width of [320, 375, 768, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          const sideways = await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth >
+              document.documentElement.clientWidth,
+          );
+          expect(
+            sideways,
+            `${category.slug} at ${width}px: the page scrolls sideways`,
+          ).toBe(false);
+        }
+      }
+
+      // Numbers come from the tools' own parameter sets.
       await page.goto(`${server.baseUrl}/tools/category/post-quantum`, {
         waitUntil: "networkidle",
       });
@@ -145,7 +176,6 @@ it("compares post-quantum sizes on the hub without widening the page", async () 
       const signatures = page.getByRole("table", {
         name: "Signature sizes in bytes",
       });
-      // Numbers come from the tools' own parameter sets.
       expect(
         await kem.getByRole("row", { name: /ML-KEM-768/ }).textContent(),
       ).toMatch(/FIPS 203.*3.*1,184.*2,400.*1,088.*32/);
@@ -153,24 +183,62 @@ it("compares post-quantum sizes on the hub without widening the page", async () 
         await signatures.getByRole("row", { name: /ML-DSA-65/ }).textContent(),
       ).toMatch(/FIPS 204.*3.*1,952.*4,032.*3,309/);
       expect(await signatures.getByRole("row").count()).toBe(16);
-      for (const width of [320, 375, 1280]) {
-        await page.setViewportSize({ width, height: 900 });
-        const sideways = await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth >
-            document.documentElement.clientWidth,
-        );
-        expect(sideways, `${width}px: the page scrolls sideways`).toBe(false);
-      }
-      // Other hubs don't show it.
-      await page.goto(`${server.baseUrl}/tools/category/crypto`, {
-        waitUntil: "networkidle",
-      });
-      expect(await page.getByRole("table").count()).toBe(0);
     } finally {
       await browser.close();
     }
   } finally {
     await server.stop();
   }
-});
+}, 60_000);
+
+it("draws the empty cell beside the last of an odd number of tools", async () => {
+  const server = await startProductionServer();
+  try {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage();
+      const emptyCell = () =>
+        page.evaluate(() => {
+          const last = document.querySelector(
+            "main section ul > li:last-child",
+          );
+          if (!last) throw new Error("No tool list");
+          const cell = getComputedStyle(last, "::after");
+          return cell.content === "none"
+            ? null
+            : {
+                edges: [cell.borderTopWidth, cell.borderLeftWidth],
+                // The same lines as the cells around it.
+                matches:
+                  cell.borderTopColor ===
+                    getComputedStyle(last).borderTopColor &&
+                  cell.borderLeftColor ===
+                    getComputedStyle(last).borderTopColor,
+                // Both columns are the same width.
+                fills:
+                  Math.abs(
+                    Number.parseFloat(cell.width) -
+                      last.getBoundingClientRect().width,
+                  ) <= 1,
+              };
+        });
+      for (const { name, slug } of toolCategories) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(`${server.baseUrl}/tools/category/${slug}`, {
+          waitUntil: "networkidle",
+        });
+        const odd = toolsInCategory(name).length % 2 === 1;
+        expect(await emptyCell(), slug).toEqual(
+          odd ? { edges: ["1px", "1px"], matches: true, fills: true } : null,
+        );
+        // One column on a phone: there is no empty cell to draw.
+        await page.setViewportSize({ width: 375, height: 900 });
+        expect(await emptyCell(), slug).toBeNull();
+      }
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.stop();
+  }
+}, 60_000);
