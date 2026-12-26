@@ -29,14 +29,26 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body style={{ backgroundColor: bg, color: fg, margin: 0 }}>
-        <div style={{ minHeight: "100vh", padding: "1.5rem" }}>
+        <div
+          style={{
+            boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: "100vh",
+            padding: "1.5rem",
+          }}
+        >
           <div
             style={{
-              maxWidth: "42rem",
+              boxSizing: "border-box",
+              width: "100%",
+              maxWidth: "36rem",
+              textAlign: "center",
               borderRadius: "0.5rem",
               border: `1px solid ${cardBorder}`,
               background: cardBg,
-              padding: "1.25rem",
+              padding: "1.5rem",
               boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
             }}
           >

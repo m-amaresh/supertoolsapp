@@ -19,10 +19,11 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div>
-      <div className="w-full max-w-3xl">
-        <section className="bg-surface rounded-xl border p-6 sm:p-8">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    // The screen's height less the header and the shell's own padding.
+    <div className="flex min-h-[calc(100svh-8rem)] items-center justify-center">
+      <div className="w-full max-w-xl">
+        <section className="bg-surface rounded-xl border p-6 text-center sm:p-10">
+          <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
               className="h-3.5 w-3.5"
@@ -34,12 +35,12 @@ export default function NotFound() {
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             This route does not exist
           </h1>
-          <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             The link may be outdated, mistyped, or moved. Return to the tool
             gallery to continue.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
             <Button asChild>
               <Link href="/">
                 <FontAwesomeIcon

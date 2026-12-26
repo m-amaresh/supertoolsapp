@@ -35,7 +35,7 @@ export default function PrivacyPage() {
     <div>
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
 
-      <article className="w-full max-w-3xl">
+      <article className="mx-auto w-full max-w-3xl">
         <header className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Privacy

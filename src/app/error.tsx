@@ -9,8 +9,9 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <div>
-      <div className="bg-surface max-w-3xl rounded-xl border p-5 sm:p-6">
+    // The screen's height less the header and the shell's own padding.
+    <div className="flex min-h-[calc(100svh-8rem)] items-center justify-center">
+      <div className="bg-surface w-full max-w-xl rounded-xl border p-6 text-center sm:p-10">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Something went wrong
         </h2>

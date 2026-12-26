@@ -47,7 +47,7 @@ export default function AboutPage() {
     <div>
       <script type="application/ld+json">{JSON.stringify(aboutSchema)}</script>
 
-      <article className="w-full max-w-3xl">
+      <article className="mx-auto w-full max-w-3xl">
         <header className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             About SuperTools
@@ -86,10 +86,10 @@ export default function AboutPage() {
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Most online tools of this kind send whatever you paste to a
               server. That is a poor trade when the thing you are pasting is an
-              access token, a private key, a customer export, or a password-
-              protected document. Every tool here does its work with JavaScript
-              and WebAssembly running on your own machine, so the payload has no
-              reason to leave it. The{" "}
+              access token, a private key, a customer export, or a
+              password-protected document. Every tool here does its work with
+              JavaScript and WebAssembly running on your own machine, so the
+              payload has no reason to leave it. The{" "}
               <Link href="/privacy" className={inlineLink}>
                 privacy page
               </Link>{" "}

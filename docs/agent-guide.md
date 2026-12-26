@@ -487,8 +487,10 @@ SVG. Global theme tokens and accessibility rules stay in `globals.css`.
   every width: never add `text-sm` to an editable field.
 - **Fonts:** Inter and IBM Plex Mono, self-hosted; code and data fields use
   `font-mono`.
-- **Layout:** every page starts flush with the shell's left padding; content
-  pages use a left-aligned `max-w-3xl` column, with no extra indents.
+- **Layout:** the home page, category hubs and tool pages start flush with the
+  shell's left padding, with no extra indents. About and Privacy are a centred
+  `max-w-3xl` column with left-aligned text; the 404 and error cards are
+  centred both ways.
 - **States visible without colour alone:** the selected sidebar item has a
   bar; a selected segmented option is filled with primary; hovers that only
   swap one near-black for another underline instead; inline links use the
