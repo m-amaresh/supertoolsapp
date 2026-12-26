@@ -90,7 +90,14 @@ function generators(): CategoryComparisonContent {
             "36 characters",
             // 128 bits, less the 6 that mark the version and variant.
             "122",
-            "Database keys and IDs shared between systems",
+            "Public IDs that don't show when they were made",
+          ],
+          [
+            "UUID v7",
+            "36 characters",
+            // As v4, less the 48 that hold the time.
+            "74",
+            "Database keys, as new ones sort last",
           ],
           [
             "Nano ID",

@@ -9,6 +9,9 @@ const ALIASES: Record<string, string[]> = {
   "/tools/ids/uuid": [
     "guid",
     "uuid v4",
+    "uuid v7",
+    "uuidv7",
+    "sortable id",
     "unique id",
     "random id",
     "nanoid",

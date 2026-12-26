@@ -4,9 +4,9 @@ import { ToolBreadcrumbs } from "@/components/tool/ToolBreadcrumbs";
 import { buildToolMetadata } from "@/lib/seo";
 
 export const metadata = buildToolMetadata({
-  title: "UUID Generator — UUID v4 & Nano ID Online | SuperTools",
+  title: "UUID Generator — UUID v4, v7 & Nano ID | SuperTools",
   description:
-    "Generate random UUID v4 values or Nano IDs in bulk using the Web Crypto API. Free, RFC 9562 compliant, and fully client-side — IDs never leave your browser.",
+    "Generate UUID v4, time-ordered UUID v7 or Nano IDs in bulk with the Web Crypto API. Free, RFC 9562 compliant and client-side: IDs never leave your browser.",
   path: "/tools/ids/uuid",
 });
 

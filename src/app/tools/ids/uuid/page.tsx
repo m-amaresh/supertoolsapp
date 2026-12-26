@@ -65,10 +65,11 @@ const countOptions = [
   { value: "custom", label: "Custom…" },
 ];
 
-type IdFormat = "uuid" | "nanoid";
+type IdFormat = "uuid-v4" | "uuid-v7" | "nanoid";
 
 const ID_LABELS: Record<IdFormat, { one: string; many: string }> = {
-  uuid: { one: "UUID", many: "UUIDs" },
+  "uuid-v4": { one: "UUID", many: "UUIDs" },
+  "uuid-v7": { one: "UUID", many: "UUIDs" },
   nanoid: { one: "Nano ID", many: "Nano IDs" },
 };
 
@@ -91,8 +92,8 @@ const MIN_ID_COUNT = 1;
 
 export default function UuidGenerator() {
   const [announcement, announce] = useAnnouncer();
-  const [format, setFormat] = useState<IdFormat>("uuid");
-  const [batchFormat, setBatchFormat] = useState<IdFormat>("uuid");
+  const [format, setFormat] = useState<IdFormat>("uuid-v4");
+  const [batchFormat, setBatchFormat] = useState<IdFormat>("uuid-v4");
   const [uuids, setUuids] = useState<string[]>([]);
   const [countMode, setCountMode] = useState("1");
   const [customCount, setCustomCount] = useState("1");
@@ -133,7 +134,11 @@ export default function UuidGenerator() {
     if (parsedCustomCount === null || countError) return;
     const newUuids = isNanoid
       ? generateBulkNanoids(parsedCustomCount, nanoidOptions)
-      : generateBulkUuids(parsedCustomCount, options);
+      : generateBulkUuids(
+          parsedCustomCount,
+          options,
+          format === "uuid-v7" ? 7 : 4,
+        );
     setUuids(newUuids);
     setBatchFormat(format);
     setGeneratedWith(settingsKey);
@@ -167,7 +172,7 @@ export default function UuidGenerator() {
     <ToolPage>
       <ToolHeader
         title={toolName("/tools/ids/uuid")}
-        description="Generate random UUIDs (v4) or Nano IDs with formatting options"
+        description="Generate UUIDs (v4 or v7) or Nano IDs with formatting options"
       />
 
       <ToolCard>
@@ -180,7 +185,8 @@ export default function UuidGenerator() {
                   onChange={setFormat}
                   ariaLabel="ID format"
                   options={[
-                    { value: "uuid", label: "UUID v4" },
+                    { value: "uuid-v4", label: "UUID v4" },
+                    { value: "uuid-v7", label: "UUID v7" },
                     { value: "nanoid", label: "Nano ID" },
                   ]}
                 />
@@ -285,7 +291,9 @@ export default function UuidGenerator() {
             hint={
               isNanoid
                 ? `${nanoidEntropyBits(nanoidOptions).toFixed(0)} random bits per ID with these settings`
-                : "122 random bits per UUID"
+                : format === "uuid-v7"
+                  ? "74 random bits per UUID, after the time it was made"
+                  : "122 random bits per UUID"
             }
           >
             <Button
@@ -342,11 +350,13 @@ export default function UuidGenerator() {
       </ToolCard>
 
       <ToolFootnote>
-        UUIDs use <code className="font-mono">crypto.randomUUID()</code>; Nano
-        IDs draw each character from{" "}
-        <code className="font-mono">crypto.getRandomValues()</code> without
-        modulo bias. Short sizes and small alphabets collide sooner: check the
-        bits shown before using an ID as a key.
+        UUID v4 uses <code className="font-mono">crypto.randomUUID()</code>.
+        UUID v7 starts with the time it was made, to the millisecond, so IDs
+        sort by age and anyone can read that time. Its other bits, and every
+        Nano ID character, come from{" "}
+        <code className="font-mono">crypto.getRandomValues()</code>. Short sizes
+        and small alphabets collide sooner: check the bits shown before using an
+        ID as a key.
       </ToolFootnote>
     </ToolPage>
   );

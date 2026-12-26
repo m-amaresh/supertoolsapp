@@ -31,6 +31,8 @@ describe("searchTools", () => {
     ["dig", "/tools/network/dns"],
     ["dmarc", "/tools/network/dns"],
     ["guid", "/tools/ids/uuid"],
+    ["uuid v7", "/tools/ids/uuid"],
+    ["uuidv7", "/tools/ids/uuid"],
     ["nanoid", "/tools/ids/uuid"],
     ["passphrase", "/tools/ids/password"],
     ["diceware", "/tools/ids/password"],

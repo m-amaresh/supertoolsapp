@@ -5,7 +5,7 @@ import { type RunningServer, startProductionServer } from "./server";
 
 /**
  * The second modes of existing tools: passphrases in the password generator,
- * Nano IDs in the UUID generator, and the WCAG contrast checker in the colour
+ * UUID v7 and Nano IDs in the UUID generator, and the WCAG contrast checker in the colour
  * converter. The generic fixtures only drive each page's default mode.
  */
 describe("generator modes and contrast", () => {
@@ -69,6 +69,34 @@ describe("generator modes and contrast", () => {
     await page.getByRole("radio", { name: "Password" }).click();
     await expect.poll(() => page.getByText(/Settings changed/).count()).toBe(1);
     expect(await header("Generated Passphrases").count()).toBe(1);
+    expect(pageErrors).toEqual([]);
+  });
+
+  it("generates a sorted batch of UUID v7 values", async () => {
+    await open("/tools/ids/uuid");
+    // A v4 batch first: switching the version marks it outdated.
+    await page.getByRole("button", { name: /^Generate/ }).click();
+    await expect.poll(() => header("Generated UUIDs").count()).toBe(1);
+    await page.getByRole("radio", { name: "UUID v7" }).click();
+    await expect.poll(() => page.getByText(/Settings changed/).count()).toBe(1);
+    expect(await page.getByText(/^74 random bits per UUID/).count()).toBe(1);
+
+    await page.getByRole("combobox", { name: "Count" }).click();
+    await page.getByRole("option", { name: "100", exact: true }).click();
+    const before = Date.now();
+    await page.getByRole("button", { name: /^Generate/ }).click();
+    await expect.poll(() => page.getByText("100 results").count()).toBe(1);
+    const after = Date.now();
+    const ids = lines(await page.locator("#uuid-output").inputValue());
+    expect(ids).toEqual([...ids].sort());
+    for (const id of ids) {
+      expect(id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    }
+    const made = Number.parseInt(ids[0].replace("-", "").slice(0, 12), 16);
+    expect(made).toBeGreaterThanOrEqual(before);
+    expect(made).toBeLessThanOrEqual(after);
     expect(pageErrors).toEqual([]);
   });
 

@@ -79,7 +79,7 @@ export const toolDefinitions: ToolDefinition[] = [
   // ── Generators ──
   {
     name: "UUID Generator",
-    description: "Generate UUID v4 and Nano IDs with formatting options",
+    description: "Generate UUID v4, UUID v7 and Nano IDs in bulk",
     href: "/tools/ids/uuid",
     available: true,
     featured: true,

@@ -39,6 +39,7 @@ describe("categoryComparison", () => {
     const table = rows("Generators");
     expect(table["UUID v4"].slice(0, 2)).toEqual(["36 characters", "122"]);
     expect(generateUuid()).toHaveLength(36);
+    expect(table["UUID v7"].slice(0, 2)).toEqual(["36 characters", "74"]);
     expect(table["Nano ID"].slice(0, 2)).toEqual(["21 characters", "126"]);
     expect(table.Passphrase.slice(0, 2)).toEqual(["6 words", "77"]);
     expect(Number(table.Password[1])).toBeGreaterThan(110);

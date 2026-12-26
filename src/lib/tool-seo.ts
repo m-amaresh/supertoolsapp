@@ -14,6 +14,7 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
   "/tools/ids/uuid": [
     "uuid generator",
     "uuid v4 generator",
+    "uuid v7 generator",
     "generate uuid",
     "nano id generator",
   ],
@@ -404,18 +405,18 @@ export const TOOL_INTENT_KEYWORDS: Record<string, string[]> = {
 export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   "/tools/ids/uuid": {
     about:
-      "Generate universally unique identifiers (UUIDs) or Nano IDs directly in your browser using cryptographically secure randomness. UUID v4 values are produced via the Web Crypto API, ensuring high entropy without relying on any server. UUIDs are essential for distributed systems, database primary keys, session tokens, and message correlation where globally unique identifiers are needed without central coordination. Nano IDs are shorter, URL-safe random IDs: the default 21 characters carry 126 random bits, slightly more than a UUID v4, in a string that fits neatly in a URL. This tool lets you generate single or bulk IDs instantly, copy them to your clipboard, and choose formatting options such as uppercase or braces for UUIDs, or size and alphabet for Nano IDs. Because everything runs client-side, your generated IDs never leave your device.",
+      "Generate universally unique identifiers (UUIDs) or Nano IDs directly in your browser using cryptographically secure randomness. UUID v4 is entirely random; UUID v7 starts with the time it was made, so new IDs sort after older ones, which keeps database indexes compact. UUIDs are essential for distributed systems, database primary keys, session tokens, and message correlation where globally unique identifiers are needed without central coordination. Nano IDs are shorter, URL-safe random IDs: the default 21 characters carry 126 random bits, slightly more than a UUID v4, in a string that fits neatly in a URL. This tool lets you generate single or bulk IDs instantly, copy them to your clipboard, and choose formatting options such as uppercase or braces for UUIDs, or size and alphabet for Nano IDs. Because everything runs client-side, your generated IDs never leave your device.",
     howToUse: [
-      "Choose UUID v4 or Nano ID as the format.",
+      "Choose UUID v4, UUID v7 or Nano ID as the format.",
       "Set the count to generate several IDs at once.",
       "For UUIDs, toggle uppercase, hyphens or braces; for Nano IDs, pick a size and alphabet.",
       "Click Generate, then Copy to copy the list to your clipboard.",
     ],
     items: [
       {
-        question: "Which UUID version does this tool generate?",
+        question: "Which UUID versions does this tool generate?",
         answer:
-          "It generates UUID v4 values using the browser Web Crypto API for cryptographic randomness.",
+          "Versions 4 and 7, both defined in RFC 9562. Version 4 is random apart from its version and variant bits. Version 7 is a 48-bit Unix timestamp in milliseconds followed by 74 random bits. Both take their randomness from the Web Crypto API.",
       },
       {
         question: "Can I generate multiple UUIDs at once?",
@@ -425,7 +426,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Are the generated UUIDs truly unique?",
         answer:
-          "UUID v4 has 122 random bits, making the probability of a collision astronomically low — far less than one in a billion even at massive scale.",
+          "UUID v4 has 122 random bits, making the probability of a collision astronomically low — far less than one in a billion even at massive scale. UUID v7 has 74, and two can only collide if they were made in the same millisecond.",
       },
       {
         question: "What are UUIDs commonly used for?",
@@ -438,14 +439,14 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
           "No. UUID generation happens entirely in your browser using the Web Crypto API. Nothing is transmitted over the network.",
       },
       {
-        question: "How do I generate multiple UUIDs at once?",
+        question: "Should I use UUID v4 or UUID v7?",
         answer:
-          "Set the desired count and generate a batch of unique identifiers instantly. Every value uses the Web Crypto API, so bulk generation stays cryptographically secure and fully client-side.",
+          "Use v7 for database primary keys: new rows go at the end of the index instead of random places, so inserts stay fast as a table grows. Use v4 when an ID is public and its creation time should stay private, because anyone can read the time from a v7. IDs generated here in one batch are listed in sorted order.",
       },
       {
         question: "Are these UUIDs RFC 4122 compliant?",
         answer:
-          "Yes. The generated version 4 UUIDs follow the layout of RFC 4122 and RFC 9562, which replaced it, including the correct version and variant bits, so they are valid wherever standards-compliant UUIDs are expected.",
+          "Yes. Version 4 UUIDs follow the layout of RFC 4122 and RFC 9562, which replaced it. Version 7 was added in RFC 9562 and keeps the same layout and variant bits, so it fits any column or field that accepts a UUID; only software that checks for specific versions may reject it.",
       },
       {
         question:

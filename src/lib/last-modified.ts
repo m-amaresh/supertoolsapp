@@ -22,7 +22,7 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-19";
  * tools' names and descriptions, so bump one when a tool in it is renamed.
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
-  "/": "2026-12-20",
+  "/": "2026-12-26",
   "/about": "2026-12-12",
   "/privacy": "2026-12-26",
   "/tools/category/generators": "2026-12-26",
@@ -36,6 +36,7 @@ export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/tools/category/time": "2026-12-26",
   // Tool pages whose content changed after TOOL_PAGES_LAST_MODIFIED go here.
   // An entry wins over the shared date, so remove it once that date passes.
+  "/tools/ids/uuid": "2026-12-26",
   "/tools/data/color": "2026-12-19",
   "/tools/data/csv": "2026-12-19",
   "/tools/data/json": "2026-12-19",
