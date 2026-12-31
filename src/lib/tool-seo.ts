@@ -1461,7 +1461,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "What is the difference between Base58 and Base58Check?",
         answer:
-          "Base58Check appends a 4-byte checksum derived from double SHA-256 to help catch typos. Both modes encode up to 4,096 bytes or decode up to 5,600 Base58 characters.",
+          "Base58Check appends a 4-byte checksum derived from double SHA-256 to help catch typos. The tool encodes up to 2,048 bytes (2,044 with the checksum) and decodes up to 4,096 Base58 characters.",
       },
       {
         question: "Which alphabet is used?",

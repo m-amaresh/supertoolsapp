@@ -1,23 +1,10 @@
+import { base64, hex } from "@scure/base";
+
 export type ByteTextEncoding = "utf8" | "latin1" | "hex";
 
 export function bytesToHex(bytes: Uint8Array, uppercase = false): string {
-  // Avoid keeping millions of individual hex strings for a file upload.
-  const hex =
-    typeof bytes.toHex === "function" ? bytes.toHex() : hexChunks(bytes);
-  return uppercase ? hex.toUpperCase() : hex;
-}
-
-function hexChunks(bytes: Uint8Array): string {
-  const digits = Array.from({ length: 256 }, (_, n) =>
-    n.toString(16).padStart(2, "0"),
-  );
-  const parts: string[] = [];
-  for (let i = 0; i < bytes.length; i += 8192) {
-    parts.push(
-      Array.from(bytes.subarray(i, i + 8192), (byte) => digits[byte]).join(""),
-    );
-  }
-  return parts.join("");
+  const text = hex.encode(bytes);
+  return uppercase ? text.toUpperCase() : text;
 }
 
 export function hexToBytes(input: string): Uint8Array {
@@ -28,12 +15,7 @@ export function hexToBytes(input: string): Uint8Array {
   if (normalized.length % 2 !== 0) {
     throw new Error("Hex input length must be even");
   }
-
-  const bytes = new Uint8Array(normalized.length / 2);
-  for (let i = 0; i < normalized.length; i += 2) {
-    bytes[i / 2] = Number.parseInt(normalized.slice(i, i + 2), 16);
-  }
-  return bytes;
+  return hex.decode(normalized);
 }
 
 export function textToBytes(
@@ -97,11 +79,14 @@ function binaryString(bytes: Uint8Array): string {
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  return typeof bytes.toBase64 === "function"
-    ? bytes.toBase64()
-    : btoa(binaryString(bytes));
+  return base64.encode(bytes);
 }
 
+/**
+ * Lenient, as `atob` is: padding may be missing and spare bits are ignored,
+ * because keys and tokens pasted from elsewhere are often written that way.
+ * The Base64 tool decodes strictly instead (base64.ts).
+ */
 export function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);

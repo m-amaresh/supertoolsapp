@@ -58,12 +58,20 @@ describe("base58", () => {
   });
 });
 
-it("bounds work and can decode the largest accepted Base58Check input", async () => {
-  await expect(encodeBase58("é".repeat(2049))).rejects.toThrow(/4,096 bytes/);
-  await expect(decodeBase58("z".repeat(5601))).rejects.toThrow(/5,600/);
-  const input = "x".repeat(4096);
-  const encoded = await encodeBase58(input, { variant: "base58check" });
-  await expect(decodeBase58(encoded, { variant: "base58check" })).resolves.toBe(
-    input,
-  );
+it("bounds work and round-trips the largest input each variant accepts", async () => {
+  for (const [variant, max] of [
+    ["base58", 2048],
+    ["base58check", 2044],
+  ] as const) {
+    const input = "x".repeat(max);
+    const encoded = await encodeBase58(input, { variant });
+    await expect(decodeBase58(encoded, { variant })).resolves.toBe(input);
+    await expect(encodeBase58(`${input}x`, { variant })).rejects.toThrow(
+      /2,048 bytes, or 2,044/,
+    );
+  }
+  await expect(decodeBase58("z".repeat(4097))).rejects.toThrow(/4,096/);
+  await expect(
+    decodeBase58("z".repeat(4096), { outputEncoding: "hex" }),
+  ).resolves.toMatch(/^[0-9a-f]+$/);
 });

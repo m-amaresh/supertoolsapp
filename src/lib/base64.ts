@@ -1,11 +1,5 @@
-import {
-  type ByteTextEncoding,
-  base64ToBase64Url,
-  base64ToBytes,
-  bytesToBase64,
-  bytesToText,
-  textToBytes,
-} from "./bytes";
+import { base64, base64url, base64urlnopad } from "@scure/base";
+import { type ByteTextEncoding, bytesToText, textToBytes } from "./bytes";
 
 export type Base64Variant = "standard" | "url";
 
@@ -20,35 +14,22 @@ interface DecodeBase64Options {
 }
 
 function encodeBytes(bytes: Uint8Array, variant: Base64Variant): string {
-  const standard = bytesToBase64(bytes);
-  return variant === "url" ? base64ToBase64Url(standard) : standard;
+  return variant === "url"
+    ? base64urlnopad.encode(bytes)
+    : base64.encode(bytes);
 }
 
-// atob accepts missing padding and silently drops unused bits. Check against
-// the canonical spelling instead. Standard Base64 must be padded; RFC 4648
-// lets Base64url omit padding, so URL mode accepts it with or without.
-function canonicalSpellings(bytes: Uint8Array, variant: Base64Variant) {
-  const padded = bytesToBase64(bytes);
-  if (variant === "standard") return [padded];
-  const url = padded.replaceAll("+", "-").replaceAll("/", "_");
-  return [url, url.replace(/=+$/, "")];
-}
-
+// Strict: a wrong alphabet, wrong padding or non-zero spare bits is an error.
+// Standard Base64 must be padded; RFC 4648 lets Base64url omit padding, so
+// URL mode accepts it with or without.
 function decodeBytes(input: string, variant: Base64Variant): Uint8Array {
   const compact = input.replace(/\s/g, "");
-  const standard =
-    variant === "url"
-      ? compact.replaceAll("-", "+").replaceAll("_", "/")
-      : compact;
-  let bytes: Uint8Array;
+  const url = compact.includes("=") ? base64url : base64urlnopad;
   try {
-    bytes = base64ToBytes(standard);
+    return (variant === "url" ? url : base64).decode(compact);
   } catch {
-    throw new Error("Invalid Base64 string");
-  }
-  if (!canonicalSpellings(bytes, variant).includes(compact))
     throw new Error("Invalid Base64 alphabet, padding or trailing bits");
-  return bytes;
+  }
 }
 
 export function encodeBase64(

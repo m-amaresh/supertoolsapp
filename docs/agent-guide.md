@@ -573,9 +573,11 @@ If a test fails, fix the page; weakening the test breaks the site.
   or SRI.
 - No logging of payloads, secrets or file contents, to the console or
   analytics.
-- Crypto uses Web Crypto or audited libraries already in the tree
-  (`@noble/hashes`); random values come from `crypto.getRandomValues`, never
-  `Math.random`.
+- Hashes, HMAC and TOTP use `@noble/hashes`, and text encodings use
+  `@scure/base`: audited libraries, never our own implementation. AES and
+  RSA stay on Web Crypto, whose native code resists timing attacks better
+  than JavaScript can; noble has no RSA. Random values come from
+  `crypto.getRandomValues`, never `Math.random`.
 - One owner-approved exception: `@noble/post-quantum`, pinned to an exact
   version, until browsers ship the post-quantum algorithms. It is
   self-audited only, so every tool using it says so in its footnote and FAQ.

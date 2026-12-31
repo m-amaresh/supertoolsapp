@@ -376,9 +376,9 @@ replaces it with the result and reverses direction.
   reports malformed bytes. Standard Base64 must be canonically padded.
   Base64url is checked against its canonical spelling with or without
   padding, as RFC 4648 allows.
-- Base58 work grows quadratically. The text tool accepts 4,096 bytes for
-  encoding and 5,600 symbols for decoding, enough for the largest accepted
-  input with a Base58Check checksum.
+- Base58 work grows quadratically. The text tool keeps to the caps
+  `@scure/base` sets: 2,048 bytes for encoding, a Base58Check checksum
+  included, and 4,096 symbols for decoding.
 - CSV and TSV can expand sparse rows to the union of all columns. Before
   expansion, check the data cell count and repeated JSON header length.
   JSON and YAML also check nesting and expansion before sorting and printing.

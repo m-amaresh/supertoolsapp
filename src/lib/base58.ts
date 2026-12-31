@@ -1,141 +1,53 @@
-import {
-  type ByteTextEncoding,
-  bytesToText,
-  sha256,
-  textToBytes,
-} from "./bytes";
+import { base58, createBase58check } from "@scure/base";
+import { type ByteTextEncoding, bytesToText, textToBytes } from "./bytes";
 
-// Base conversion is quadratic. Allow enough digits to decode the largest
-// payload including its four checksum bytes.
-const MAX_PAYLOAD_BYTES = 4096;
-const MAX_ENCODED_LENGTH = 5600;
+// Base conversion is quadratic, so @scure/base caps it at these sizes. The
+// four checksum bytes of Base58Check count towards the first.
+const MAX_BYTES = 2048;
+const MAX_CHECK_PAYLOAD_BYTES = MAX_BYTES - 4;
+const MAX_ENCODED_LENGTH = 4096;
 export type Base58Variant = "base58" | "base58check";
 
-const BASE58_ALPHABET =
-  "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-const BASE58_INDEX = new Map(
-  BASE58_ALPHABET.split("").map((ch, index) => [ch, index]),
-);
-
-function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
-}
-
-function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-
-// Base58Check checksum: first 4 bytes of SHA-256(SHA-256(payload)).
-async function checksum4(bytes: Uint8Array): Promise<Uint8Array> {
-  const first = await sha256(bytes);
-  const second = await sha256(first);
-  return second.slice(0, 4);
-}
-
-// Encode raw bytes to Base58 (Bitcoin alphabet). Leading zero bytes map to
-// leading '1' characters to preserve byte-level round-trip fidelity.
+/** Bitcoin alphabet. Each leading zero byte becomes a leading "1". */
 export function encodeBase58Bytes(bytes: Uint8Array): string {
-  if (bytes.length === 0) return "";
-
-  let leadingZeros = 0;
-  while (leadingZeros < bytes.length && bytes[leadingZeros] === 0) {
-    leadingZeros++;
-  }
-  if (leadingZeros === bytes.length) {
-    return "1".repeat(leadingZeros);
-  }
-
-  const digits: number[] = [0];
-  for (let i = leadingZeros; i < bytes.length; i++) {
-    let carry = bytes[i];
-    for (let j = 0; j < digits.length; j++) {
-      const value = digits[j] * 256 + carry;
-      digits[j] = value % 58;
-      carry = Math.floor(value / 58);
-    }
-    while (carry > 0) {
-      digits.push(carry % 58);
-      carry = Math.floor(carry / 58);
-    }
-  }
-
-  let output = "1".repeat(leadingZeros);
-  for (let i = digits.length - 1; i >= 0; i--) {
-    output += BASE58_ALPHABET[digits[i]];
-  }
-
-  return output;
+  return base58.encode(bytes);
 }
 
-// Decode a Base58 string back to raw bytes. Leading '1' chars become zero bytes.
 export function decodeBase58ToBytes(input: string): Uint8Array {
   const trimmed = input.trim();
   if (trimmed.length > MAX_ENCODED_LENGTH)
-    throw new Error("Base58 decoding is limited to 5,600 characters.");
-  if (!trimmed) return new Uint8Array();
-
-  let leadingOnes = 0;
-  while (leadingOnes < trimmed.length && trimmed[leadingOnes] === "1") {
-    leadingOnes++;
+    throw new Error("Base58 decoding is limited to 4,096 characters.");
+  try {
+    return base58.decode(trimmed);
+  } catch {
+    throw new Error("Invalid Base58 input");
   }
+}
 
-  const bytes: number[] = [0];
-  for (let i = leadingOnes; i < trimmed.length; i++) {
-    const ch = trimmed[i];
-    const mapped = BASE58_INDEX.get(ch);
-    if (mapped === undefined) {
-      throw new Error("Invalid Base58 input");
-    }
-
-    let carry = mapped;
-    for (let j = 0; j < bytes.length; j++) {
-      const value = bytes[j] * 58 + carry;
-      bytes[j] = value & 0xff;
-      carry = value >> 8;
-    }
-    while (carry > 0) {
-      bytes.push(carry & 0xff);
-      carry >>= 8;
-    }
-  }
-
-  const dataLength = bytes.length === 1 && bytes[0] === 0 ? 0 : bytes.length;
-  const output = new Uint8Array(leadingOnes + dataLength);
-  for (let i = 0; i < dataLength; i++) {
-    output[leadingOnes + i] = bytes[bytes.length - 1 - i];
-  }
-
-  return output;
+/** Base58 of the bytes and the first 4 bytes of their double SHA-256. */
+async function base58check() {
+  const { sha256 } = await import("@noble/hashes/sha2.js");
+  return createBase58check(sha256);
 }
 
 export async function encodeBase58CheckBytes(
   bytes: Uint8Array,
 ): Promise<string> {
-  const sum = await checksum4(bytes);
-  return encodeBase58Bytes(concatBytes(bytes, sum));
+  return (await base58check()).encode(bytes);
 }
 
 export async function decodeBase58CheckToBytes(
   input: string,
 ): Promise<Uint8Array> {
-  const decoded = decodeBase58ToBytes(input);
-  if (decoded.length < 4) {
+  if (decodeBase58ToBytes(input).length < 4) {
     throw new Error("Invalid Base58Check payload");
   }
-  const payload = decoded.slice(0, -4);
-  const provided = decoded.slice(-4);
-  const expected = await checksum4(payload);
-  if (!equalBytes(provided, expected)) {
+  const coder = await base58check();
+  try {
+    return coder.decode(input.trim());
+  } catch {
     throw new Error("Invalid Base58Check checksum");
   }
-  return payload;
 }
 
 export async function encodeBase58(
@@ -144,8 +56,12 @@ export async function encodeBase58(
 ): Promise<string> {
   const { inputEncoding = "utf8", variant = "base58" } = options;
   const bytes = textToBytes(input, inputEncoding);
-  if (bytes.length > MAX_PAYLOAD_BYTES)
-    throw new Error("Base58 encoding is limited to 4,096 bytes.");
+  if (
+    bytes.length > (variant === "base58" ? MAX_BYTES : MAX_CHECK_PAYLOAD_BYTES)
+  )
+    throw new Error(
+      "Base58 encoding is limited to 2,048 bytes, or 2,044 with a checksum.",
+    );
   if (variant === "base58") {
     return encodeBase58Bytes(bytes);
   }

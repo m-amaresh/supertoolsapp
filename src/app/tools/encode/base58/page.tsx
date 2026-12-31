@@ -226,8 +226,8 @@ export default function Base58Tool() {
 
       <ToolFootnote>
         Uses the Bitcoin Base58 alphabet (no 0/O/I/l). Base58Check mode adds or
-        validates a 4-byte checksum locally. Encode up to 4,096 bytes or decode
-        up to 5,600 Base58 characters.
+        validates a 4-byte checksum locally. Encode up to 2,048 bytes (2,044
+        with the checksum) or decode up to 4,096 Base58 characters.
       </ToolFootnote>
     </ToolPage>
   );
