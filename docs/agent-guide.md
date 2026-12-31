@@ -482,14 +482,14 @@ SVG. Global theme tokens and accessibility rules stay in `globals.css`.
   12px), `text-lg` (section headings on content pages). No arbitrary sizes
   like `text-[13px]`. The only exceptions are display headings, each in its
   shared component: page `<h1>`s `text-2xl sm:text-3xl` (`ToolHeader`,
-  About, Privacy, 404), the home and category hub `<h1>`s
+  About, Privacy, Thanks, 404), the home and category hub `<h1>`s
   `text-3xl sm:text-4xl`, and the home page's section headings `text-xl`.
   Uppercase captions use `tracking-wider`. Inputs and text areas are 16px at
   every width: never add `text-sm` to an editable field.
 - **Fonts:** Inter and IBM Plex Mono, self-hosted; code and data fields use
   `font-mono`.
 - **Layout:** the home page, category hubs and tool pages start flush with the
-  shell's left padding, with no extra indents. About and Privacy are a centred
+  shell's left padding, with no extra indents. About, Privacy and Thanks are a centred
   `max-w-3xl` column with left-aligned text; the 404 and error cards are
   centred both ways.
 - **States visible without colour alone:** the selected sidebar item has a
@@ -578,6 +578,8 @@ If a test fails, fix the page; weakening the test breaks the site.
   RSA stay on Web Crypto, whose native code resists timing attacks better
   than JavaScript can; noble has no RSA. Random values come from
   `crypto.getRandomValues`, never `Math.random`.
+- Every runtime dependency is credited on the Thanks page
+  (`src/lib/credits.ts`); a unit test fails until a new one is added.
 - One owner-approved exception: `@noble/post-quantum`, pinned to an exact
   version, until browsers ship the post-quantum algorithms. It is
   self-audited only, so every tool using it says so in its footnote and FAQ.

@@ -122,7 +122,9 @@ it("does not prefetch the footer's project pages", async () => {
         .scrollIntoViewIfNeeded();
       await page.waitForTimeout(1500);
       expect(
-        requested.filter((path) => ["/about", "/privacy"].includes(path)),
+        requested.filter((path) =>
+          ["/about", "/privacy", "/thanks"].includes(path),
+        ),
       ).toEqual([]);
     } finally {
       await browser.close();

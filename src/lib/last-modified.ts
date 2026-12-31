@@ -23,8 +23,9 @@ const TOOL_PAGES_LAST_MODIFIED = "2026-12-19";
  */
 export const PAGE_LAST_MODIFIED: Record<string, string> = {
   "/": "2026-12-26",
-  "/about": "2026-12-12",
+  "/about": "2026-12-31",
   "/privacy": "2026-12-26",
+  "/thanks": "2026-12-31",
   "/tools/category/generators": "2026-12-26",
   "/tools/category/encode-decode": "2026-12-26",
   "/tools/category/crypto": "2026-12-26",

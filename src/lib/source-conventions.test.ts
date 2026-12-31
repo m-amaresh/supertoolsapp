@@ -159,6 +159,7 @@ describe("design system", () => {
         "src/app/tools/category/[slug]/page.tsx",
         "src/app/about/page.tsx",
         "src/app/privacy/page.tsx",
+        "src/app/thanks/page.tsx",
         "src/app/not-found.tsx",
       ]),
     ).toEqual([]);

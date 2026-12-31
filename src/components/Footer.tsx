@@ -67,6 +67,15 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link
+                  prefetch={false}
+                  href="/thanks"
+                  className="inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Thanks
+                </Link>
+              </li>
+              <li>
                 <a
                   href={GITHUB_REPO_URL}
                   target="_blank"

@@ -135,10 +135,15 @@ export default function AboutPage() {
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Next.js and React, with every page prerendered as static HTML.
-              Cryptography uses the browser's native Web Crypto API rather than
-              a bundled implementation, and PDF decryption uses a WebAssembly
+              Hashes, one-time codes and post-quantum cryptography come from
+              Paul Miller's noble libraries; AES, RSA and token signatures use
+              the browser's native Web Crypto API. PDF tools use a WebAssembly
               build of qpdf served from this origin. There is no backend API
-              behind any tool.
+              behind any tool. The{" "}
+              <Link href="/thanks" className={inlineLink}>
+                thanks page
+              </Link>{" "}
+              lists every project this site is built on.
             </p>
           </section>
         </div>

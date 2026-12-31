@@ -6,6 +6,7 @@ export function sitemapPaths(): string[] {
     "/",
     "/about",
     "/privacy",
+    "/thanks",
     ...toolCategories.map((category) => `/tools/category/${category.slug}`),
     ...toolDefinitions
       .filter((tool) => tool.available)
