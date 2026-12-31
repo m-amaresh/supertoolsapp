@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  generateAllHashesFromBytes,
   generateAllHmacs,
   generateAllHmacsFromBytes,
   generateHash,
@@ -32,6 +33,29 @@ describe("hash", () => {
       await expect(generateHash(input, "MD5")).resolves.toBe(
         createHash("md5").update(input).digest("hex"),
       );
+    }
+  });
+
+  it("matches node:crypto on input hashed in several chunks", async () => {
+    const chunk = 256 * 1024;
+    for (const size of [chunk - 1, chunk, chunk + 1, 3 * chunk + 17]) {
+      const bytes = Uint8Array.from({ length: size }, (_, i) => (i * 31) & 255);
+      const digests = await generateAllHashesFromBytes(bytes);
+      const macs = await generateAllHmacsFromBytes(bytes, "key");
+      for (const [name, node] of [
+        ["SHA-1", "sha1"],
+        ["SHA-256", "sha256"],
+        ["SHA-512", "sha512"],
+        ["SHA3-256", "sha3-256"],
+      ] as const) {
+        expect(digests[name], `${name} ${size}`).toBe(
+          createHash(node).update(bytes).digest("hex"),
+        );
+        expect(macs[name], `HMAC ${name} ${size}`).toBe(
+          createHmac(node, "key").update(bytes).digest("hex"),
+        );
+      }
+      expect(digests.MD5).toBe(createHash("md5").update(bytes).digest("hex"));
     }
   });
 

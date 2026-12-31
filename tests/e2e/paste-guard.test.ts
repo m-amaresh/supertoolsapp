@@ -494,7 +494,7 @@ describe("paste guard", () => {
   };
   const waitForCrypto = () =>
     page.waitForFunction(() => (window as GateWindow).__ready);
-  async function holdCrypto(method: "sign" | "encrypt" | "digest") {
+  async function holdCrypto(method: "sign" | "encrypt") {
     await page.evaluate((method) => {
       const subtle = crypto.subtle;
       const real = subtle[method].bind(subtle) as (
@@ -528,13 +528,43 @@ describe("paste guard", () => {
     );
   }
 
+  /**
+   * Holds every script the open page asks for from now on: the crypto
+   * libraries, which load on first use. `held` resolves once one is waiting.
+   */
+  async function holdScripts() {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reached = () => {};
+    const held = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const pattern = "**/_next/static/chunks/**";
+    await page.route(pattern, async (route) => {
+      reached();
+      await released;
+      await route.fallback();
+    });
+    return {
+      held,
+      release: async () => {
+        release();
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(300);
+        await page.unroute(pattern);
+      },
+    };
+  }
+
   it("does not publish digests after Clear", async () => {
     await open("/tools/encode/hash");
-    await holdCrypto("digest");
+    const scripts = await holdScripts();
     await page.fill("#hash-input-text", "abc");
-    await waitForCrypto();
+    await scripts.held;
     await page.getByRole("button", { name: "Clear" }).click();
-    await releaseCrypto();
+    await scripts.release();
     expect(await page.getByText("Hash Results", { exact: true }).count()).toBe(
       0,
     );

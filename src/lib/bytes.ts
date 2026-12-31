@@ -133,10 +133,8 @@ export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
+/** SHA-256, from @noble/hashes. Loaded on use: every tool imports this file. */
 export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) {
-    throw new Error("Web Crypto API is not available in this environment");
-  }
-  return new Uint8Array(await subtle.digest("SHA-256", toArrayBuffer(bytes)));
+  const noble = await import("@noble/hashes/sha2.js");
+  return noble.sha256(bytes);
 }

@@ -33,7 +33,7 @@ describe("hotp", () => {
       counter.writeBigUInt64BE(BigInt(n));
       const mac = createHmac("sha1", SEED_SHA1).update(counter).digest();
       const expected = (mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000;
-      expect(await hotp(SEED_SHA1, n, 6, "SHA-1")).toBe(
+      expect(hotp(SEED_SHA1, n, 6, "SHA-1")).toBe(
         String(expected).padStart(6, "0"),
       );
     }
@@ -52,7 +52,7 @@ describe("hotp", () => {
       "520489",
     ];
     for (const [counter, code] of expected.entries()) {
-      expect(await hotp(SEED_SHA1, counter, 6, "SHA-1")).toBe(code);
+      expect(hotp(SEED_SHA1, counter, 6, "SHA-1")).toBe(code);
     }
   });
 });
@@ -71,21 +71,21 @@ describe("totp", () => {
     for (const [seconds, sha1, sha256, sha512] of vectors) {
       const ms = seconds * 1000;
       expect(
-        await totp(SEED_SHA1, ms, {
+        totp(SEED_SHA1, ms, {
           algorithm: "SHA-1",
           digits: 8,
           period: 30,
         }),
       ).toBe(sha1);
       expect(
-        await totp(SEED_SHA256, ms, {
+        totp(SEED_SHA256, ms, {
           algorithm: "SHA-256",
           digits: 8,
           period: 30,
         }),
       ).toBe(sha256);
       expect(
-        await totp(SEED_SHA512, ms, {
+        totp(SEED_SHA512, ms, {
           algorithm: "SHA-512",
           digits: 8,
           period: 30,

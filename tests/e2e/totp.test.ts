@@ -4,37 +4,20 @@ import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
 /**
- * The TOTP generator is asynchronous twice over: Web Crypto signs each code,
- * and Paste waits on the clipboard. The generic fixtures only type two
- * secrets, so this drives the page with a fixed clock, a signer that can be
- * held or made to fail, and a clipboard read that resolves when the test
- * says. Every secret is a test vector, never a real one.
+ * The TOTP generator runs on the clock, and Paste waits on the clipboard.
+ * The generic fixtures only type two secrets, so this drives the page with a
+ * fixed clock and a clipboard read that resolves when the test says. Every
+ * secret is a test vector, never a real one.
  */
 
 /** RFC 4226's key, "12345678901234567890", in Base32. */
 const RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const OTHER_SECRET = "JBSWY3DPEHPK3PXP";
 
-/** Lets a test hold or fail crypto.subtle.sign and the clipboard read. */
+/** Lets a test answer the clipboard read when it chooses. */
 function installControls() {
-  const subtle = crypto.subtle;
-  const realSign = subtle.sign.bind(subtle);
-  const control = {
-    hold: false,
-    fail: false,
-    waiting: [] as (() => void)[],
-    paste: null as ((text: string) => void) | null,
-  };
+  const control = { paste: null as ((text: string) => void) | null };
   Object.assign(window, { __control: control });
-  subtle.sign = ((...args: Parameters<SubtleCrypto["sign"]>) => {
-    if (control.fail) return Promise.reject(new Error("sign failed"));
-    if (!control.hold) return realSign(...args);
-    return new Promise((resolve, reject) => {
-      control.waiting.push(() => {
-        realSign(...args).then(resolve, reject);
-      });
-    });
-  }) as SubtleCrypto["sign"];
   if (navigator.clipboard) {
     navigator.clipboard.readText = () =>
       new Promise((resolve) => {
@@ -79,8 +62,6 @@ describe("totp", () => {
 
   const secret = () => page.locator("#totp-secret");
   const code = () => page.locator('[data-slot="totp-code"]');
-  const control = (script: string) =>
-    page.evaluate(`window.__control.${script}`);
 
   async function expectCode(text: string) {
     await expect
@@ -147,37 +128,35 @@ describe("totp", () => {
     ).resolves.toMatch(/8 digits/);
   });
 
-  it("never shows one account's code under another while signing", async () => {
+  it("never shows one account's code under another", async () => {
     await secret().fill(RFC_SECRET);
     await expectCode("287 082");
-    await control("hold = true");
+    // Every state the page renders while the account changes, not just the
+    // last one: a code may only ever appear with its own account's label.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { __seen: seen });
+      const main = document.querySelector("main") as HTMLElement;
+      new MutationObserver(() => {
+        const text = main.querySelector('[data-slot="totp-code"]')?.textContent;
+        if (text) seen.push(`${main.textContent.includes("bob")}|${text}`);
+      }).observe(main, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
     await secret().fill(
       `otpauth://totp/Other:bob?secret=${OTHER_SECRET}&digits=8`,
     );
-    // The signer is held: nothing may be shown, or copied, for Bob yet.
-    await page.waitForTimeout(200);
-    expect(await code().count()).toBe(0);
-    expect(await page.getByRole("button", { name: /Copy/ }).count()).toBe(0);
-    expect(await page.getByText("Other · bob").count()).toBe(0);
-    await control("hold = false");
-    await control("waiting.splice(0).forEach((run) => run())");
     await expect
       .poll(async () => (await code().textContent())?.replace(" ", "").length)
       .toBe(8);
-  });
-
-  it("explains a signing failure instead of showing nothing", async () => {
-    await control("fail = true");
-    await secret().fill(RFC_SECRET);
-    await expect
-      .poll(() =>
-        page
-          .getByRole("alert")
-          .filter({ hasText: /could not compute the code/ })
-          .count(),
-      )
-      .toBe(1);
-    expect(await code().count()).toBe(0);
+    const seen = await page.evaluate(
+      () => (window as unknown as { __seen: string[] }).__seen,
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    for (const state of seen) expect(state).toMatch(/^true\|\d{4} \d{4}$/);
   });
 
   it("refuses a link with a broken % escape without crashing", async () => {

@@ -51,33 +51,10 @@ const periodOptions = [
   { value: "60", label: "60 seconds" },
 ];
 
-/** What one computation was for, so a late answer can be matched to it. */
-interface CodeRequest {
-  key: Uint8Array;
-  settings: TotpSettings;
-  counter: number;
-}
-
-type Computed = CodeRequest &
-  ({ ok: true; current: string; next: string } | { ok: false });
-
-function sameRequest(a: CodeRequest, b: CodeRequest): boolean {
-  return (
-    a.key === b.key &&
-    a.settings.algorithm === b.settings.algorithm &&
-    a.settings.digits === b.settings.digits &&
-    a.settings.period === b.settings.period
-  );
-}
-
-const CRYPTO_ERROR =
-  "This browser could not compute the code with Web Crypto. Try again, or use another browser.";
-
 export default function TotpGenerator() {
   const [input, setInput] = useState("");
   const [settings, setSettings] = useState<TotpSettings>(DEFAULT_TOTP);
   const [now, setNow] = useState(() => Date.now());
-  const [computed, setComputed] = useState<Computed | null>(null);
 
   // A pasted otpauth:// link carries its own secret and settings. Input over
   // the limit is not parsed at all; decodeSecret reports its length.
@@ -99,9 +76,9 @@ export default function TotpGenerator() {
   // A replaced key is zeroed. Zeroing in the effect's own cleanup would
   // also run on React's development re-mount and leave a zeroed key in use,
   // so the previous key is wiped when the next one arrives, and on unmount
-  // only once no re-mount followed. Web Crypto copies the key when it is
-  // imported, so a computation already started is unaffected. The text in
-  // the field is a string, which a page cannot wipe.
+  // only once no re-mount followed. Codes are worked out while rendering,
+  // before any effect runs, so none is ever made from a wiped key. The text
+  // in the field is a string, which a page cannot wipe.
   const keyRef = useRef<Uint8Array | null>(null);
   useEffect(() => {
     const previous = keyRef.current;
@@ -164,49 +141,16 @@ export default function TotpGenerator() {
   }, [key]);
 
   const counter = totpCounter(now, settings.period);
-  useEffect(() => {
-    // Without a key nothing computed for an earlier one is kept, key
-    // included.
-    if (!key) {
-      setComputed(null);
-      return;
-    }
-    let active = true;
-    const request = { key, settings, counter };
+  const remaining = secondsRemaining(now, settings.period);
+  const shown = useMemo(() => {
+    if (!key) return null;
     const at = counter * settings.period * 1000;
-    Promise.all([
-      totp(key, at, settings),
-      totp(key, at + settings.period * 1000, settings),
-    ]).then(
-      ([current, next]) => {
-        if (active) setComputed({ ...request, ok: true, current, next });
-      },
-      () => {
-        if (active) setComputed({ ...request, ok: false });
-      },
-    );
-    return () => {
-      active = false;
+    return {
+      counter,
+      current: totp(key, at, settings),
+      next: totp(key, at + settings.period * 1000, settings),
     };
   }, [counter, key, settings]);
-
-  const remaining = secondsRemaining(now, settings.period);
-  // Only what was computed for this key and these settings is shown, so a
-  // code for the previous secret never sits under the new one while the new
-  // one is worked out. At a time-step change the previous run's "next" code
-  // is already the current one.
-  const matching =
-    computed && key && sameRequest(computed, { key, settings, counter })
-      ? computed
-      : null;
-  const shown =
-    matching?.ok && matching.counter === counter
-      ? { counter, current: matching.current, next: matching.next }
-      : matching?.ok && matching.counter + 1 === counter
-        ? { counter, current: matching.next, next: null }
-        : null;
-  const cryptoFailed = matching !== null && !matching.ok;
-  const error = inputError ?? (cryptoFailed ? CRYPTO_ERROR : null);
 
   // Digits read one by one, and announced once per new code.
   const announcement = useAnnouncement(
@@ -229,7 +173,6 @@ export default function TotpGenerator() {
     cancelPaste();
     keyRef.current?.fill(0);
     setInput("");
-    setComputed(null);
   });
 
   // Only the field: the options are the user's, even when a link set them.
@@ -294,12 +237,12 @@ export default function TotpGenerator() {
               </span>
             </AlertBox>
           )}
-          {error && (
+          {inputError && (
             <AlertBox variant="error">
-              <span>{error}</span>
+              <span>{inputError}</span>
             </AlertBox>
           )}
-          {!error && warning && (
+          {!inputError && warning && (
             <AlertBox variant="warn">
               <span>{warning}</span>
             </AlertBox>
@@ -359,12 +302,11 @@ export default function TotpGenerator() {
               />
             </div>
             <ToolMeta className="mt-2 block tabular-nums">
-              Changes in {remaining} s
-              {shown.next && ` · next code ${groupCode(shown.next)}`}
+              Changes in {remaining} s · next code {groupCode(shown.next)}
             </ToolMeta>
           </div>
         ) : (
-          !error && (
+          !inputError && (
             <ToolEmptyState icon={faClock} className="mx-4 mb-4">
               The current code appears here as you type
             </ToolEmptyState>
@@ -374,12 +316,13 @@ export default function TotpGenerator() {
       </ToolCard>
 
       <ToolFootnote>
-        Codes follow RFC 6238 and are computed with Web Crypto from your
-        device&apos;s clock, so they match your authenticator only if the clock
-        is right. The input limit is 2,048 characters. The secret stays in this
-        tab: it is not saved, logged or sent anywhere. Anyone with the secret
-        can make your codes, so treat it like a password and avoid pasting it on
-        a shared computer.
+        Codes follow RFC 6238 and are computed with{" "}
+        <code className="font-mono">@noble/hashes</code> from your device&apos;s
+        clock, so they match your authenticator only if the clock is right. The
+        input limit is 2,048 characters. The secret stays in this tab: it is not
+        saved, logged or sent anywhere. Anyone with the secret can make your
+        codes, so treat it like a password and avoid pasting it on a shared
+        computer.
       </ToolFootnote>
     </ToolPage>
   );

@@ -5,6 +5,9 @@
  * current time. The secret never leaves the page.
  */
 
+import { hmac } from "@noble/hashes/hmac.js";
+import { sha1 } from "@noble/hashes/legacy.js";
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { decodeBase32Bytes } from "./base32";
 
 export type TotpAlgorithm = "SHA-1" | "SHA-256" | "SHA-512";
@@ -199,27 +202,20 @@ export function parseOtpauthUri(uri: string): OtpauthResult {
   };
 }
 
+const HASHES = { "SHA-1": sha1, "SHA-256": sha256, "SHA-512": sha512 };
+
 /** One HOTP value (RFC 4226) for a counter. */
-export async function hotp(
+export function hotp(
   key: Uint8Array,
   counter: number,
   digits: number,
   algorithm: TotpAlgorithm,
-): Promise<string> {
+): string {
   const message = new Uint8Array(8);
   // Counters stay far below 2^53, so split into two 32-bit halves.
   new DataView(message.buffer).setUint32(0, Math.floor(counter / 2 ** 32));
   new DataView(message.buffer).setUint32(4, counter >>> 0);
-  const cryptoKey = await crypto.subtle.importKey(
-    "raw",
-    key as BufferSource,
-    { name: "HMAC", hash: algorithm },
-    false,
-    ["sign"],
-  );
-  const mac = new Uint8Array(
-    await crypto.subtle.sign("HMAC", cryptoKey, message),
-  );
+  const mac = hmac(HASHES[algorithm], key, message);
   const offset = mac[mac.length - 1] & 0x0f;
   const binary =
     ((mac[offset] & 0x7f) << 24) |
@@ -244,7 +240,7 @@ export function totp(
   key: Uint8Array,
   timeMs: number,
   settings: TotpSettings,
-): Promise<string> {
+): string {
   return hotp(
     key,
     totpCounter(timeMs, settings.period),
