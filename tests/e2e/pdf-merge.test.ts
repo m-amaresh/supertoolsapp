@@ -436,14 +436,20 @@ describe("pdf merge", () => {
     ).toBe(true);
 
     // Escape closes it and focus comes back to the cover that opened it.
-    // Polled: Radix hands focus back a tick after the dialog leaves the DOM.
+    // Waited for by role alone: the title stops naming the file as soon as
+    // Escape is pressed, so `dialog` would count as hidden while it is still
+    // closing. Polled: Radix hands focus back a tick after it leaves the DOM.
     await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await expect
-      .poll(() =>
-        page.evaluate(
-          () => document.activeElement?.getAttribute("aria-label") ?? null,
-        ),
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const active = document.activeElement;
+            // The tag says where focus went instead, if this ever fails.
+            return active?.getAttribute("aria-label") ?? active?.tagName;
+          }),
+        { timeout: 10_000 },
       )
       .toBe("Open appendix.pdf");
   });
