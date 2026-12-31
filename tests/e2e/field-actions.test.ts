@@ -238,7 +238,6 @@ describe("field actions", () => {
           .count(),
       )
       .toBe(1);
-    expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
     // The plain digests are still there.
     expect(
       await page
@@ -268,7 +267,28 @@ describe("field actions", () => {
           .count(),
       )
       .toBe(1);
-    expect(await page.getByText(/Unavailable in this browser/).count()).toBe(0);
+  });
+
+  it("reports a hash library that does not load, and recovers on the next edit", async () => {
+    await open("/tools/encode/hash");
+    const chunks = "**/_next/static/chunks/**";
+    await page.route(chunks, (route) => route.abort());
+    await page.locator("#hash-input-text").fill("abc");
+    const failure = page
+      .getByRole("alert")
+      .filter({ hasText: /could not be loaded\. Check your connection/ });
+    await expect.poll(() => failure.count()).toBe(1);
+    // Nothing to copy, and nothing announced as computed.
+    const results = page.getByText("Hash Results", { exact: true });
+    expect(await results.count()).toBe(0);
+    expect(await page.getByRole("button", { name: /^Copy/ }).count()).toBe(0);
+    await page.waitForTimeout(700);
+    expect(await page.getByText(/digests computed/).count()).toBe(0);
+
+    await page.unroute(chunks);
+    await page.locator("#hash-input-text").fill("abcd");
+    await expect.poll(() => results.count()).toBe(1);
+    expect(await failure.count()).toBe(0);
   });
 
   it("shows an Escape error, not the error page, for a lone surrogate in URL mode", async () => {

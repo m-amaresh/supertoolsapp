@@ -8,11 +8,17 @@ const credits = [
   ...CREDIT_GROUPS.flatMap((group) => group.credits),
 ];
 
+const { dependencies } = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"),
+) as { dependencies: Record<string, string> };
+
+// Self-audited only, so each new version is reviewed (agent guide, §8).
+it("pins @noble/post-quantum to an exact version", () => {
+  expect(dependencies["@noble/post-quantum"]).toMatch(/^\d+\.\d+\.\d+$/);
+});
+
 describe("credits", () => {
   it("thanks every runtime dependency once, and nothing that is gone", () => {
-    const { dependencies } = JSON.parse(
-      readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"),
-    ) as { dependencies: Record<string, string> };
     const credited = credits.flatMap((credit) => credit.packages ?? []);
     expect(credited.toSorted()).toEqual(Object.keys(dependencies).toSorted());
   });

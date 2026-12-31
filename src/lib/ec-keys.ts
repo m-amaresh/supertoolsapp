@@ -35,6 +35,7 @@ const BIT_STRING = 3;
 const OCTET_STRING = 4;
 const OID = 6;
 const SEQUENCE = 16;
+const SET = 17;
 
 // ── DER ────────────────────────────────────────────────────────────────────
 
@@ -47,7 +48,7 @@ function universal(node: Asn1Node | undefined, tag: number): Asn1Node {
   if (
     node?.tagClass !== "universal" ||
     node.tagNumber !== tag ||
-    node.constructed !== (tag === SEQUENCE)
+    node.constructed !== (tag === SEQUENCE || tag === SET)
   ) {
     throw new Error("Unexpected DER element");
   }
@@ -63,19 +64,23 @@ function sequence(der: Uint8Array): Asn1Node[] {
   return node.children ?? [];
 }
 
+/** The whole bytes a BIT STRING holds; a key never has bits to spare. */
+function wholeBytes(bitString: Uint8Array): Uint8Array {
+  if (bitString[0] !== 0) throw new Error("Unexpected unused bits");
+  return bitString.subarray(1);
+}
+
 function bits(der: Uint8Array, node: Asn1Node | undefined): Uint8Array {
-  const bytes = content(der, universal(node, BIT_STRING));
-  if (bytes[0] !== 0) throw new Error("Unexpected unused bits");
-  return bytes.subarray(1);
+  return wholeBytes(content(der, universal(node, BIT_STRING)));
 }
 
 function checkVersion(
   der: Uint8Array,
   node: Asn1Node | undefined,
-  allowed: number[],
+  expected: number,
 ): void {
   const version = content(der, universal(node, INTEGER));
-  if (version.length !== 1 || !allowed.includes(version[0])) {
+  if (version.length !== 1 || version[0] !== expected) {
     throw new Error("Unexpected version");
   }
 }
@@ -100,6 +105,17 @@ function optionalFields(
   return fields;
 }
 
+/** PKCS#8 attributes, `[0] IMPLICIT SET OF SEQUENCE { type OID, values SET }`. */
+function checkAttributes(der: Uint8Array, node: Asn1Node): void {
+  if (!node.constructed) throw new Error("Unexpected DER element");
+  for (const attribute of node.children ?? []) {
+    const parts = universal(attribute, SEQUENCE).children ?? [];
+    if (parts.length !== 2) throw new Error("Unexpected DER element");
+    decodeOid(content(der, universal(parts[0], OID)));
+    universal(parts[1], SET);
+  }
+}
+
 /** The one element inside an EXPLICIT tag. */
 function explicit(node: Asn1Node): Asn1Node {
   if (node.children?.length !== 1) throw new Error("Unexpected DER element");
@@ -122,7 +138,8 @@ function checkAlgorithm(
 
 /** A `BEGIN PUBLIC KEY` (SubjectPublicKeyInfo, RFC 5280). */
 export function readSpki(der: Uint8Array, curve: EcCurve): EcKey {
-  const [algorithm, key] = sequence(der);
+  const [algorithm, key, ...rest] = sequence(der);
+  if (rest.length > 0) throw new Error("Unexpected DER element");
   checkAlgorithm(der, algorithm, curve);
   return publicOnly(bits(der, key), curve);
 }
@@ -130,10 +147,18 @@ export function readSpki(der: Uint8Array, curve: EcCurve): EcKey {
 /** A `BEGIN PRIVATE KEY` (PKCS#8, RFC 5958) around RFC 5915 or RFC 8410. */
 export function readPkcs8(der: Uint8Array, curve: EcCurve): EcKey {
   const [version, algorithm, wrapped, ...optional] = sequence(der);
-  checkVersion(der, version, [0, 1]);
   checkAlgorithm(der, algorithm, curve);
-  // [0] holds attributes, which say nothing about the key itself.
-  const [, storedPublic] = optionalFields(optional);
+  const [attributes, publicField] = optionalFields(optional);
+  // Attributes say nothing about the key itself, so only their form counts.
+  if (attributes) checkAttributes(der, attributes);
+  // Version 2 (written 1) is the one that carries a public key.
+  checkVersion(der, version, publicField ? 1 : 0);
+  const included: Uint8Array[] = [];
+  if (publicField) {
+    // [1] IMPLICIT BIT STRING, so the tag says nothing about the type.
+    if (publicField.constructed) throw new Error("Unexpected DER element");
+    included.push(wholeBytes(content(der, publicField)));
+  }
   const inner = content(der, universal(wrapped, OCTET_STRING));
 
   if (curve === "Ed25519") {
@@ -141,37 +166,31 @@ export function readPkcs8(der: Uint8Array, curve: EcCurve): EcKey {
     if (secret.headerLength + secret.length !== inner.length) {
       throw new Error("Bytes after the key");
     }
-    // The public key, if included: [1] IMPLICIT BIT STRING.
-    const publicKey = storedPublic && content(der, storedPublic).subarray(1);
-    return withSecret(content(inner, secret), curve, publicKey);
+    return withSecret(content(inner, secret), curve, included);
   }
 
   const [innerVersion, secret, ...fields] = sequence(inner);
-  checkVersion(inner, innerVersion, [1]);
-  const [parameters, included] = optionalFields(fields);
+  checkVersion(inner, innerVersion, 1);
+  const [parameters, innerPublic] = optionalFields(fields);
   if (parameters) {
     const oid = universal(explicit(parameters), OID);
     if (decodeOid(content(inner, oid)) !== NIST[curve].oid) {
       throw new Error("Another curve");
     }
   }
-  return withSecret(
-    padScalar(content(inner, universal(secret, OCTET_STRING)), curve),
-    curve,
-    included && bits(inner, explicit(included)),
-  );
-}
+  if (innerPublic) included.push(bits(inner, explicit(innerPublic)));
 
-/** Some old software drops a private key's leading zero bytes. */
-function padScalar(
-  scalar: Uint8Array,
-  curve: Exclude<EcCurve, "Ed25519">,
-): Uint8Array {
+  // RFC 5915 fixes the length, but some old software drops leading zeros. A
+  // damaged key looks the same, so a short one needs a public key to match.
+  const scalar = content(inner, universal(secret, OCTET_STRING));
   const { bytes } = NIST[curve];
-  if (scalar.length === 0 || scalar.length >= bytes) return scalar;
+  if (scalar.length >= bytes) return withSecret(scalar, curve, included);
+  if (scalar.length === 0 || included.length === 0) {
+    throw new Error("The private key is too short");
+  }
   const padded = new Uint8Array(bytes);
   padded.set(scalar, bytes - scalar.length);
-  return padded;
+  return withSecret(padded, curve, included);
 }
 
 // ── JWK ────────────────────────────────────────────────────────────────────
@@ -202,7 +221,7 @@ export function readEcJwk(
     publicKey.set(member(jwk.y, length), 1 + length);
   }
   return usage === "sign"
-    ? withSecret(member(jwk.d, length), curve, publicKey)
+    ? withSecret(member(jwk.d, length), curve, [publicKey])
     : publicOnly(publicKey, curve);
 }
 
@@ -217,26 +236,25 @@ function publicOnly(publicKey: Uint8Array, curve: EcCurve): EcKey {
   return { publicKey, secretKey: null };
 }
 
-/** Derives the public key; one stored next to the secret has to match it. */
+/** Derives the public key; any stored with the secret have to match it. */
 function withSecret(
   secretKey: Uint8Array,
   curve: EcCurve,
-  included: Uint8Array | undefined,
+  included: Uint8Array[],
 ): EcKey {
-  let matches = true;
+  let matches: boolean;
   let publicKey: Uint8Array;
   if (curve === "Ed25519") {
     publicKey = ed25519.getPublicKey(secretKey);
-    if (included) matches = equalBytes(included, publicKey);
+    matches = included.every((stored) => equalBytes(stored, publicKey));
   } else {
     const nist = NIST[curve].curve;
     publicKey = nist.getPublicKey(secretKey, false);
-    // The stored key may be compressed, so compare points, not bytes.
-    if (included) {
-      matches = nist.Point.fromBytes(included).equals(
-        nist.Point.fromBytes(publicKey),
-      );
-    }
+    // A stored key may be compressed, so compare points, not bytes.
+    const point = nist.Point.fromBytes(publicKey);
+    matches = included.every((stored) =>
+      nist.Point.fromBytes(stored).equals(point),
+    );
   }
   if (!matches) throw new Error("The public key belongs to another secret");
   return { publicKey, secretKey };

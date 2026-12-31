@@ -49,6 +49,10 @@ const P256_ALGORITHM = der(
   bytes("06072a8648ce3d0201"),
   bytes("06082a8648ce3d030107"),
 );
+const ED25519_ALGORITHM = bytes("300506032b6570");
+/** The [1] field of PKCS#8 v2: a BIT STRING under an implicit tag. */
+const outerPublic = (point: Uint8Array, unusedBits = 0) =>
+  der(0x81, new Uint8Array([unusedBits]), point);
 /** A P-256 PKCS#8 key around the given ECPrivateKey fields. */
 const p256Pkcs8 = (...fields: Uint8Array[]) =>
   der(
@@ -126,6 +130,9 @@ describe.each(CURVES)("%s keys", (curve) => {
     }
     const longer = (key: Uint8Array) => new Uint8Array([...key, 0]);
     expect(() => readSpki(longer(pub), curve)).toThrow();
+    // Inside the sequence too, with every length right.
+    const extra = der(0x30, pub.subarray(pub[1] < 128 ? 2 : 3), bytes("0500"));
+    expect(() => readSpki(extra, curve)).toThrow();
     expect(() => readPkcs8(longer(priv), curve)).toThrow();
   });
 
@@ -145,9 +152,54 @@ describe("EC private keys", () => {
   const short = new Uint8Array(32);
   short.set([7, 7, 7], 29);
 
-  it("restores leading zeros that were dropped", () => {
-    const key = p256Pkcs8(der(0x04, short.subarray(29)));
-    expect(readPkcs8(key, "P-256").secretKey).toEqual(short);
+  it("restores dropped leading zeros only when a public key confirms it", () => {
+    const shortened = der(0x04, short.subarray(29));
+    const publicField = (scalar: Uint8Array) =>
+      der(0xa1, der(0x03, new Uint8Array(1), p256.getPublicKey(scalar)));
+    const confirmed = p256Pkcs8(shortened, publicField(short));
+    expect(readPkcs8(confirmed, "P-256").secretKey).toEqual(short);
+    // Without one, a byte lost from the key would silently make another key.
+    expect(() => readPkcs8(p256Pkcs8(shortened), "P-256")).toThrow();
+    const full = p256.utils.randomSecretKey();
+    const damaged = p256Pkcs8(der(0x04, full.subarray(1)), publicField(full));
+    if (full[0] !== 0) {
+      expect(() => readPkcs8(damaged, "P-256")).toThrow();
+    }
+  });
+
+  it("checks the outer public key of PKCS#8 v2 as well as the inner one", () => {
+    const right = p256.getPublicKey(short, false);
+    const wrong = p256.getPublicKey(p256.utils.randomSecretKey(), false);
+    const v2 = (inner: Uint8Array | null, outer: Uint8Array) =>
+      der(
+        0x30,
+        bytes("020101"),
+        P256_ALGORITHM,
+        der(
+          0x04,
+          der(
+            0x30,
+            bytes("020101"),
+            der(0x04, short),
+            ...(inner ? [der(0xa1, der(0x03, new Uint8Array(1), inner))] : []),
+          ),
+        ),
+        outer,
+      );
+    for (const inner of [null, right]) {
+      const key = v2(inner, outerPublic(right));
+      expect(readPkcs8(key, "P-256").secretKey).toEqual(short);
+      for (const outer of [
+        outerPublic(wrong),
+        outerPublic(new Uint8Array(0)),
+        outerPublic(right, 1),
+        der(0x81),
+        der(0xa1, der(0x03, new Uint8Array(1), right)),
+      ]) {
+        expect(() => readPkcs8(v2(inner, outer), "P-256")).toThrow();
+      }
+    }
+    expect(() => readPkcs8(v2(wrong, outerPublic(right)), "P-256")).toThrow();
   });
 
   it("checks an included public key, compressed or not", () => {
@@ -224,23 +276,44 @@ describe("public points", () => {
     expect(publicKey).toEqual(
       bytes("19bf44096984cdfe8541bac167dc3b96c85086aa30b6b6cb0c5c38ad703166e1"),
     );
-    const key = createPrivateKey({
+    const nodeKey = createPrivateKey({
       key: Buffer.from(plain),
       format: "der",
       type: "pkcs8",
     });
     expect(signEc("Ed25519", MESSAGE, secretKey as Uint8Array)).toEqual(
-      new Uint8Array(nodeSign(null, MESSAGE, key)),
+      new Uint8Array(nodeSign(null, MESSAGE, nodeKey)),
     );
-    const v2 = (point: Uint8Array) =>
-      der(
-        0x30,
-        bytes("020101"),
-        bytes("300506032b6570"),
-        plain.subarray(12),
-        der(0x81, new Uint8Array(1), point),
-      );
-    expect(readPkcs8(v2(publicKey), "Ed25519").secretKey).toEqual(secretKey);
-    expect(() => readPkcs8(v2(new Uint8Array(32)), "Ed25519")).toThrow();
+    const wrapped = plain.subarray(12);
+    const key = (version: string, ...fields: Uint8Array[]) =>
+      der(0x30, bytes(version), ED25519_ALGORITHM, wrapped, ...fields);
+    const reads = (der: Uint8Array) =>
+      expect(readPkcs8(der, "Ed25519").secretKey).toEqual(secretKey);
+    const refuses = (der: Uint8Array) =>
+      expect(() => readPkcs8(der, "Ed25519")).toThrow();
+    const right = outerPublic(publicKey);
+    // The attribute in RFC 8410's second example: a friendly name.
+    const name = bytes(
+      "301d060a2a864886f70d01090914310f0c0d437572646c6520436861697273",
+    );
+    reads(key("020101", right));
+    reads(key("020101", der(0xa0, name), right));
+    reads(key("020100", der(0xa0, name)));
+
+    refuses(key("020101", outerPublic(new Uint8Array(32))));
+    refuses(key("020101", outerPublic(publicKey, 1)));
+    // The version says whether there is a public key.
+    refuses(key("020100", right));
+    refuses(key("020101"));
+    refuses(key("020102", right));
+    // Attributes are a set of OID and value-set pairs.
+    refuses(key("020100", der(0x80, name)));
+    refuses(key("020100", der(0xa0, bytes("0500"))));
+    refuses(key("020100", der(0xa0, der(0x30, bytes("0500")))));
+    // An OID that is empty, ends part-way or has a padded arc is not one.
+    for (const oid of ["0600", "06022a86", "06032a8001"]) {
+      const attribute = der(0x30, bytes(oid), der(0x31, bytes("0500")));
+      refuses(key("020100", der(0xa0, attribute)));
+    }
   });
 });

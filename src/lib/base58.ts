@@ -1,5 +1,6 @@
 import { base58, createBase58check } from "@scure/base";
 import { type ByteTextEncoding, bytesToText, textToBytes } from "./bytes";
+import { loadLibrary } from "./load-library";
 
 // Base conversion is quadratic, so @scure/base caps it at these sizes. The
 // four checksum bytes of Base58Check count towards the first.
@@ -26,7 +27,7 @@ export function decodeBase58ToBytes(input: string): Uint8Array {
 
 /** Base58 of the bytes and the first 4 bytes of their double SHA-256. */
 async function base58check() {
-  const { sha256 } = await import("@noble/hashes/sha2.js");
+  const { sha256 } = await loadLibrary(import("@noble/hashes/sha2.js"));
   return createBase58check(sha256);
 }
 

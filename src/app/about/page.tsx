@@ -143,7 +143,7 @@ export default function AboutPage() {
               <Link href="/thanks" className={inlineLink}>
                 thanks page
               </Link>{" "}
-              lists every project this site is built on.
+              lists the main projects this site is built on.
             </p>
           </section>
         </div>

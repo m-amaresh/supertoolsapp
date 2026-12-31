@@ -26,7 +26,7 @@ function CreditList({ credits }: { credits: Credit[] }) {
                 href={credit.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className={`${inlineLink} font-medium`}
+                className={`${inlineLink} inline-block min-w-6 font-medium`}
               >
                 {credit.name}
               </a>
@@ -92,7 +92,7 @@ export default function ThanksPage() {
                 href="https://paulmillr.com"
                 target="_blank"
                 rel="noreferrer noopener"
-                className={inlineLink}
+                className={`${inlineLink} inline-block`}
               >
                 Paul Miller
               </a>
@@ -101,7 +101,7 @@ export default function ThanksPage() {
                 href="https://paulmillr.com/noble/"
                 target="_blank"
                 rel="noreferrer noopener"
-                className={inlineLink}
+                className={`${inlineLink} inline-block`}
               >
                 noble and scure libraries
               </a>{" "}
@@ -110,7 +110,7 @@ export default function ThanksPage() {
             </p>
             <CreditList credits={PAUL_MILLER_CREDITS} />
             <p className="mt-4 max-w-prose text-sm leading-relaxed text-muted-foreground">
-              Cure53 audited noble-hashes and scure-base in 2022 and
+              Cure53 audited noble-hashes and scure-base in 2021–22 and
               noble-curves in 2024; all three have changed since.
               noble-post-quantum has been audited only by its own authors, and
               the tools that use it say so.

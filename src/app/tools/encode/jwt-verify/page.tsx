@@ -35,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import {
   type HmacSecretEncoding,
@@ -157,6 +158,15 @@ export default function JwtVerifyPage() {
     pasteError,
     cancel: cancelPaste,
   } = useGuardedPaste(token, applyPasteToken, cancelPending);
+
+  // Back can show this page as it was left, so the key, the tokens (which
+  // are credentials too) and the results go first.
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    setKey("");
+    setToken("");
+    invalidate();
+  });
 
   const handleSample = useCallback(async () => {
     cancelPaste();

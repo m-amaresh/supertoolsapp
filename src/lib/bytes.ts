@@ -1,4 +1,5 @@
 import { base64, hex } from "@scure/base";
+import { loadLibrary } from "./load-library";
 
 export type ByteTextEncoding = "utf8" | "latin1" | "hex";
 
@@ -120,6 +121,6 @@ export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 
 /** SHA-256, from @noble/hashes. Loaded on use: every tool imports this file. */
 export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  const noble = await import("@noble/hashes/sha2.js");
+  const noble = await loadLibrary(import("@noble/hashes/sha2.js"));
   return noble.sha256(bytes);
 }

@@ -69,6 +69,13 @@ it("bounds work and round-trips the largest input each variant accepts", async (
     await expect(encodeBase58(`${input}x`, { variant })).rejects.toThrow(
       /2,048 bytes, or 2,044/,
     );
+    // The limit counts bytes, not characters: each é is two.
+    const accented = "é".repeat(max / 2);
+    const longest = await encodeBase58(accented, { variant });
+    await expect(decodeBase58(longest, { variant })).resolves.toBe(accented);
+    await expect(encodeBase58(`${accented}é`, { variant })).rejects.toThrow(
+      /2,048 bytes, or 2,044/,
+    );
   }
   await expect(decodeBase58("z".repeat(4097))).rejects.toThrow(/4,096/);
   await expect(

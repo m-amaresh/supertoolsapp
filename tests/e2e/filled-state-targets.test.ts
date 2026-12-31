@@ -73,4 +73,19 @@ describe("filled-state guards (24px targets)", () => {
     },
     45_000,
   );
+
+  it("/thanks has no link under 24px", async () => {
+    await s.page().goto(`${s.baseUrl()}/thanks`, { waitUntil: "networkidle" });
+    const links = await s
+      .page()
+      .locator("article a[href]")
+      .evaluateAll((all) =>
+        all.map((link) => {
+          const { width, height } = link.getBoundingClientRect();
+          return { name: link.textContent, width, height };
+        }),
+      );
+    expect(links.length).toBeGreaterThan(20);
+    expect(links.filter((l) => l.width < 24 || l.height < 24)).toEqual([]);
+  });
 });

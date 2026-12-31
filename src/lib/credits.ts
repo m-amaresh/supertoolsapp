@@ -28,7 +28,7 @@ export const PAUL_MILLER_CREDITS: Credit[] = [
     name: "noble-hashes",
     url: "https://github.com/paulmillr/noble-hashes",
     license: "MIT",
-    use: "Every hash and HMAC, TOTP codes, Base58Check checksums and certificate fingerprints.",
+    use: "Hashes and HMACs, TOTP codes, Base58Check checksums and certificate fingerprints.",
     packages: ["@noble/hashes"],
   },
   {
@@ -49,7 +49,7 @@ export const PAUL_MILLER_CREDITS: Credit[] = [
     name: "scure-base",
     url: "https://github.com/paulmillr/scure-base",
     license: "MIT",
-    use: "Base32, Base58, Base64 and hex, in their own tools and everywhere else bytes become text.",
+    use: "Base32, Base58, Base64 and hex, in their own tools and in many others.",
     packages: ["@scure/base"],
   },
   {
@@ -93,7 +93,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         name: "JSZip",
         by: "Stuart Knightley",
         url: "https://github.com/Stuk/jszip",
-        license: "MIT or GPL-3.0",
+        license: "MIT or GPL-3.0-or-later",
         use: "Packs several result files into one download.",
         packages: ["jszip"],
       },
@@ -173,7 +173,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         by: "Tailwind Labs",
         url: "https://tailwindcss.com",
         license: "MIT",
-        use: "All the styling.",
+        use: "The styling.",
       },
       {
         name: "tailwind-merge",
@@ -252,7 +252,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         by: "Microsoft",
         url: "https://www.typescriptlang.org",
         license: "Apache-2.0",
-        use: "The language everything is written in.",
+        use: "The language nearly all of the code is written in.",
       },
       {
         name: "Biome",

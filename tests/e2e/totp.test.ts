@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { launchBrowser } from "./browser";
@@ -14,11 +15,28 @@ import { type RunningServer, startProductionServer } from "./server";
 const RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const OTHER_SECRET = "JBSWY3DPEHPK3PXP";
 
-/** Lets a test answer the clipboard read when it chooses. */
+/** RFC 4226 worked out here, so the page is not checked against itself. */
+function hotp(keyHex: string, counter: number, digits: number): string {
+  const message = Buffer.alloc(8);
+  message.writeBigUInt64BE(BigInt(counter));
+  const mac = createHmac("sha1", Buffer.from(keyHex, "hex"))
+    .update(message)
+    .digest();
+  const value = mac.readUInt32BE(mac[19] & 15) & 0x7fffffff;
+  return String(value % 10 ** digits).padStart(digits, "0");
+}
+
+/** Lets a test answer the clipboard read, and see what was copied. */
 function installControls() {
-  const control = { paste: null as ((text: string) => void) | null };
+  const control = {
+    paste: null as ((text: string) => void) | null,
+    copied: null as string | null,
+  };
   Object.assign(window, { __control: control });
   if (navigator.clipboard) {
+    navigator.clipboard.writeText = async (text) => {
+      control.copied = text;
+    };
     navigator.clipboard.readText = () =>
       new Promise((resolve) => {
         control.paste = resolve;
@@ -67,6 +85,25 @@ describe("totp", () => {
     await expect
       .poll(() => code().textContent(), { timeout: 5_000 })
       .toBe(text);
+  }
+
+  /** Records every code the page renders from now on, with "bob" or not. */
+  async function recordCodes() {
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { __seen: seen });
+      const main = document.querySelector("main") as HTMLElement;
+      new MutationObserver(() => {
+        const text = main.querySelector('[data-slot="totp-code"]')?.textContent;
+        if (text) seen.push(`${main.textContent.includes("bob")}|${text}`);
+      }).observe(main, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    return () =>
+      page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
   }
 
   it("rejects oversized links before applying settings", async () => {
@@ -133,30 +170,57 @@ describe("totp", () => {
     await expectCode("287 082");
     // Every state the page renders while the account changes, not just the
     // last one: a code may only ever appear with its own account's label.
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      Object.assign(window, { __seen: seen });
-      const main = document.querySelector("main") as HTMLElement;
-      new MutationObserver(() => {
-        const text = main.querySelector('[data-slot="totp-code"]')?.textContent;
-        if (text) seen.push(`${main.textContent.includes("bob")}|${text}`);
-      }).observe(main, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-    });
+    const recorded = await recordCodes();
     await secret().fill(
       `otpauth://totp/Other:bob?secret=${OTHER_SECRET}&digits=8`,
     );
     await expect
       .poll(async () => (await code().textContent())?.replace(" ", "").length)
       .toBe(8);
-    const seen = await page.evaluate(
-      () => (window as unknown as { __seen: string[] }).__seen,
-    );
+    // OTHER_SECRET is the bytes "Hello!" and DEADBEEF; 59 s is step 1.
+    const bob = hotp("48656c6c6f21deadbeef", 1, 8);
+    const seen = await recorded();
     expect(seen.length).toBeGreaterThan(0);
-    for (const state of seen) expect(state).toMatch(/^true\|\d{4} \d{4}$/);
+    expect([...new Set(seen)]).toEqual([
+      `true|${bob.slice(0, 4)} ${bob.slice(4)}`,
+    ]);
+    await page.getByRole("button", { name: "Copy to clipboard" }).click();
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __control: { copied: string } }).__control
+            .copied,
+      ),
+    ).toBe(bob);
+  });
+
+  it("starts from the current time after sitting idle without a secret", async () => {
+    const recorded = await recordCodes();
+    await page.clock.runFor(65_000); // 124 s: from step 1 to step 4
+    await secret().fill(RFC_SECRET);
+    await expectCode("338 314");
+    // Not even for one render may the code for the idle clock appear.
+    expect([...new Set(await recorded())]).toEqual(["false|338 314"]);
+  });
+
+  it("explains a code it cannot compute instead of failing the page", async () => {
+    await page.evaluate(() => {
+      DataView.prototype.setUint32 = () => {
+        throw new Error("refused");
+      };
+    });
+    await secret().fill(RFC_SECRET);
+    await expect
+      .poll(() =>
+        page
+          .getByRole("alert")
+          .filter({ hasText: /could not compute the code/ })
+          .count(),
+      )
+      .toBe(1);
+    expect(await code().count()).toBe(0);
+    expect(await secret().inputValue()).toBe(RFC_SECRET);
+    expect(pageErrors).toEqual([]);
   });
 
   it("refuses a link with a broken % escape without crashing", async () => {

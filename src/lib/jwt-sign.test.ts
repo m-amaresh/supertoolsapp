@@ -329,6 +329,90 @@ describe("jwt-sign keys", () => {
     ).rejects.toThrow(/no kid/);
   });
 
+  it("takes a browser's Ed25519 JWK, whose alg is Ed25519", async () => {
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const named = (key: typeof publicKey) => ({
+      ...key.export({ format: "jwk" }),
+      alg: "Ed25519",
+    });
+    const { token } = await signJwt({
+      alg: "EdDSA",
+      header: "",
+      payload: PAYLOAD,
+      key: JSON.stringify(named(privateKey)),
+    });
+    const jwk = named(publicKey);
+    for (const key of [jwk, { keys: [jwk] }]) {
+      const result = await verifyJwt({ token, key: JSON.stringify(key) });
+      expect(result.valid).toBe(true);
+    }
+    // The name fits no other algorithm.
+    await expect(
+      signJwt({
+        alg: "ES256",
+        header: "",
+        payload: PAYLOAD,
+        key: JSON.stringify(named(privateKey)),
+      }),
+    ).rejects.toThrow(/for Ed25519/);
+  });
+
+  it("lets key_ops settle which key of a set to use, and nothing more", async () => {
+    const { privateKey, publicKey } = generateKeyPairSync("ec", {
+      namedCurve: "P-256",
+    });
+    const signing = {
+      ...privateKey.export({ format: "jwk" }),
+      key_ops: ["sign"],
+    };
+    const verifying = {
+      ...publicKey.export({ format: "jwk" }),
+      key_ops: ["verify"],
+    };
+    const { token } = await signJwt({
+      alg: "ES256",
+      header: "",
+      payload: PAYLOAD,
+      key: JSON.stringify({ keys: [verifying, signing] }),
+    });
+    const verify = async (key: unknown) =>
+      (await verifyJwt({ token, key: JSON.stringify(key) })).valid;
+    expect(await verify({ keys: [signing, verifying] })).toBe(true);
+    // The only candidate is used, whatever its key_ops say.
+    expect(await verify(signing)).toBe(true);
+    expect(await verify({ keys: [signing] })).toBe(true);
+    // Two that may both verify are still ambiguous.
+    await expect(verify({ keys: [verifying, verifying] })).rejects.toThrow(
+      /2 keys/,
+    );
+  });
+
+  it("names the member of a JWK that carries = padding", async () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const jwk = privateKey.export({ format: "jwk" });
+    const { token } = await signJwt({
+      alg: "EdDSA",
+      header: "",
+      payload: PAYLOAD,
+      key: JSON.stringify(jwk),
+    });
+    const padded = { ...publicKey.export({ format: "jwk" }), x: `${jwk.x}=` };
+    await expect(
+      verifyJwt({ token, key: JSON.stringify(padded) }),
+    ).rejects.toThrow(/"x" ends with = padding/);
+    // An Ed25519 key has no y, so one that is there is ignored.
+    const extra = { ...publicKey.export({ format: "jwk" }), y: "YXNk=" };
+    expect((await verifyJwt({ token, key: JSON.stringify(extra) })).valid).toBe(
+      true,
+    );
+    // Verifying never reads d, so its padding does not matter there.
+    const secret = JSON.stringify({ ...jwk, d: `${jwk.d}=` });
+    expect((await verifyJwt({ token, key: secret })).valid).toBe(true);
+    await expect(
+      signJwt({ alg: "EdDSA", header: "", payload: PAYLOAD, key: secret }),
+    ).rejects.toThrow(/"d" ends with = padding/);
+  });
+
   it("rejects a JWK whose alg or curve does not match", async () => {
     const token = nodeSignToken("ES256", PAYLOAD);
     await expect(

@@ -40,6 +40,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
   generateAllHashes,
@@ -192,6 +193,13 @@ export default function HashGenerator() {
     sourceMode,
     setError,
   ]);
+
+  // Back can show this page as it was left, so the key and what was made
+  // with it go first. A new key also abandons a run still in progress.
+  useWipeOnPageHide(() => {
+    setHmacKey("");
+    setHmacs(null);
+  });
 
   const applyPaste = useCallback(
     (text: string) => {

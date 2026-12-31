@@ -9,6 +9,7 @@ import {
 import type { EcCurve, EcKey } from "./ec-keys";
 import { parseJsonPreservingNumbers } from "./json";
 import { decodeJwt } from "./jwt";
+import { loadLibrary } from "./load-library";
 import { parsePem } from "./rsa";
 
 /**
@@ -253,6 +254,16 @@ function parseKeyInput(text: string): KeyInput {
   );
 }
 
+/**
+ * Whether a JWK's `alg` allows this algorithm. RFC 9864 names Ed25519 on its
+ * own, and browsers export keys that way, where older ones say EdDSA.
+ */
+function algMatches(jwk: JsonWebKey, alg: JwsAlgorithm): boolean {
+  return (
+    !jwk.alg || jwk.alg === alg || (alg === "EdDSA" && jwk.alg === "Ed25519")
+  );
+}
+
 /** Pick the key a token names from a JWK Set. */
 function selectFromJwks(
   keys: JsonWebKey[],
@@ -265,12 +276,18 @@ function selectFromJwks(
     (k) =>
       (kid === null || (k as { kid?: unknown }).kid === kid) &&
       (k.use === undefined || k.use === "sig") &&
-      (!k.alg || k.alg === alg) &&
+      algMatches(k, alg) &&
       k.kty === EXPECTED_KTY[spec.family] &&
       (!spec.curve || k.crv === spec.curve) &&
       (usage !== "sign" || spec.family === "hmac" || typeof k.d === "string"),
   );
   if (candidates.length === 1) return candidates[0];
+  // key_ops only settles a tie, such as a set that lists the private and the
+  // public half of one key. A single key is used whatever its key_ops say.
+  const intended = candidates.filter(
+    (k) => !Array.isArray(k.key_ops) || k.key_ops.includes(usage),
+  );
+  if (intended.length === 1) return intended[0];
   if (kid !== null) {
     throw new Error(
       `The JWK Set has ${candidates.length} keys with kid "${kid}" that could match ${alg}; paste the single key to use`,
@@ -303,7 +320,7 @@ function checkJwkFits(jwk: JsonWebKey, alg: JwsAlgorithm): void {
   if (jwk.use !== undefined && jwk.use !== "sig") {
     throw new Error(`This key is marked for "${jwk.use}", not for signatures`);
   }
-  if (jwk.alg && jwk.alg !== alg) {
+  if (!algMatches(jwk, alg)) {
     throw new Error(`This key is for ${jwk.alg}, but the algorithm is ${alg}`);
   }
   if (jwk.kty !== EXPECTED_KTY[spec.family]) {
@@ -366,10 +383,12 @@ function hmacKey(
 ): JwsKey {
   if (secret.length === 0) throw new Error("The secret is empty");
   const mac = async (message: Uint8Array) => {
-    const [{ hmac }, { sha256, sha384, sha512 }] = await Promise.all([
-      import("@noble/hashes/hmac.js"),
-      import("@noble/hashes/sha2.js"),
-    ]);
+    const [{ hmac }, { sha256, sha384, sha512 }] = await loadLibrary(
+      Promise.all([
+        import("@noble/hashes/hmac.js"),
+        import("@noble/hashes/sha2.js"),
+      ]),
+    );
     const hash = { "SHA-256": sha256, "SHA-384": sha384, "SHA-512": sha512 }[
       SPECS[alg].hash as Hash
     ];
@@ -402,8 +421,9 @@ async function rsaKey(
   const params = rsaParams(SPECS[alg]);
   const importParams = { ...params, hash: SPECS[alg].hash as Hash };
   const importJwk = (jwk: JsonWebKey) => {
-    // key_ops and ext describe how the key was exported, not what this tool
-    // may do with it; `use` (checked already) is the member that states intent.
+    // A browser would refuse to verify with a key whose key_ops say "sign".
+    // The user chose this key, so only `use` (checked already) can rule it
+    // out; ext is about exporting, which this tool never does.
     const {
       key_ops: _ops,
       ext: _ext,
@@ -529,6 +549,19 @@ async function importSigningKey(
     if (usage === "sign" && typeof input.jwk.d !== "string") {
       throw new Error("Signing needs a private key; this JWK is a public key");
     }
+    // RFC 7515 leaves padding out, and most libraries refuse it.
+    // Only the members this key is read from count: an Ed25519 key has no y.
+    const { jwk } = input;
+    const read: ("x" | "y" | "d")[] = [];
+    if (spec.curve) read.push("x");
+    if (spec.family === "ecdsa") read.push("y");
+    if (spec.curve && usage === "sign") read.push("d");
+    const padded = read.find((name) => /=$/.test(String(jwk[name] ?? "")));
+    if (padded) {
+      throw new Error(
+        `This JWK's "${padded}" ends with = padding, which JWKs do not use. Remove it and try again.`,
+      );
+    }
   } else if (usage === "sign" && input.label === "PUBLIC KEY") {
     throw new Error(
       "Signing needs a private key (BEGIN PRIVATE KEY); this is a public key",
@@ -536,7 +569,7 @@ async function importSigningKey(
   }
 
   // Outside the try: a library that fails to load is not a bad key.
-  const ec = spec.curve ? await import("./ec-keys") : null;
+  const ec = spec.curve ? await loadLibrary(import("./ec-keys")) : null;
   if (!ec) requireSubtle();
   try {
     return ec && spec.curve

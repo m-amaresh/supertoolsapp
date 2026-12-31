@@ -347,8 +347,8 @@ ML-DSA keygen, the ACVP validator and Sign & Verify.
 
 `useWipeOnPageHide(onLeave)` runs the latest `onLeave` on `pagehide`, inside
 `flushSync`, so a page the browser keeps for Back (where unmount never runs)
-is frozen without the secrets `onLeave` zeroes and drops. Used by TOTP and
-the six post-quantum pages.
+is frozen without the secrets `onLeave` zeroes and drops. Used by TOTP, Hash,
+JWT Verify & Sign and the six post-quantum pages.
 
 ### `useRunShortcut` and `useFocusResult`
 

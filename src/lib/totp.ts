@@ -1,7 +1,7 @@
 /**
  * Time-based one-time passwords (RFC 6238), as authenticator apps make them.
  *
- * HOTP (RFC 4226) over HMAC from Web Crypto, with the counter taken from the
+ * HOTP (RFC 4226) over HMAC from @noble/hashes, with the counter taken from the
  * current time. The secret never leaves the page.
  */
 

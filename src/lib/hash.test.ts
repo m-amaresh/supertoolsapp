@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   generateAllHashesFromBytes,
   generateAllHmacs,
@@ -107,5 +107,40 @@ describe("generateAllHmacs", () => {
         keyEncoding: "hex",
       }),
     ).rejects.toThrow(/^HMAC key: /);
+  });
+
+  it("refuses a key that decodes to no bytes", async () => {
+    for (const [key, keyEncoding] of [
+      [" ", "hex"],
+      ["", "utf8"],
+    ] as const) {
+      await expect(
+        generateAllHmacs("abc", key, { keyEncoding }),
+      ).rejects.toThrow("HMAC key: it has no bytes");
+    }
+    // A space is a byte like any other in text.
+    await expect(generateAllHmacs("abc", " ")).resolves.toBeDefined();
+  });
+});
+
+describe("a hash library that does not load", () => {
+  afterEach(() => {
+    vi.doUnmock("@noble/hashes/sha3.js");
+    vi.resetModules();
+  });
+
+  it("fails the whole list, in words, instead of leaving a hole", async () => {
+    vi.resetModules();
+    vi.doMock("@noble/hashes/sha3.js", () => {
+      throw new Error("Failed to load chunk 123");
+    });
+    const hash = await import("./hash");
+    await expect(hash.generateAllHashes("abc")).rejects.toThrow(
+      /could not be loaded\. Check your connection/,
+    );
+    await expect(hash.generateAllHmacs("abc", "key")).rejects.toThrow(
+      /could not be loaded\. Check your connection/,
+    );
+    await expect(hash.generateHash("abc", "SHA-256")).resolves.toMatch(/^ba78/);
   });
 });

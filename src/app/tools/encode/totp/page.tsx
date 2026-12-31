@@ -51,6 +51,9 @@ const periodOptions = [
   { value: "60", label: "60 seconds" },
 ];
 
+const COMPUTE_ERROR =
+  "This browser could not compute the code. Reload the page, or use another browser.";
+
 export default function TotpGenerator() {
   const [input, setInput] = useState("");
   const [settings, setSettings] = useState<TotpSettings>(DEFAULT_TOTP);
@@ -105,6 +108,9 @@ export default function TotpGenerator() {
 
   const update = useCallback((value: string) => {
     setInput(value);
+    // The clock stands still without a key, so the first code would be for
+    // the moment it stopped.
+    setNow(Date.now());
     if (value.length > MAX_TOTP_INPUT) return;
     const link = value.trim();
     if (link.toLowerCase().startsWith("otpauth:")) {
@@ -142,15 +148,22 @@ export default function TotpGenerator() {
 
   const counter = totpCounter(now, settings.period);
   const remaining = secondsRemaining(now, settings.period);
-  const shown = useMemo(() => {
+  const computed = useMemo(() => {
     if (!key) return null;
     const at = counter * settings.period * 1000;
-    return {
-      counter,
-      current: totp(key, at, settings),
-      next: totp(key, at + settings.period * 1000, settings),
-    };
+    try {
+      return {
+        counter,
+        current: totp(key, at, settings),
+        next: totp(key, at + settings.period * 1000, settings),
+      };
+    } catch {
+      // Thrown while rendering, it would replace the whole page.
+      return "failed";
+    }
   }, [counter, key, settings]);
+  const shown = computed === "failed" ? null : computed;
+  const error = inputError ?? (computed === "failed" ? COMPUTE_ERROR : null);
 
   // Digits read one by one, and announced once per new code.
   const announcement = useAnnouncement(
@@ -237,12 +250,12 @@ export default function TotpGenerator() {
               </span>
             </AlertBox>
           )}
-          {inputError && (
+          {error && (
             <AlertBox variant="error">
-              <span>{inputError}</span>
+              <span>{error}</span>
             </AlertBox>
           )}
-          {!inputError && warning && (
+          {!error && warning && (
             <AlertBox variant="warn">
               <span>{warning}</span>
             </AlertBox>
@@ -306,7 +319,7 @@ export default function TotpGenerator() {
             </ToolMeta>
           </div>
         ) : (
-          !inputError && (
+          !error && (
             <ToolEmptyState icon={faClock} className="mx-4 mb-4">
               The current code appears here as you type
             </ToolEmptyState>

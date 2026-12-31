@@ -5,6 +5,7 @@ import {
   bytesToHex,
   textToBytes,
 } from "./bytes";
+import { loadLibrary } from "./load-library";
 
 export type HashAlgorithm =
   "MD5" | "SHA-1" | "SHA-256" | "SHA-512" | "SHA3-256";
@@ -40,7 +41,7 @@ interface Hasher {
 }
 
 /** Loaded on first use; the browser keeps the modules from then on. */
-async function loadHash(algorithm: HashAlgorithm): Promise<CHash> {
+async function importHash(algorithm: HashAlgorithm): Promise<CHash> {
   switch (algorithm) {
     case "MD5":
       return (await import("@noble/hashes/legacy.js")).md5;
@@ -54,6 +55,9 @@ async function loadHash(algorithm: HashAlgorithm): Promise<CHash> {
       return (await import("@noble/hashes/sha3.js")).sha3_256;
   }
 }
+
+const loadHash = (algorithm: HashAlgorithm) =>
+  loadLibrary(importHash(algorithm));
 
 async function digestInChunks(
   hasher: Hasher,
@@ -81,8 +85,7 @@ function encodeDigest(
 }
 
 // Text entry points encode once and delegate to the byte versions, so the two
-// paths cannot drift. An encoding error (e.g. "€" as Latin-1) rejects the
-// whole call rather than surfacing as a per-algorithm "unavailable".
+// paths cannot drift.
 export async function generateHash(
   input: string,
   algorithm: HashAlgorithm,
@@ -94,23 +97,18 @@ export async function generateHash(
   });
 }
 
-// Collect results from Promise.allSettled into a record keyed by algorithm,
-// substituting a fallback string for any rejected promise. Only failures of
-// loading the hash library reach here: input and key decoding happen first.
-async function settleAllAlgorithms<A extends HashAlgorithm>(
+/**
+ * All of the algorithms or none: only a failed download can stop one, and a
+ * list with holes would be copied and announced as if it were complete.
+ */
+async function runAll<A extends HashAlgorithm>(
   algorithms: readonly A[],
   run: (algorithm: A) => Promise<string>,
 ): Promise<Record<A, string>> {
-  const results = await Promise.allSettled(algorithms.map(run));
-  const output = {} as Record<A, string>;
-  for (let i = 0; i < algorithms.length; i++) {
-    const result = results[i];
-    output[algorithms[i]] =
-      result.status === "fulfilled"
-        ? result.value
-        : "Unavailable in this browser/context";
-  }
-  return output;
+  const digests = await Promise.all(algorithms.map(run));
+  return Object.fromEntries(
+    algorithms.map((algorithm, i) => [algorithm, digests[i]]),
+  ) as Record<A, string>;
 }
 
 export async function generateAllHashes(
@@ -141,7 +139,7 @@ export async function generateAllHashesFromBytes(
   inputBytes: Uint8Array,
   options: ByteHashOptions = {},
 ): Promise<Record<HashAlgorithm, string>> {
-  return settleAllAlgorithms(hashAlgorithms, (algorithm) =>
+  return runAll(hashAlgorithms, (algorithm) =>
     generateHashFromBytes(inputBytes, algorithm, options),
   );
 }
@@ -171,7 +169,10 @@ export async function generateHmac(
 /** The key in its chosen encoding, or an error that names the key. */
 function decodeHmacKey(key: string, keyEncoding: HashTextEncoding) {
   try {
-    return textToBytes(key, keyEncoding);
+    const bytes = textToBytes(key, keyEncoding);
+    // Spaces typed as hex, which HMAC would accept as an empty key.
+    if (bytes.length === 0) throw new Error("it has no bytes");
+    return bytes;
   } catch (error) {
     throw new Error(
       `HMAC key: ${error instanceof Error ? error.message : "it does not decode"}`,
@@ -199,7 +200,7 @@ async function generateHmacFromBytes(
   outputEncoding: HashOutputEncoding = "hex",
 ): Promise<string> {
   const [{ hmac }, hash] = await Promise.all([
-    import("@noble/hashes/hmac.js"),
+    loadLibrary(import("@noble/hashes/hmac.js")),
     loadHash(algorithm),
   ]);
   return encodeDigest(
@@ -208,9 +209,6 @@ async function generateHmacFromBytes(
   );
 }
 
-// The key is decoded once, so a key that is not valid in its encoding
-// rejects the whole call with that error instead of marking every
-// algorithm "unavailable".
 export async function generateAllHmacsFromBytes(
   inputBytes: Uint8Array,
   key: string,
@@ -218,7 +216,7 @@ export async function generateAllHmacsFromBytes(
 ): Promise<Record<HmacAlgorithm, string>> {
   const { keyEncoding = "utf8", outputEncoding = "hex" } = options;
   const keyData = decodeHmacKey(key, keyEncoding);
-  return settleAllAlgorithms(hmacAlgorithms, (algorithm) =>
+  return runAll(hmacAlgorithms, (algorithm) =>
     generateHmacFromBytes(inputBytes, keyData, algorithm, outputEncoding),
   );
 }

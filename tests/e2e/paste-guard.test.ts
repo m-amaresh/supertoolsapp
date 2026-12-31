@@ -1,5 +1,13 @@
 import type { Browser, Page } from "playwright-core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 
 import { decryptPayloadAesGcm, parseAesPayload } from "../../src/lib/aes";
 import { toolDefinitions } from "../../src/lib/tools";
@@ -528,84 +536,157 @@ describe("paste guard", () => {
     );
   }
 
-  /**
-   * Holds every script the open page asks for from now on: the crypto
-   * libraries, which load on first use. `held` resolves once one is waiting.
-   */
-  async function holdScripts() {
-    let release = () => {};
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
+  describe("on a stopped clock", () => {
+    // Debounces and timers move only when a test says so.
+    let shared: Page;
+    beforeEach(async () => {
+      shared = page;
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+      });
+      await context.addInitScript(holdClipboard);
+      await context.addInitScript(() => {
+        const ran: string[] = [];
+        Object.assign(window, { __ran: ran });
+        for (const type of ["load", "error"]) {
+          document.addEventListener(
+            type,
+            ({ target }) => {
+              if (target instanceof HTMLScriptElement) ran.push(target.src);
+            },
+            true,
+          );
+        }
+      });
+      page = await context.newPage();
+      await page.clock.install({ time: 1_800_000_000_000 });
+      await page.clock.pauseAt(1_800_000_001_000);
     });
-    let reached = () => {};
-    const held = new Promise<void>((resolve) => {
-      reached = resolve;
+    afterEach(async () => {
+      await page.context().close();
+      page = shared;
     });
-    const pattern = "**/_next/static/chunks/**";
-    await page.route(pattern, async (route) => {
-      reached();
-      await released;
-      await route.fallback();
-    });
-    return {
-      held,
-      release: async () => {
+
+    /**
+     * Holds every script the open page asks for from now on: the crypto
+     * libraries, which load on first use. `held` resolves once one is
+     * waiting. `finish` lets them go and returns when this page has nothing
+     * left to do: every script it asked for has run, every timer up to ten
+     * seconds away has fired, and React has rendered what came of it.
+     */
+    async function holdScripts() {
+      let release = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached = () => {};
+      const held = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const asked = new Set<string>();
+      await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+        asked.add(route.request().url());
+        reached();
+        await released;
+        await route.fallback();
+      });
+      const waiting = () =>
+        page.evaluate((urls) => {
+          const { __ran } = window as unknown as { __ran: string[] };
+          return urls.filter((url) => !__ran.includes(url));
+        }, Array.from(asked));
+      const finish = async () => {
         release();
-        await page.waitForLoadState("networkidle");
-        await page.waitForTimeout(300);
-        await page.unroute(pattern);
+        // What one script starts may ask for another.
+        for (let known = -1; known !== asked.size; ) {
+          known = asked.size;
+          await expect.poll(waiting, { timeout: 15_000 }).toEqual([]);
+          await page.clock.runFor(10_000);
+          // React renders in a message task, which the clock does not hold.
+          await page.evaluate(async () => {
+            for (let i = 0; i < 5; i++) {
+              await new Promise((resolve) => {
+                const { port1, port2 } = new MessageChannel();
+                port1.onmessage = resolve;
+                port2.postMessage(null);
+              });
+            }
+          });
+        }
+      };
+      return { held, finish };
+    }
+
+    // Each run is also left to finish: that its result is there after
+    // `finish` is what makes its absence after a cancel mean something.
+    it.each([false, true])(
+      "does not publish digests after Clear (cleared: %s)",
+      async (cleared) => {
+        await open("/tools/encode/hash");
+        const scripts = await holdScripts();
+        await page.fill("#hash-input-text", "abc");
+        await page.clock.runFor(300);
+        await scripts.held;
+        if (cleared) await page.getByRole("button", { name: "Clear" }).click();
+        await scripts.finish();
+        const results = page.getByText("Hash Results", { exact: true });
+        expect(await results.count()).toBe(cleared ? 0 : 1);
       },
-    };
-  }
-
-  it("does not publish digests after Clear", async () => {
-    await open("/tools/encode/hash");
-    const scripts = await holdScripts();
-    await page.fill("#hash-input-text", "abc");
-    await scripts.held;
-    await page.getByRole("button", { name: "Clear" }).click();
-    await scripts.release();
-    expect(await page.getByText("Hash Results", { exact: true }).count()).toBe(
-      0,
     );
-  });
 
-  it("keeps Hash results on screen while the next ones are computed", async () => {
-    await open("/tools/encode/hash");
-    await page.fill("#hash-input-text", "abc");
-    const results = page.getByText("Hash Results", { exact: true });
-    await expect.poll(() => results.count()).toBe(1);
-    await page.locator("#hash-input-text").press("End");
-    await page.keyboard.type("d");
-    // Inside the 300 ms debounce: the previous results must not blink out.
-    expect(await results.count()).toBe(1);
-    const copies = page.getByRole("button", { name: "Copy to clipboard" });
-    expect(await copies.count()).toBeGreaterThan(1);
-    expect(
-      await copies.evaluateAll((nodes) =>
-        nodes.every((el) => el.matches(":disabled")),
-      ),
-    ).toBe(true);
-    await expect
-      .poll(() => page.locator("main").textContent())
-      .toContain(
-        "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
-      );
-    expect(await copies.first().isEnabled()).toBe(true);
-  });
+    it.each([false, true])(
+      "does not replace a pasted JWT with a delayed sample (pasted: %s)",
+      async (pasted) => {
+        await open("/tools/encode/jwt-verify");
+        await page.fill("#jwt-verify-key", "original");
+        const scripts = await holdScripts();
+        await page.getByRole("button", { name: "Load sample" }).click();
+        await scripts.held;
+        const token = page.locator("#jwt-verify-token");
+        if (pasted) {
+          await page.getByRole("button", { name: "Paste" }).click();
+          await answer("MY");
+          await expect.poll(() => token.inputValue()).toBe("MY");
+        }
+        await scripts.finish();
+        const key = await page.inputValue("#jwt-verify-key");
+        if (pasted) {
+          expect(await token.inputValue()).toBe("MY");
+          expect(key).toBe("original");
+        } else {
+          expect(await token.inputValue()).toMatch(/^eyJ/);
+          expect(key).not.toBe("original");
+        }
+      },
+    );
 
-  it("does not replace a pasted JWT with a delayed sample", async () => {
-    await open("/tools/encode/jwt-verify");
-    await page.fill("#jwt-verify-key", "original");
-    const scripts = await holdScripts();
-    await page.getByRole("button", { name: "Load sample" }).click();
-    await scripts.held;
-    await page.getByRole("button", { name: "Paste" }).click();
-    await answer("MY");
-    await expect.poll(() => page.inputValue("#jwt-verify-token")).toBe("MY");
-    await scripts.release();
-    expect(await page.inputValue("#jwt-verify-token")).toBe("MY");
-    expect(await page.inputValue("#jwt-verify-key")).toBe("original");
+    it("keeps Hash results on screen while the next ones are computed", async () => {
+      await open("/tools/encode/hash");
+      await page.fill("#hash-input-text", "abc");
+      await page.clock.runFor(300);
+      const results = page.getByText("Hash Results", { exact: true });
+      await expect.poll(() => results.count()).toBe(1);
+      const copies = page.getByRole("button", { name: "Copy to clipboard" });
+      await expect.poll(() => copies.first().isEnabled()).toBe(true);
+      await page.locator("#hash-input-text").press("End");
+      await page.keyboard.type("d");
+      // Inside the 300 ms debounce, for as long as the clock stands still:
+      // the previous results must not blink out.
+      const disabled = () =>
+        copies.evaluateAll((nodes) =>
+          nodes.map((el) => el.matches(":disabled")),
+        );
+      await expect.poll(disabled).not.toContain(false);
+      expect((await disabled()).length).toBeGreaterThan(1);
+      expect(await results.count()).toBe(1);
+      await page.clock.runFor(300);
+      await expect
+        .poll(() => page.locator("main").textContent())
+        .toContain(
+          "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+        );
+      await expect.poll(() => copies.first().isEnabled()).toBe(true);
+    });
   });
 
   it("encrypts the replacement file even when a paste is pending", async () => {
