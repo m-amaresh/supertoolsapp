@@ -556,7 +556,8 @@ export default function JwtVerifyPage() {
       </ToolCard>
 
       <ToolFootnote>
-        Uses the Web Crypto API. Tokens, secrets and keys never leave your
+        Uses @noble/hashes for HMAC, @noble/curves for ECDSA and EdDSA, and the
+        Web Crypto API for RSA. Tokens, secrets and keys never leave your
         browser. Verification checks the signature only; check exp, aud and iss
         against your own policy.
       </ToolFootnote>

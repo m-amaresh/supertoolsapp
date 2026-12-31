@@ -33,6 +33,7 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
     "@neslinesli93/qpdf-wasm": "^0.3.1",
+    "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.5.1",
     "@noble/post-quantum": "0.8.0",
     "@scure/base": "^2.5.1",

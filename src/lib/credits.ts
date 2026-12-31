@@ -32,6 +32,13 @@ export const PAUL_MILLER_CREDITS: Credit[] = [
     packages: ["@noble/hashes"],
   },
   {
+    name: "noble-curves",
+    url: "https://github.com/paulmillr/noble-curves",
+    license: "MIT",
+    use: "ECDSA and Ed25519 signatures on JSON Web Tokens.",
+    packages: ["@noble/curves"],
+  },
+  {
     name: "noble-post-quantum",
     url: "https://github.com/paulmillr/noble-post-quantum",
     license: "MIT",

@@ -81,7 +81,7 @@ full suite in all three engines, which must be green before merging. A green
 | Fonts         | Inter and IBM Plex Mono, self-hosted in `src/assets/brand/` (no Google Fonts at build or runtime)                                                                                   |
 | Icons         | Font Awesome 7 (tree-shaken path imports)                                                                                                                                           |
 | Theming       | next-themes (light, dark, system)                                                                                                                                                   |
-| Crypto        | @noble/hashes for hashes, HMAC and TOTP; Web Crypto API for AES-GCM, RSA and JWT signatures                                                                                         |
+| Crypto        | @noble/hashes for hashes, HMAC and TOTP; @noble/curves for ECDSA and Ed25519; Web Crypto API for AES-GCM and RSA                                                                    |
 | Encodings     | @scure/base for Base32, Base58, Base64 and hex                                                                                                                                      |
 | Post-quantum  | @noble/post-quantum, pinned to an exact version (owner-approved exception; see the agent guide, §8)                                                                                 |
 | PDF           | qpdf compiled to WebAssembly in Web Workers; pdf.js (pdfjs-dist) for previews, rendering and text, its worker copied to `public/pdfjs/` at build; jszip for "Download all" archives |

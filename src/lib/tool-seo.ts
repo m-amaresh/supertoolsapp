@@ -869,7 +869,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
   },
   "/tools/encode/jwt-verify": {
     about:
-      "Verify the signature on a JSON Web Token, or sign a new one, using the same algorithms your API uses: HS256/384/512 with a shared secret, RS256/384/512 and PS256/384/512 with RSA keys, ES256/384/512 with EC keys, and EdDSA with Ed25519. Keys can be PEM (SPKI public or PKCS#8 private), a JWK, or a JWK Set, where the token's kid picks the key. The algorithm is read from the token header and the key must fit it, so an RSA public key is never silently used as an HMAC secret. Unsecured tokens (alg: none) and unknown critical headers are rejected. Everything runs in your browser through the Web Crypto API.",
+      "Verify the signature on a JSON Web Token, or sign a new one, using the same algorithms your API uses: HS256/384/512 with a shared secret, RS256/384/512 and PS256/384/512 with RSA keys, ES256/384/512 with EC keys, and EdDSA with Ed25519. Keys can be PEM (SPKI public or PKCS#8 private), a JWK, or a JWK Set, where the token's kid picks the key. The algorithm is read from the token header and the key must fit it, so an RSA public key is never silently used as an HMAC secret. Unsecured tokens (alg: none) and unknown critical headers are rejected. Everything runs in your browser.",
     howToUse: [
       "Choose Verify to check an existing token, or Sign to create one.",
       "To verify, paste the token and the secret or public key, then click Verify.",
@@ -880,7 +880,7 @@ export const TOOL_FAQ_BY_PATH: Record<string, ToolSeoFaqSection> = {
       {
         question: "Is it safe to paste a secret or private key here?",
         answer:
-          "Verification and signing run locally through the Web Crypto API, and nothing you enter is sent to a server. Even so, prefer test keys, and verify with a public key where you can. A production HMAC secret is better checked inside your own infrastructure.",
+          "Verification and signing run locally in your browser, and nothing you enter is sent to a server. Even so, prefer test keys, and verify with a public key where you can. A production HMAC secret is better checked inside your own infrastructure.",
       },
       {
         question: "Which key formats are supported?",

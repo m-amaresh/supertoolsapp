@@ -6,15 +6,20 @@ import {
   hexToBytes,
   toArrayBuffer,
 } from "./bytes";
+import type { EcCurve, EcKey } from "./ec-keys";
 import { parseJsonPreservingNumbers } from "./json";
 import { decodeJwt } from "./jwt";
 import { parsePem } from "./rsa";
 
 /**
- * JWS signing and verification (RFC 7515 / RFC 7518) over the Web Crypto API.
+ * JWS signing and verification (RFC 7515 / RFC 7518).
+ *
+ * HMAC runs on `@noble/hashes`, ECDSA and Ed25519 on `@noble/curves` (through
+ * ec-keys.ts) and RSA on the Web Crypto API, since noble has no RSA. The
+ * libraries load on first use.
  *
  * Everything here runs in the browser. The algorithm always comes from a fixed
- * table, never from a string handed straight to Web Crypto, so a token cannot
+ * table, never from a string handed straight to a library, so a token cannot
  * select an algorithm this module does not know about.
  */
 
@@ -45,7 +50,7 @@ interface AlgorithmSpec {
   hash: Hash | null;
   /** Hash output length: the minimum HMAC key size and the PSS salt length. */
   hashBytes: number;
-  namedCurve?: "P-256" | "P-384" | "P-521";
+  curve?: EcCurve;
   /** ECDSA signatures are raw r||s, both padded to the curve's field size. */
   signatureBytes?: number;
 }
@@ -64,24 +69,24 @@ const SPECS: Record<JwsAlgorithm, AlgorithmSpec> = {
     family: "ecdsa",
     hash: "SHA-256",
     hashBytes: 32,
-    namedCurve: "P-256",
+    curve: "P-256",
     signatureBytes: 64,
   },
   ES384: {
     family: "ecdsa",
     hash: "SHA-384",
     hashBytes: 48,
-    namedCurve: "P-384",
+    curve: "P-384",
     signatureBytes: 96,
   },
   ES512: {
     family: "ecdsa",
     hash: "SHA-512",
     hashBytes: 64,
-    namedCurve: "P-521",
+    curve: "P-521",
     signatureBytes: 132,
   },
-  EdDSA: { family: "eddsa", hash: null, hashBytes: 0 },
+  EdDSA: { family: "eddsa", hash: null, hashBytes: 0, curve: "Ed25519" },
 };
 
 /** RFC 7518 §3.3: RSA keys for RS* and PS* must be at least 2048 bits. */
@@ -109,7 +114,7 @@ function keyRequirement(alg: JwsAlgorithm): string {
     case "rsa-pss":
       return `${alg} needs an RSA key`;
     case "ecdsa":
-      return `${alg} needs an EC key on curve ${spec.namedCurve}`;
+      return `${alg} needs an EC key on curve ${spec.curve}`;
     case "eddsa":
       return "EdDSA needs an Ed25519 key";
   }
@@ -123,39 +128,13 @@ function requireSubtle(): SubtleCrypto {
   return subtle;
 }
 
-function importParams(
-  spec: AlgorithmSpec,
-): HmacImportParams | RsaHashedImportParams | EcKeyImportParams | Algorithm {
-  switch (spec.family) {
-    case "hmac":
-      return { name: "HMAC", hash: spec.hash as Hash };
-    case "rsa-pkcs1":
-      return { name: "RSASSA-PKCS1-v1_5", hash: spec.hash as Hash };
-    case "rsa-pss":
-      return { name: "RSA-PSS", hash: spec.hash as Hash };
-    case "ecdsa":
-      return { name: "ECDSA", namedCurve: spec.namedCurve as string };
-    case "eddsa":
-      return { name: "Ed25519" };
-  }
-}
-
-function operationParams(
-  spec: AlgorithmSpec,
-): Algorithm | RsaPssParams | EcdsaParams {
-  switch (spec.family) {
-    case "hmac":
-      return { name: "HMAC" };
-    case "rsa-pkcs1":
-      return { name: "RSASSA-PKCS1-v1_5" };
-    case "rsa-pss":
-      // RFC 7518 §3.5: the salt is as long as the hash output.
-      return { name: "RSA-PSS", saltLength: spec.hashBytes };
-    case "ecdsa":
-      return { name: "ECDSA", hash: spec.hash as Hash };
-    case "eddsa":
-      return { name: "Ed25519" };
-  }
+function rsaParams(spec: AlgorithmSpec): RsaPssParams {
+  return {
+    name: spec.family === "rsa-pss" ? "RSA-PSS" : "RSASSA-PKCS1-v1_5",
+    // RFC 7518 §3.5: the salt is as long as the hash output. PKCS#1 v1.5 has
+    // no salt and ignores this.
+    saltLength: spec.hashBytes,
+  };
 }
 
 const textEncoder = new TextEncoder();
@@ -279,7 +258,7 @@ function selectFromJwks(
   keys: JsonWebKey[],
   alg: JwsAlgorithm,
   kid: string | null,
-  usage: KeyUsage,
+  usage: "sign" | "verify",
 ): JsonWebKey {
   const spec = SPECS[alg];
   const candidates = keys.filter(
@@ -288,8 +267,7 @@ function selectFromJwks(
       (k.use === undefined || k.use === "sig") &&
       (!k.alg || k.alg === alg) &&
       k.kty === EXPECTED_KTY[spec.family] &&
-      (spec.family !== "ecdsa" || k.crv === spec.namedCurve) &&
-      (spec.family !== "eddsa" || k.crv === "Ed25519") &&
+      (!spec.curve || k.crv === spec.curve) &&
       (usage !== "sign" || spec.family === "hmac" || typeof k.d === "string"),
   );
   if (candidates.length === 1) return candidates[0];
@@ -331,17 +309,12 @@ function checkJwkFits(jwk: JsonWebKey, alg: JwsAlgorithm): void {
   if (jwk.kty !== EXPECTED_KTY[spec.family]) {
     throw new Error(`${keyRequirement(alg)}; this JWK has kty "${jwk.kty}"`);
   }
-  if (spec.family === "ecdsa" && jwk.crv !== spec.namedCurve) {
-    throw new Error(`${keyRequirement(alg)}; this JWK is on ${jwk.crv}`);
-  }
-  if (spec.family === "eddsa" && jwk.crv !== "Ed25519") {
+  if (spec.curve && jwk.crv !== spec.curve) {
     throw new Error(`${keyRequirement(alg)}; this JWK is on ${jwk.crv}`);
   }
 }
 
-function keyWarnings(key: CryptoKey, alg: JwsAlgorithm): string[] {
-  const family = SPECS[alg].family;
-  if (family !== "rsa-pkcs1" && family !== "rsa-pss") return [];
+function rsaWarnings(key: CryptoKey): string[] {
   const bits = (key.algorithm as RsaHashedKeyAlgorithm).modulusLength;
   return bits < MIN_RSA_BITS
     ? [
@@ -379,82 +352,133 @@ function secretWarnings(
   return warnings;
 }
 
-interface ImportedKey {
-  key: CryptoKey;
+interface JwsKey {
+  /** Throws for a key imported to verify. */
+  sign: (message: Uint8Array) => Promise<Uint8Array>;
+  verify: (signature: Uint8Array, message: Uint8Array) => Promise<boolean>;
   warnings: string[];
 }
 
-async function importJwk(
-  jwk: JsonWebKey,
+function hmacKey(
+  secret: Uint8Array,
   alg: JwsAlgorithm,
-  usage: KeyUsage,
-): Promise<CryptoKey> {
-  checkJwkFits(jwk, alg);
-  const isPrivate = typeof jwk.d === "string";
-  if (usage === "sign" && SPECS[alg].family !== "hmac" && !isPrivate) {
-    throw new Error("Signing needs a private key; this JWK is a public key");
-  }
-  // key_ops and ext describe how the key was exported, not what this tool may
-  // do with it; `use` (checked above) is the member that states intent.
-  const {
-    key_ops: _ops,
-    ext: _ext,
-    ...rest
-  } = usage === "verify" && isPrivate ? publicJwk(jwk) : jwk;
-  return requireSubtle().importKey(
-    "jwk",
-    rest,
-    importParams(SPECS[alg]),
-    false,
-    [usage],
-  );
+  warnings: string[],
+): JwsKey {
+  if (secret.length === 0) throw new Error("The secret is empty");
+  const mac = async (message: Uint8Array) => {
+    const [{ hmac }, { sha256, sha384, sha512 }] = await Promise.all([
+      import("@noble/hashes/hmac.js"),
+      import("@noble/hashes/sha2.js"),
+    ]);
+    const hash = { "SHA-256": sha256, "SHA-384": sha384, "SHA-512": sha512 }[
+      SPECS[alg].hash as Hash
+    ];
+    return hmac(hash, secret, message);
+  };
+  return {
+    sign: mac,
+    verify: async (signature, message) =>
+      equalBytes(signature, await mac(message)),
+    warnings,
+  };
 }
 
-async function importPem(
-  label: string,
-  der: Uint8Array,
+/** Compares every byte, so the time taken does not show where they differ. */
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+type AsymmetricKeyInput = Exclude<KeyInput, { kind: "jwks" }>;
+
+async function rsaKey(
+  input: AsymmetricKeyInput,
   alg: JwsAlgorithm,
-  usage: KeyUsage,
-): Promise<CryptoKey> {
+  usage: "sign" | "verify",
+): Promise<JwsKey> {
   const subtle = requireSubtle();
-  const params = importParams(SPECS[alg]);
+  const params = rsaParams(SPECS[alg]);
+  const importParams = { ...params, hash: SPECS[alg].hash as Hash };
+  const importJwk = (jwk: JsonWebKey) => {
+    // key_ops and ext describe how the key was exported, not what this tool
+    // may do with it; `use` (checked already) is the member that states intent.
+    const {
+      key_ops: _ops,
+      ext: _ext,
+      ...rest
+    } = usage === "verify" ? publicJwk(jwk) : jwk;
+    return subtle.importKey("jwk", rest, importParams, false, [usage]);
+  };
 
-  if (label === "PUBLIC KEY") {
-    if (usage === "sign") {
-      throw new Error(
-        "Signing needs a private key (BEGIN PRIVATE KEY); this is a public key",
-      );
+  let key: CryptoKey;
+  if (input.kind === "jwk") {
+    key = await importJwk(input.jwk);
+  } else if (input.label === "PUBLIC KEY") {
+    key = await subtle.importKey(
+      "spki",
+      toArrayBuffer(input.der),
+      importParams,
+      false,
+      ["verify"],
+    );
+  } else {
+    // Verifying with a private key: derive its public half via JWK export.
+    key = await subtle.importKey(
+      "pkcs8",
+      toArrayBuffer(input.der),
+      importParams,
+      usage === "verify",
+      ["sign"],
+    );
+    if (usage === "verify") {
+      key = await importJwk(await subtle.exportKey("jwk", key));
     }
-    return subtle.importKey("spki", toArrayBuffer(der), params, false, [
-      "verify",
-    ]);
   }
 
-  if (usage === "sign") {
-    return subtle.importKey("pkcs8", toArrayBuffer(der), params, false, [
-      "sign",
-    ]);
-  }
+  return {
+    sign: async (message) =>
+      new Uint8Array(await subtle.sign(params, key, toArrayBuffer(message))),
+    verify: (signature, message) =>
+      subtle.verify(
+        params,
+        key,
+        toArrayBuffer(signature),
+        toArrayBuffer(message),
+      ),
+    warnings: rsaWarnings(key),
+  };
+}
 
-  // Verifying with a private key: derive its public half via JWK export.
-  const privateKey = await subtle.importKey(
-    "pkcs8",
-    toArrayBuffer(der),
-    params,
-    true,
-    ["sign"],
-  );
-  const jwk = await subtle.exportKey("jwk", privateKey);
-  const { key_ops: _ops, ext: _ext, ...pub } = publicJwk(jwk);
-  return subtle.importKey("jwk", pub, params, false, ["verify"]);
+function ecKey(
+  ec: typeof import("./ec-keys"),
+  input: AsymmetricKeyInput,
+  curve: EcCurve,
+  usage: "sign" | "verify",
+): JwsKey {
+  let key: EcKey;
+  if (input.kind === "jwk") key = ec.readEcJwk(input.jwk, curve, usage);
+  else if (input.label === "PUBLIC KEY") key = ec.readSpki(input.der, curve);
+  else key = ec.readPkcs8(input.der, curve);
+  const { publicKey, secretKey } = key;
+  return {
+    sign: async (message) => {
+      if (!secretKey) throw new Error("Signing needs a private key");
+      return ec.signEc(curve, message, secretKey);
+    },
+    verify: async (signature, message) =>
+      ec.verifyEc(curve, signature, message, publicKey),
+    warnings: [],
+  };
 }
 
 async function importSigningKey(
   alg: JwsAlgorithm,
   keyText: string,
-  usage: KeyUsage,
+  usage: "sign" | "verify",
   options: { secretEncoding: HmacSecretEncoding; kid: string | null },
-): Promise<ImportedKey> {
+): Promise<JwsKey> {
   const spec = SPECS[alg];
 
   if (spec.family === "hmac") {
@@ -474,51 +498,55 @@ async function importSigningKey(
         if (typeof jwk.k !== "string") {
           throw new Error('An HMAC JWK needs its key material in "k"');
         }
-        let length: number;
+        let bytes: Uint8Array;
         try {
-          length = base64ToBytes(base64UrlToBase64(jwk.k)).length;
+          bytes = base64ToBytes(base64UrlToBase64(jwk.k));
         } catch {
           throw new Error('The JWK\'s "k" is not valid Base64URL');
         }
-        return {
-          key: await importJwk(jwk, alg, usage),
-          warnings: hmacLengthWarnings(length, alg),
-        };
+        checkJwkFits(jwk, alg);
+        return hmacKey(bytes, alg, hmacLengthWarnings(bytes.length, alg));
       }
     }
     const bytes = decodeHmacSecret(keyText, options.secretEncoding);
-    const key = await requireSubtle().importKey(
-      "raw",
-      toArrayBuffer(bytes),
-      importParams(spec),
-      false,
-      [usage],
+    return hmacKey(
+      bytes,
+      alg,
+      secretWarnings(keyText, bytes, alg, options.secretEncoding),
     );
-    return {
-      key,
-      warnings: secretWarnings(keyText, bytes, alg, options.secretEncoding),
-    };
   }
 
-  const input = parseKeyInput(keyText);
-  let key: CryptoKey;
-  try {
-    if (input.kind === "pem") {
-      key = await importPem(input.label, input.der, alg, usage);
-    } else {
-      const jwk =
-        input.kind === "jwks"
-          ? selectFromJwks(input.keys, alg, options.kid, usage)
-          : input.jwk;
-      key = await importJwk(jwk, alg, usage);
+  const parsed = parseKeyInput(keyText);
+  const input: AsymmetricKeyInput =
+    parsed.kind === "jwks"
+      ? {
+          kind: "jwk",
+          jwk: selectFromJwks(parsed.keys, alg, options.kid, usage),
+        }
+      : parsed;
+  if (input.kind === "jwk") {
+    checkJwkFits(input.jwk, alg);
+    if (usage === "sign" && typeof input.jwk.d !== "string") {
+      throw new Error("Signing needs a private key; this JWK is a public key");
     }
-  } catch (e) {
-    // Our own messages already say what is wrong; Web Crypto's DataError
-    // ("Invalid keyData") does not, so translate it into what was expected.
-    if (e instanceof Error && !(e instanceof DOMException)) throw e;
+  } else if (usage === "sign" && input.label === "PUBLIC KEY") {
+    throw new Error(
+      "Signing needs a private key (BEGIN PRIVATE KEY); this is a public key",
+    );
+  }
+
+  // Outside the try: a library that fails to load is not a bad key.
+  const ec = spec.curve ? await import("./ec-keys") : null;
+  if (!ec) requireSubtle();
+  try {
+    return ec && spec.curve
+      ? ecKey(ec, input, spec.curve, usage)
+      : await rsaKey(input, alg, usage);
+  } catch {
+    // The parser's reason ("Invalid keyData") does not say what to do about
+    // it, so say what was expected.
     throw new Error(`This key cannot be used here: ${keyRequirement(alg)}`);
   }
-  return { key, warnings: keyWarnings(key, alg) };
 }
 
 // ── Signing ────────────────────────────────────────────────────────────────
@@ -568,19 +596,15 @@ export async function signJwt(options: SignJwtOptions): Promise<SignJwtResult> {
   const header = { alg, ...rest };
 
   const kid = typeof extraHeader.kid === "string" ? extraHeader.kid : null;
-  const { key, warnings } = await importSigningKey(alg, options.key, "sign", {
+  const key = await importSigningKey(alg, options.key, "sign", {
     secretEncoding: options.secretEncoding ?? "utf8",
     kid,
   });
 
   const signingInput = `${base64UrlEncodeText(JSON.stringify(header))}.${base64UrlEncodeText(JSON.stringify(payload))}`;
-  const signature = await requireSubtle().sign(
-    operationParams(SPECS[alg]),
-    key,
-    toArrayBuffer(textEncoder.encode(signingInput)),
-  );
-  const encoded = base64ToBase64Url(bytesToBase64(new Uint8Array(signature)));
-  return { token: `${signingInput}.${encoded}`, warnings };
+  const signature = await key.sign(textEncoder.encode(signingInput));
+  const encoded = base64ToBase64Url(bytesToBase64(signature));
+  return { token: `${signingInput}.${encoded}`, warnings: key.warnings };
 }
 
 // ── Verification ───────────────────────────────────────────────────────────
@@ -677,7 +701,7 @@ export async function verifyJwt(
   }
 
   const kid = typeof header.kid === "string" ? header.kid : null;
-  const { key, warnings } = await importSigningKey(alg, options.key, "verify", {
+  const key = await importSigningKey(alg, options.key, "verify", {
     secretEncoding: options.secretEncoding ?? "utf8",
     kid,
   });
@@ -688,11 +712,9 @@ export async function verifyJwt(
   if (spec.signatureBytes && signature.length !== spec.signatureBytes) {
     reason = `${alg} signatures are ${spec.signatureBytes} bytes; this one is ${signature.length}. JWS uses raw r||s, not DER.`;
   } else {
-    valid = await requireSubtle().verify(
-      operationParams(spec),
-      key,
-      toArrayBuffer(signature),
-      toArrayBuffer(textEncoder.encode(`${headerB64}.${payloadB64}`)),
+    valid = await key.verify(
+      signature,
+      textEncoder.encode(`${headerB64}.${payloadB64}`),
     );
   }
 
@@ -709,6 +731,6 @@ export async function verifyJwt(
     notBefore,
     isExpired: expiresAt !== null && now >= expiresAt.getTime(),
     isNotYetValid: notBefore !== null && now < notBefore.getTime(),
-    warnings,
+    warnings: key.warnings,
   };
 }

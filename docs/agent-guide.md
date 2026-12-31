@@ -573,8 +573,9 @@ If a test fails, fix the page; weakening the test breaks the site.
   or SRI.
 - No logging of payloads, secrets or file contents, to the console or
   analytics.
-- Hashes, HMAC and TOTP use `@noble/hashes`, and text encodings use
-  `@scure/base`: audited libraries, never our own implementation. AES and
+- Hashes, HMAC and TOTP use `@noble/hashes`, elliptic curve signatures use
+  `@noble/curves` (`src/lib/ec-keys.ts` reads the keys), and text encodings
+  use `@scure/base`: audited libraries, never our own implementation. AES and
   RSA stay on Web Crypto, whose native code resists timing attacks better
   than JavaScript can; noble has no RSA. Random values come from
   `crypto.getRandomValues`, never `Math.random`.

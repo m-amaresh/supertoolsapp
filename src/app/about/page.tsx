@@ -135,11 +135,11 @@ export default function AboutPage() {
             </h2>
             <p className="mt-2 max-w-prose text-base leading-relaxed text-muted-foreground">
               Next.js and React, with every page prerendered as static HTML.
-              Hashes, one-time codes and post-quantum cryptography come from
-              Paul Miller's noble libraries; AES, RSA and token signatures use
-              the browser's native Web Crypto API. PDF tools use a WebAssembly
-              build of qpdf served from this origin. There is no backend API
-              behind any tool. The{" "}
+              Hashes, one-time codes, elliptic curve signatures and post-quantum
+              cryptography come from Paul Miller's noble libraries; AES and RSA
+              use the browser's native Web Crypto API. PDF tools use a
+              WebAssembly build of qpdf served from this origin. There is no
+              backend API behind any tool. The{" "}
               <Link href="/thanks" className={inlineLink}>
                 thanks page
               </Link>{" "}

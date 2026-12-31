@@ -494,16 +494,16 @@ describe("paste guard", () => {
   };
   const waitForCrypto = () =>
     page.waitForFunction(() => (window as GateWindow).__ready);
-  async function holdCrypto(method: "sign" | "encrypt") {
-    await page.evaluate((method) => {
+  async function holdEncryption() {
+    await page.evaluate(() => {
       const subtle = crypto.subtle;
-      const real = subtle[method].bind(subtle) as (
+      const real = subtle.encrypt.bind(subtle) as (
         ...args: unknown[]
       ) => Promise<ArrayBuffer>;
       const gate = { waiting: false, release: () => {}, done: false };
       Object.assign(window, { __cryptoGate: gate });
       Object.assign(subtle, {
-        [method]: async (...args: unknown[]) => {
+        encrypt: async (...args: unknown[]) => {
           if (gate.waiting) return real(...args);
           gate.waiting = true;
           const result = await real(...args);
@@ -515,7 +515,7 @@ describe("paste guard", () => {
           return result;
         },
       });
-    }, method);
+    });
   }
   async function releaseCrypto() {
     await page.evaluate(() => (window as GateWindow).__cryptoGate.release());
@@ -597,13 +597,13 @@ describe("paste guard", () => {
   it("does not replace a pasted JWT with a delayed sample", async () => {
     await open("/tools/encode/jwt-verify");
     await page.fill("#jwt-verify-key", "original");
-    await holdCrypto("sign");
+    const scripts = await holdScripts();
     await page.getByRole("button", { name: "Load sample" }).click();
-    await waitForCrypto();
+    await scripts.held;
     await page.getByRole("button", { name: "Paste" }).click();
     await answer("MY");
     await expect.poll(() => page.inputValue("#jwt-verify-token")).toBe("MY");
-    await releaseCrypto();
+    await scripts.release();
     expect(await page.inputValue("#jwt-verify-token")).toBe("MY");
     expect(await page.inputValue("#jwt-verify-key")).toBe("original");
   });
@@ -639,7 +639,7 @@ describe("paste guard", () => {
 
   it("only publishes the latest AES encryption", async () => {
     await open("/tools/encode/aes");
-    await holdCrypto("encrypt");
+    await holdEncryption();
     await page.fill("#aes-input", "first");
     await page.fill("#aes-passphrase", "test-passphrase-1234");
     const action = page.locator("button[aria-keyshortcuts]").first();

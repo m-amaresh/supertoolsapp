@@ -106,13 +106,14 @@ export default function ThanksPage() {
                 noble and scure libraries
               </a>{" "}
               are small, readable and carefully tested. Most of the cryptography
-              on this site is his.
+              on this site runs on them.
             </p>
             <CreditList credits={PAUL_MILLER_CREDITS} />
             <p className="mt-4 max-w-prose text-sm leading-relaxed text-muted-foreground">
-              Cure53 audited noble-hashes and scure-base independently in 2022;
-              both have changed since. noble-post-quantum has been audited only
-              by its own authors, and the tools that use it say so.
+              Cure53 audited noble-hashes and scure-base in 2022 and
+              noble-curves in 2024; all three have changed since.
+              noble-post-quantum has been audited only by its own authors, and
+              the tools that use it say so.
             </p>
           </section>
 
