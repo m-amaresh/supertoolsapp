@@ -30,6 +30,7 @@ import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   inspectTlsCertificates,
   type ParsedTlsCertificate,
@@ -163,6 +164,20 @@ export default function TlsCertificateViewer() {
     [cancelPaste, cancelWork, work, setError, setInput],
   );
 
+  const clearAll = () => {
+    cancelPaste();
+    cancelWork();
+    handleClear();
+    setCertificates([]);
+    setRanWith("");
+    announce("");
+  };
+
+  // Back can show this page as it was left. A certificate is often pasted with
+  // its private key, which Analyze skips but the field and `ranWith` still
+  // hold, so everything goes, whatever it is.
+  useWipeOnPageHide(clearAll);
+
   const outputJson = useMemo(
     () =>
       certificates.length > 0 ? JSON.stringify(certificates, null, 2) : "",
@@ -208,14 +223,7 @@ export default function TlsCertificateViewer() {
               <InputActions
                 onPaste={handlePaste}
                 onClear={
-                  input || certificates.length > 0
-                    ? () => {
-                        cancelPaste();
-                        cancelWork();
-                        handleClear();
-                        setCertificates([]);
-                      }
-                    : undefined
+                  input || certificates.length > 0 ? clearAll : undefined
                 }
               >
                 <UploadAction onChange={handleUpload} />

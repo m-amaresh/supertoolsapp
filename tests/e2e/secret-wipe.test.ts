@@ -11,6 +11,7 @@ import {
 } from "vitest";
 import { encryptBytesAesGcm, serializeAesPayload } from "../../src/lib/aes";
 import { launchBrowser } from "./browser";
+import { TEST_CERTIFICATE } from "./fixtures";
 import { makePdf } from "./make-pdf";
 import { type Gate, instrument, type ProbeWindow } from "./page-probe";
 import { encryptPdf } from "./pdf-helpers";
@@ -741,6 +742,62 @@ describe("secrets when the page is left", () => {
     expect(now.text.includes("private.der")).toBe(false);
   });
 
+  describe("TLS Certificate Decoder", () => {
+    const ROUTE = "/tools/encode/tls-cert";
+    // A server's bundle: Analyze reads the certificate and skips the key.
+    const KEY = Buffer.from(SECRET.repeat(4)).toString("base64");
+    const BUNDLE = `${TEST_CERTIFICATE}\n-----BEGIN PRIVATE KEY-----\n${KEY}\n-----END PRIVATE KEY-----`;
+    const parsed = () => page.getByText("Parsed 1 certificate");
+
+    it("drops a private key pasted with a certificate", async () => {
+      await open(ROUTE);
+      await page.fill("#tls-cert-input", BUNDLE);
+      await runButton().click();
+      await parsed().waitFor();
+      await leave([KEY]);
+      expect(await page.inputValue("#tls-cert-input")).toBe("");
+      expect(await parsed().count()).toBe(0);
+    });
+
+    it.each([false, true])(
+      "drops a file still being read (left: %s)",
+      async (left) => {
+        await open(ROUTE);
+        await hold("read");
+        await upload("bundle.pem", "text/plain", Buffer.from(BUNDLE));
+        await held("read");
+        if (left) await hide();
+        await release("read");
+        expect(await page.inputValue("#tls-cert-input")).toBe(
+          left ? "" : BUNDLE,
+        );
+      },
+    );
+
+    it.each([false, true])(
+      "shows no result finished after leaving (left: %s)",
+      async (left) => {
+        await open(ROUTE);
+        // Once first, so the run below does not wait for its hash to load.
+        await page.fill("#tls-cert-input", BUNDLE);
+        await runButton().click();
+        await parsed().waitFor();
+        await page.getByRole("button", { name: "Clear", exact: true }).click();
+        await page.fill("#tls-cert-input", BUNDLE);
+        await runButton().evaluate((button: HTMLElement, leaving) => {
+          button.click();
+          if (leaving)
+            window.dispatchEvent(
+              new PageTransitionEvent("pagehide", { persisted: true }),
+            );
+        }, left);
+        await settle();
+        expect(await parsed().count()).toBe(left ? 0 : 1);
+        expect(await runButton().getAttribute("aria-disabled")).toBe("false");
+      },
+    );
+  });
+
   it("QR Code drops the text and its code, and keeps the settings", async () => {
     await open("/tools/ids/qrcode");
     await choose("#qrcode-error-correction-level", "H · ~30% recovery");
@@ -794,6 +851,7 @@ describe("secrets when the page is left", () => {
       { route: "/tools/encode/rsa", field: "#rsa-message" },
       { route: "/tools/encode/jwt", field: "#jwt-input" },
       { route: "/tools/encode/asn1", field: "#asn1-input" },
+      { route: "/tools/encode/tls-cert", field: "#tls-cert-input" },
       { route: "/tools/encode/url-parser", field: "#url-parser-input" },
       { route: "/tools/ids/qrcode", field: "#qr-input" },
     ].flatMap((tool) => [false, true].map((left) => ({ ...tool, left }))),

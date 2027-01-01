@@ -35,20 +35,21 @@ stay. This needs the page's scripts to have loaded: text typed before that is
 not cleared. The post-quantum tools have
 [their own table](#post-quantum-keys-and-secrets).
 
-| Tool                        | Cleared on leaving                                            | Kept                                          |
-| --------------------------- | ------------------------------------------------------------- | --------------------------------------------- |
-| AES Encryption & Decryption | Passphrase, plaintext, uploaded file, result and its download | An st-aesgcm payload to decrypt, up to 1 MB   |
-| RSA Sign & Verify           | Private key, generated signature, verdict                     | Message, an RSA public key, a typed signature |
-| JWT Verifier & Signer       | Key, token, signed token, verdict                             | Header and payload to sign                    |
-| JWT Decoder                 | Token and what it decoded to                                  | –                                             |
-| Hash Generator              | HMAC key and HMACs                                            | Text or file, and its hashes                  |
-| TOTP & 2FA Code Generator   | Secret and codes                                              | –                                             |
-| ASN.1 / DER Decoder         | Text or file, and the decoded tree                            | –                                             |
-| URL Parser & Query Builder  | The URL and all its parts                                     | –                                             |
-| Strong Password Generator   | The generated batch                                           | –                                             |
-| QR Code Generator           | Text and its code                                             | –                                             |
-| PDF Password Protector      | All passwords, and the protected PDF                          | The chosen file                               |
-| PDF Password Remover        | The password, and the unlocked PDF                            | The chosen file, still locked                 |
+| Tool                        | Cleared on leaving                                               | Kept                                          |
+| --------------------------- | ---------------------------------------------------------------- | --------------------------------------------- |
+| AES Encryption & Decryption | Passphrase, plaintext, uploaded file, result and its download    | An st-aesgcm payload to decrypt, up to 1 MB   |
+| RSA Sign & Verify           | Private key, generated signature, verdict                        | Message, an RSA public key, a typed signature |
+| JWT Verifier & Signer       | Key, token, signed token, verdict                                | Header and payload to sign                    |
+| JWT Decoder                 | Token and what it decoded to                                     | –                                             |
+| Hash Generator              | HMAC key and HMACs                                               | Text or file, and its hashes                  |
+| TOTP & 2FA Code Generator   | Secret and codes                                                 | –                                             |
+| ASN.1 / DER Decoder         | Text or file, and the decoded tree                               | –                                             |
+| TLS Certificate Decoder     | Text or file, any private key in it, and the certificate details | –                                             |
+| URL Parser & Query Builder  | The URL and all its parts                                        | –                                             |
+| Strong Password Generator   | The generated batch                                              | –                                             |
+| QR Code Generator           | Text and its code                                                | –                                             |
+| PDF Password Protector      | All passwords, and the protected PDF                             | The chosen file                               |
+| PDF Password Remover        | The password, and the unlocked PDF                               | The chosen file, still locked                 |
 
 The AES and ASN.1 tools also zero the file and decoded bytes they hold. Text
 cannot be zeroed: it is dropped from the page, and stays in memory until the

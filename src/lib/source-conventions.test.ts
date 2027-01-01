@@ -45,6 +45,7 @@ describe("security", () => {
     const unnamed = [
       "src/app/tools/encode/asn1/page.tsx",
       "src/app/tools/encode/jwt/page.tsx",
+      "src/app/tools/encode/tls-cert/page.tsx",
       "src/app/tools/encode/totp/page.tsx",
       "src/app/tools/ids/qrcode/page.tsx",
       "src/app/tools/pqc/ml-dsa-keygen/page.tsx",
@@ -58,7 +59,7 @@ describe("security", () => {
         unnamed.includes(file.replaceAll("\\", "/")) ||
         named.test(text.get(file) ?? ""),
     );
-    expect(holders.length).toBeGreaterThanOrEqual(18);
+    expect(holders.length).toBeGreaterThanOrEqual(19);
     expect(
       holders.filter(
         (file) => !/^ {2}useWipeOnPageHide\(/m.test(text.get(file) ?? ""),

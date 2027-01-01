@@ -98,6 +98,12 @@ export function instrument() {
     await pass("read");
     return bytes;
   };
+  const readText = Blob.prototype.text;
+  Blob.prototype.text = async function (this: Blob) {
+    const text = await readText.call(this);
+    await pass("read");
+    return text;
+  };
   const read = ReadableStreamDefaultReader.prototype.read;
   ReadableStreamDefaultReader.prototype.read = async function (
     this: ReadableStreamDefaultReader,
