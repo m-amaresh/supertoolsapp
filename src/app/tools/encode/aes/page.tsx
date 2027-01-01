@@ -98,9 +98,15 @@ export default function AesGcmTool() {
   const [success, setSuccess] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadName, setDownloadName] = useState("decrypted.bin");
-  // Edits, Paste, mode and source changes and Clear abandon a file still
-  // being read.
+  // Edits, Paste, mode and source changes, Clear and another upload abandon a
+  // file still being read. What has arrived is zeroed here: the read may not
+  // resolve, and clean up after itself, for a while.
   const source = useAttempt();
+  const abandonRead = useCallback(() => {
+    source.invalidate();
+    for (const chunk of fileChunksRef.current) chunk.fill(0);
+    setIsReadingFile(false);
+  }, [source]);
   // Abandons an encryption or decryption still running. It leaves messages
   // alone: a passphrase keystroke must not wipe "Loaded file: …" or an
   // upload error. A finished result stays, marked outdated by `ranWith`.
@@ -143,9 +149,8 @@ export default function AesGcmTool() {
 
   const applyPaste = useCallback(
     (text: string) => {
-      source.invalidate();
+      abandonRead();
       cancelCrypto();
-      setIsReadingFile(false);
       setSourceMode("text");
       setInput(text);
       setFileName("");
@@ -154,20 +159,19 @@ export default function AesGcmTool() {
       setError(null);
       setSuccess(null);
     },
-    [cancelCrypto, replaceFileBytes, setError, setInput, source],
+    [abandonRead, cancelCrypto, replaceFileBytes, setError, setInput],
   );
   const {
     paste: handlePaste,
     pasteError,
     cancel: cancelPaste,
   } = useGuardedPaste(`${sourceMode}\n${input}`, applyPaste, () => {
-    source.invalidate();
+    abandonRead();
     cancelCrypto();
-    setIsReadingFile(false);
   });
 
   const handleClear = useCallback(() => {
-    source.invalidate();
+    abandonRead();
     cancelCrypto();
     cancelPaste();
     setInput("");
@@ -177,12 +181,12 @@ export default function AesGcmTool() {
     replaceFileBytes(null);
     setError(null);
     setSuccess(null);
-    setIsReadingFile(false);
     setFileReadProgress(0);
     replaceDownload(null);
     setRanWith("");
     announce("");
   }, [
+    abandonRead,
     announce,
     cancelCrypto,
     cancelPaste,
@@ -191,7 +195,6 @@ export default function AesGcmTool() {
     setError,
     setInput,
     setOutput,
-    source,
   ]);
 
   const handleUpload = useCallback(
@@ -207,6 +210,7 @@ export default function AesGcmTool() {
         );
         return;
       }
+      abandonRead();
       const attempt = source.begin();
       cancelCrypto();
 
@@ -275,6 +279,7 @@ export default function AesGcmTool() {
       }
     },
     [
+      abandonRead,
       cancelCrypto,
       cancelPaste,
       mode,
@@ -442,7 +447,6 @@ export default function AesGcmTool() {
   // field can also hold plaintext left over from Encrypt, which does not.
   useWipeOnPageHide(() => {
     const keptPayload = mode === "decrypt" && isAesPayload(input) ? input : "";
-    for (const chunk of fileChunksRef.current) chunk.fill(0);
     handleClear();
     setInput(keptPayload);
     setPassphrase("");
@@ -464,9 +468,8 @@ export default function AesGcmTool() {
               <SegmentedControl
                 value={mode}
                 onChange={(value) => {
-                  source.invalidate();
+                  abandonRead();
                   cancelCrypto();
-                  setIsReadingFile(false);
                   setSuccess(null);
                   setMode(value as Mode);
                 }}
@@ -483,9 +486,8 @@ export default function AesGcmTool() {
             <SegmentedControl
               value={sourceMode}
               onChange={(value) => {
-                source.invalidate();
+                abandonRead();
                 cancelCrypto();
-                setIsReadingFile(false);
                 setSuccess(null);
                 setSourceMode(value as SourceMode);
               }}
@@ -594,9 +596,8 @@ export default function AesGcmTool() {
               value={inputValue}
               onChange={(e) => {
                 if (isEncryptFileMode) return;
-                source.invalidate();
+                abandonRead();
                 cancelCrypto();
-                setIsReadingFile(false);
                 setSuccess(null);
                 setInput(e.target.value);
                 if (sourceMode === "file") {

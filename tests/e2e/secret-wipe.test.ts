@@ -9,7 +9,12 @@ import {
   expect,
   it,
 } from "vitest";
-import { encryptBytesAesGcm, serializeAesPayload } from "../../src/lib/aes";
+import {
+  decryptPayloadAesGcm,
+  encryptBytesAesGcm,
+  parseAesPayload,
+  serializeAesPayload,
+} from "../../src/lib/aes";
 import { launchBrowser } from "./browser";
 import { TEST_CERTIFICATE } from "./fixtures";
 import { makePdf } from "./make-pdf";
@@ -362,6 +367,53 @@ describe("secrets when the page is left", () => {
       await readAllButTheEnd();
       await hide();
       expect(zeroedWith(await look(), PLAINTEXT)).toBe(1);
+    });
+
+    // Paste is caught before the clipboard answers, as when it is denied.
+    it.each([
+      {
+        by: "another upload",
+        abandon: () =>
+          upload("other.txt", "text/plain", Buffer.from("another file")),
+      },
+      {
+        by: "Paste",
+        abandon: async () => {
+          await hold("clipboard");
+          await page.getByRole("button", { name: "Paste" }).click();
+          await held("clipboard");
+        },
+      },
+      {
+        by: "Clear",
+        abandon: () =>
+          page.getByRole("button", { name: "Clear", exact: true }).click(),
+      },
+      { by: "Decrypt", abandon: () => radio("Decrypt").click() },
+      { by: "Text", abandon: () => radio("Text").click() },
+    ])(
+      "zeroes a file still being read as soon as $by abandons it",
+      async ({ abandon }) => {
+        await readAllButTheEnd();
+        await abandon();
+        await settle();
+        expect(zeroedWith(await look(), PLAINTEXT)).toBe(1);
+      },
+    );
+
+    it("keeps the bytes of a file that replaces one still being read", async () => {
+      await readAllButTheEnd();
+      await upload("other.txt", "text/plain", Buffer.from("another file"));
+      await release("read");
+      await expect
+        .poll(() => page.inputValue("#aes-input"))
+        .toContain("other.txt");
+      await page.fill("#aes-passphrase", SECRET);
+      await runButton().click();
+      await filled("#aes-output");
+      const payload = parseAesPayload(await page.inputValue("#aes-output"));
+      const bytes = await decryptPayloadAesGcm(payload, SECRET);
+      expect(new TextDecoder().decode(bytes)).toBe("another file");
     });
 
     it("zeroes an uploaded file on Clear", async () => {
