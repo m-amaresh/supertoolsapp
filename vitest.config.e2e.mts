@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 const isCi = process.env.CI === "true";
+// scripts/e2e-changed.mjs runs vitest twice and names each report.
+const report = process.env.E2E_REPORT ?? "vitest-e2e";
 
 /**
  * Browser tests need a production build and Chromium. Each file starts its own
@@ -23,7 +25,7 @@ export default defineConfig({
     reporters: isCi
       ? [
           "github-actions",
-          ["junit", { outputFile: "./test-results/vitest-e2e.xml" }],
+          ["junit", { outputFile: `./test-results/${report}.xml` }],
         ]
       : ["default"],
   },

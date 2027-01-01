@@ -25,19 +25,20 @@ engine and the pdf.js worker into `public/` (see
 
 ## Commands
 
-| Command                 | Purpose                                  |
-| ----------------------- | ---------------------------------------- |
-| `pnpm dev`              | Start dev server on port 3100            |
-| `pnpm build`            | Production build                         |
-| `pnpm start`            | Serve production build                   |
-| `pnpm lint`             | Lint and format check (Biome)            |
-| `pnpm format`           | Auto-format (Biome)                      |
-| `pnpm test:run`         | Unit tests (`src/lib`)                   |
-| `pnpm test:e2e`         | Browser tests (needs `pnpm build` first) |
-| `pnpm test:e2e:firefox` | Browser tests in Firefox                 |
-| `pnpm test:e2e:webkit`  | Browser tests in WebKit (Safari)         |
-| `pnpm browsers:install` | Download Chromium, Firefox and WebKit    |
-| `pnpm typecheck`        | Type-check without emitting              |
+| Command                 | Purpose                                       |
+| ----------------------- | --------------------------------------------- |
+| `pnpm dev`              | Start dev server on port 3100                 |
+| `pnpm build`            | Production build                              |
+| `pnpm start`            | Serve production build                        |
+| `pnpm lint`             | Lint and format check (Biome)                 |
+| `pnpm format`           | Auto-format (Biome)                           |
+| `pnpm test:run`         | Unit tests (`src/lib`, `scripts`)             |
+| `pnpm test:e2e`         | Every browser test (needs `pnpm build` first) |
+| `pnpm test:e2e:changed` | Only those that unpushed changes affect       |
+| `pnpm test:e2e:firefox` | Browser tests in Firefox                      |
+| `pnpm test:e2e:webkit`  | Browser tests in WebKit (Safari)              |
+| `pnpm browsers:install` | Download Chromium, Firefox and WebKit         |
+| `pnpm typecheck`        | Type-check without emitting                   |
 
 Browser tests:
 
@@ -62,14 +63,14 @@ pnpm lint
 pnpm test:run
 pnpm typecheck
 pnpm build
-pnpm test:e2e
+pnpm test:e2e:changed
 ```
 
-The first four must pass locally. `test:e2e` comes last because it serves the
-build from the step before it: run the browser tests the change affects
-([Agent Guide §3.10](agent-guide.md#310-validate) says which), and CI runs the
-full suite in all three engines, which must be green before merging. A green
-`test:run` on its own says nothing about layout, focus or announcements.
+The first four must pass locally. The browser tests come last because they
+serve the build from the step before. `test:e2e:changed` runs the ones the
+change affects ([Agent Guide §3.10](agent-guide.md#310-validate)); CI does the
+same in all three engines and must be green before merging. A green `test:run`
+on its own says nothing about layout, focus or announcements.
 
 ## Stack
 
@@ -108,8 +109,10 @@ host.
 ## Deployment
 
 Work on `preview`, the default GitHub branch. Sync it and wait for CI on the
-exact commit being promoted. Fast-forward `main` to that commit. Vercel
-deploys `main` to production.
+exact commit being promoted. To check everything before a large release, start
+the CI workflow by hand on `preview`: a manual run always runs the whole
+browser suite. Fast-forward `main` to that commit. Vercel deploys `main` to
+production.
 
 Use `https://www.supertoolsapp.com` for `NEXT_PUBLIC_SITE_URL` in CI and
 production. Vercel manages the permanent 308 redirect from
@@ -129,6 +132,9 @@ skip it; manual dispatch is available.
 - **Actions** are pinned to commit SHAs with the version in a comment;
   Dependabot's `github-actions` updates keep both current. Merge Dependabot
   updates through their pull requests, so Dependency Review sees them.
-- **Build job:** sets the canonical origin, builds, and runs the browser suite
-  against `next start`, once per engine (Chromium, Firefox, WebKit) in
-  parallel jobs.
+- **Build job:** sets the canonical origin, builds, and runs the browser tests
+  the change affects against `next start`, once per engine (Chromium, Firefox,
+  WebKit) in parallel jobs. A push is compared with the last push that passed,
+  so nothing a failed or cancelled run missed is skipped; a pull request with
+  its base. Dependency, config and site-wide changes, and manual runs, run the
+  whole suite.

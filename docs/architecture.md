@@ -189,8 +189,9 @@ The rules are in the Agent Guide's
   after Clear would restore a secret the user just removed, so every Paste
   goes through `useGuardedPaste`, and file reads in the text tools (`aes`,
   `base32`, `base64`, `crc32`, `hash`, `hex`, `tls-cert`) through
-  `useAttempt`. `paste-guard.test.ts` edits each field while the clipboard is
-  still answering and checks the late text is dropped.
+  `useAttempt`. `paste-sweep.test.ts` edits each field while the clipboard is
+  still answering and checks the late text is dropped; `paste-guard.test.ts`
+  covers uploads and settings racing a paste.
 - **Focus moves to what the run produced, and only on success.** A PDF tool
   that makes one file focuses its `ToolDownload` link; `pdf-split` and
   `pdf-to-image` focus "Download all" when a run makes several files;

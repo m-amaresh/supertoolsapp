@@ -22,7 +22,7 @@
 - [ ] `pnpm typecheck`
 - [ ] `pnpm test:run`
 - [ ] `pnpm build`
-- [ ] `pnpm test:e2e`
+- [ ] `pnpm test:e2e:changed`
 - [ ] Not run; reason:
 
 ## Screenshots / Recording

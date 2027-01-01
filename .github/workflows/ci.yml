@@ -47,6 +47,8 @@ on:
 
 permissions:
   contents: read
+  # To look up the last run that passed (see "Find what to compare with").
+  actions: read
 
 # A newer push to the same branch or PR supersedes the run in flight.
 concurrency:
@@ -89,7 +91,8 @@ jobs:
 
   # One job per browser engine, in parallel: Chromium (also Edge, Opera,
   # Brave), Firefox (Gecko) and WebKit (Safari and every iOS browser). Each
-  # builds and runs the whole browser suite in its engine.
+  # builds and runs the browser tests the change affects in its engine; a manual
+  # run ("Run workflow") runs the whole suite.
   build:
     name: build (${{ matrix.browser }})
     runs-on: ubuntu-latest
@@ -106,6 +109,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The whole history, to compare with an earlier commit.
+          fetch-depth: 0
 
       - name: Setup
         uses: ./.github/actions/setup
@@ -145,15 +151,34 @@ jobs:
         if: steps.browser-cache.outputs.cache-hit == 'true'
         run: pnpm -s exec playwright-core install-deps ${{ matrix.browser }}
 
+      # A push is compared with the last one that passed, not the one before it:
+      # a cancelled or failed run has checked nothing for the next to build on.
+      # No answer, as on a manual run, means the whole suite.
+      - name: Find what to compare with
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) sha="$PR_BASE" ;;
+            push) sha="$(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" \
+              --event push --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // ""' || true)" ;;
+            *) sha="" ;;
+          esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Layout and behaviour tests
-        run: pnpm -s test:e2e
+        run: pnpm -s test:e2e:changed
         env:
           E2E_BROWSER: ${{ matrix.browser }}
+          E2E_BASE: ${{ steps.base.outputs.sha }}
 
       - name: Upload browser test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: vitest-e2e-results-${{ matrix.browser }}
-          path: test-results/vitest-e2e.xml
+          path: test-results/vitest-e2e*.xml
           if-no-files-found: ignore

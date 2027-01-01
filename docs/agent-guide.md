@@ -275,27 +275,30 @@ files, secrets or a new kind of data; the tool count in the
 
 ```bash
 pnpm lint && pnpm test:run && pnpm typecheck && pnpm build
-pnpm test:e2e tests/e2e/<tool>.test.ts tests/e2e/filled-state-*.test.ts \
-  tests/e2e/toolbar-overflow.test.ts -t "ml-kem|ML-KEM"
+pnpm test:e2e:changed
 ```
 
-- The first four always run and must pass; `test:e2e` needs that build.
-- **Locally, run only the browser tests the change affects:** the tool's own
-  file, if it has one, and the shared filled-state and toolbar suites,
-  filtered with `-t` by a pattern matching both the route (the shared suites
-  name tests by route) and the tool's own test names. The example is the
-  ML-KEM key generator's. That takes seconds; the whole suite takes over ten
-  minutes.
+- The first four always run and must pass; the browser tests need that build.
+- **Run only the browser tests the change affects:** `pnpm test:e2e:changed`
+  works them out from everything not pushed yet, committed or not, by
+  following imports to the tool pages they reach. `--list` prints the plan
+  without running it. Its choice is explained in
+  [`scripts/e2e-changed.mjs`](../scripts/e2e-changed.mjs).
+- **It chooses the whole suite** when the change reaches every page
+  (scaffold, field components, `globals.css`, the root layout), or is to
+  dependencies, config or a file it cannot place. That takes over ten minutes,
+  so check `--list` first, and for such a change run the files most likely to
+  notice and leave the rest to CI, unless asked for the full run.
+- **Name routes in full in a new browser test** (`"/tools/text/case"`), so the
+  script finds it. A suite that visits every tool needs one test per route,
+  named by the route, and a place in `PER_ROUTE_SUITES`.
 - **Engines:** Chromium by default; add `E2E_BROWSER=firefox` or `webkit`
   when the change touches browser APIs, layout or input handling. Launch
   browsers through `tests/e2e/browser.ts`, never `chromium.launch` directly.
-- **Run the full `pnpm test:e2e`** when the change reaches shared code
-  (scaffold, field components, hooks, `globals.css`, the registry's shape,
-  layout or navigation), or when asked.
-- **CI runs the full suite in all three engines** on every push to `preview`
-  that touches code, tests or build config; it must be green there before
-  the change is done. Say which browser tests ran locally and which were left
-  to CI.
+- **CI makes the same choice in all three engines** on every push to `preview`
+  that touches code, tests or build config, comparing with the last push that
+  passed; it must be green there before the change is done. Say which browser
+  tests ran locally and which were left to CI.
 
 ---
 
@@ -657,4 +660,4 @@ If a test fails, fix the page; weakening the test breaks the site.
 - [ ] `last-modified.ts` bumped where visible content changed
 - [ ] Docs updated (§3.9)
 - [ ] Lint, unit tests, typecheck and build green; affected browser tests
-      green locally (§3.10); the full browser suite green in CI
+      green locally (§3.10) and in CI

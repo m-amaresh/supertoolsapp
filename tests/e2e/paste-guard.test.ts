@@ -10,7 +10,6 @@ import {
 } from "vitest";
 
 import { decryptPayloadAesGcm, parseAesPayload } from "../../src/lib/aes";
-import { toolDefinitions } from "../../src/lib/tools";
 import { launchBrowser } from "./browser";
 import { type RunningServer, startProductionServer } from "./server";
 
@@ -21,8 +20,8 @@ import { type RunningServer, startProductionServer } from "./server";
  * Reading the clipboard is asynchronous and can wait on a permission prompt.
  * Before `useGuardedPaste`, 30 tools wrote whatever `readText` returned, so a
  * slow read could undo an edit or restore a secret the user had just cleared.
- * The sweep finds each Paste button from the page itself, so a tool added
- * later is covered without a fixture.
+ * `paste-sweep.test.ts` checks that on every tool; the cases here are the ones
+ * particular to a tool: uploads, settings and Clear racing a paste.
  */
 
 /**
@@ -66,10 +65,6 @@ function holdClipboard() {
   };
 }
 
-const routes = toolDefinitions
-  .filter((tool) => tool.available)
-  .map((tool) => tool.href);
-
 describe("paste guard", () => {
   let server: RunningServer;
   let browser: Browser;
@@ -111,56 +106,6 @@ describe("paste guard", () => {
       resolve?.(value);
     }, text);
   }
-
-  it("covers every tool with a Paste button", async () => {
-    let fields = 0;
-    for (const route of routes) {
-      await page.goto(`${server.baseUrl}${route}`, {
-        waitUntil: "networkidle",
-      });
-      const targets = await page
-        .locator('[data-slot="field-header"]')
-        .filter({ has: page.getByRole("button", { name: "Paste" }) })
-        .evaluateAll((headers) =>
-          headers.map((h) => h.querySelector("label")?.htmlFor ?? ""),
-        );
-
-      for (const id of targets) {
-        expect(id, `${route}: a Paste button's field has no label`).not.toBe(
-          "",
-        );
-        fields += 1;
-        const field = page.locator(`[id="${id}"]`);
-        const paste = page
-          .locator('[data-slot="field-header"]', {
-            has: page.locator(`label[for="${id}"]`),
-          })
-          .getByRole("button", { name: "Paste" });
-
-        // The user edits the field while the clipboard is still answering.
-        await paste.click();
-        await field.fill("edited");
-        await answer("late");
-        await page.waitForTimeout(100);
-        expect(
-          await field.inputValue(),
-          `${route} #${id}: a late paste overwrote an edit`,
-        ).toBe("edited");
-
-        // A paste nobody interrupts still lands.
-        await paste.click();
-        await answer("pasted");
-        await expect
-          .poll(() => field.inputValue(), {
-            message: `${route} #${id}: an uninterrupted paste was dropped`,
-          })
-          .toBe("pasted");
-      }
-    }
-    // 32 tools have a Paste button today; a collapse to none means the
-    // locator broke, not that the tools are safe.
-    expect(fields).toBeGreaterThanOrEqual(32);
-  }, 240_000);
 
   const file = (name: string, text: string) => ({
     name,
