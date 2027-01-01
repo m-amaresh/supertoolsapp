@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   buildEncryptArgs,
   DEFAULT_PERMISSIONS,
@@ -112,6 +113,16 @@ export default function PdfEncryptTool() {
       fileInputRef.current.value = "";
     }
   }, [selectFile]);
+
+  // Back can show this page as it was left, so the passwords and the result
+  // go first, and a run in flight stops. The chosen file and settings stay.
+  useWipeOnPageHide(() => {
+    resetOutput();
+    setPassword("");
+    setConfirmPassword("");
+    setOwnerPassword("");
+    setShowPassword(false);
+  });
 
   const updatePermission = useCallback(
     (key: keyof PdfEncryptPermissions, value: boolean) => {

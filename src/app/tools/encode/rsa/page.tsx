@@ -34,9 +34,11 @@ import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import type { ByteTextEncoding } from "@/lib/bytes";
 import { MAX_INPUT_SIZE, TEXT_ENCODING_OPTIONS } from "@/lib/constants";
 import {
+  isOnlyRsaPublicKeyPem,
   type RsaSignatureEncoding,
   signRsaSha256,
   verifyRsaSha256,
@@ -122,10 +124,11 @@ export default function RsaSignVerifyPage() {
     },
     [setError],
   );
-  const { paste: handlePasteMessage, pasteError } = useGuardedPaste(
-    message,
-    applyPasteMessage,
-  );
+  const {
+    paste: handlePasteMessage,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(message, applyPasteMessage);
 
   // Signing produces the signature textarea; verifying produces a status
   // message, and keeps verification edits separate from the generated output.
@@ -256,6 +259,23 @@ export default function RsaSignVerifyPage() {
   ]);
 
   useRunShortcut(handleExecute, !isProcessing);
+
+  // Back can show this page as it was left, so the private key and what was
+  // made with it go first. Both modes share the key field, so anything in it
+  // but a public key is treated as private. `ranWith` and `signedWith` hold a
+  // copy of the key too.
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    attemptRef.current += 1;
+    setIsProcessing(false);
+    if (!isOnlyRsaPublicKeyPem(keyPem)) setKeyPem("");
+    setGenerated("");
+    setSignedWith("");
+    setRanWith("");
+    setSuccess(null);
+    setError(null);
+    announce("");
+  });
 
   const runActions = (
     <ToolActions>

@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { toolName } from "@/lib/tools";
 import {
   buildUrlFromParts,
@@ -188,6 +189,14 @@ export default function UrlParserBuilder() {
     if (parseDebounceRef.current) clearTimeout(parseDebounceRef.current);
     setParseError(null);
   }, [cancelPaste]);
+
+  // Back can show this page as it was left. Any part of a URL can carry a
+  // credential (the password, a token in the query), so it all goes first,
+  // with a parse still waiting to run.
+  useWipeOnPageHide(() => {
+    editBuilder();
+    handleFullClear();
+  });
 
   function updateParam(id: string, patch: Partial<UrlParam>) {
     editBuilder();
@@ -432,7 +441,7 @@ export default function UrlParserBuilder() {
             URL components appear here as you type
           </ToolEmptyState>
         )}
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion message={output ? announcement : ""} />
       </ToolCard>
 
       <ToolFootnote>

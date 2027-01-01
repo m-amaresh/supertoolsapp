@@ -3,7 +3,7 @@
 import { faFile } from "@fortawesome/free-solid-svg-icons/faFile";
 import { faFlask } from "@fortawesome/free-solid-svg-icons/faFlask";
 import { faSitemap } from "@fortawesome/free-solid-svg-icons/faSitemap";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import { InputActions } from "@/components/tool/InputActions";
@@ -29,6 +29,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useLiveResult } from "@/hooks/useLiveResult";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   ASN1_SAMPLE_PEM,
   type Asn1Input,
@@ -110,8 +111,14 @@ export default function Asn1Decoder() {
   const [fileError, setFileError] = useState<string | null>(null);
   const fileAttempt = useAttempt();
 
+  // The newest bytes, known before React renders them, so that an edit, Clear
+  // or leaving zeroes them.
+  const fileBytesRef = useRef<Uint8Array | null>(null);
+  const decodedBytesRef = useRef<Uint8Array | null>(null);
+
   const compute = useCallback((): Decoded => {
     const decoded = file ? decodeAsn1File(file.bytes) : decodeAsn1Text(input);
+    decodedBytesRef.current = decoded.bytes;
     return { input: decoded, parse: parseDer(decoded.bytes) };
   }, [file, input]);
   const active =
@@ -134,6 +141,10 @@ export default function Asn1Decoder() {
   const edit = useCallback(
     (text: string) => {
       fileAttempt.invalidate();
+      for (const bytes of [fileBytesRef, decodedBytesRef]) {
+        bytes.current?.fill(0);
+        bytes.current = null;
+      }
       setFile(null);
       setFileError(null);
       setInput(text);
@@ -159,9 +170,13 @@ export default function Asn1Decoder() {
       }
       try {
         const bytes = new Uint8Array(await chosen.arrayBuffer());
-        if (!fileAttempt.isCurrent(attempt)) return;
+        if (!fileAttempt.isCurrent(attempt)) {
+          bytes.fill(0);
+          return;
+        }
         setFileError(null);
         setInput("");
+        fileBytesRef.current = bytes;
         setFile({ name: chosen.name, bytes });
       } catch {
         if (fileAttempt.isCurrent(attempt))
@@ -170,6 +185,13 @@ export default function Asn1Decoder() {
     },
     [cancelPaste, fileAttempt],
   );
+
+  // Back can show this page as it was left. The input may be a private key,
+  // in any encoding, so it and the tree decoded from it always go first.
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    edit("");
+  });
 
   const dump = useMemo(() => (parse ? formatAsn1(parse.nodes) : ""), [parse]);
 
@@ -300,7 +322,7 @@ export default function Asn1Decoder() {
             </ToolEmptyState>
           )}
         </ToolBody>
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion message={parse ? announcement : ""} />
       </ToolCard>
 
       <ToolFootnote>

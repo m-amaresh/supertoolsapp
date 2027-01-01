@@ -347,8 +347,17 @@ ML-DSA keygen, the ACVP validator and Sign & Verify.
 
 `useWipeOnPageHide(onLeave)` runs the latest `onLeave` on `pagehide`, inside
 `flushSync`, so a page the browser keeps for Back (where unmount never runs)
-is frozen without the secrets `onLeave` zeroes and drops. Used by TOTP, Hash,
-JWT Verify & Sign and the six post-quantum pages.
+is frozen without the secrets `onLeave` zeroes and drops. `onLeave` also stops
+work in flight (a run, a file read, a paste), so a late answer cannot bring a
+secret back. Used by TOTP, Hash, JWT Verify & Sign, JWT Decoder, AES, RSA,
+ASN.1 Decoder, URL Parser, PDF Protect and Unlock, Password Generator, QR Code
+and the six post-quantum pages. `useAnnouncement` clears its message only after
+the next render, so a live tool passes `""` to its `ToolLiveRegion` once the
+result is gone. `source-conventions.test.ts` fails a page that has a password
+field or state named for a secret and does not call the hook; a page that holds
+one under a general name is listed there. That check is a reminder: it cannot
+tell whether `onLeave` clears everything. `secret-wipe.test.ts` checks what
+each page shows, its blob URLs and zeroed bytes, but not hidden React state.
 
 ### `useRunShortcut` and `useFocusResult`
 

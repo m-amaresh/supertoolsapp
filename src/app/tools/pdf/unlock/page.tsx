@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePdfResult } from "@/hooks/usePdfResult";
 import { useFocusResult } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   describeEncryption,
   formatBytes,
@@ -81,6 +82,15 @@ export default function PdfUnlockTool() {
       fileInputRef.current.value = "";
     }
   }, [selectFile]);
+
+  // Back can show this page as it was left, so the password and the unlocked
+  // PDF go first, and a run in flight stops. The chosen file, still locked,
+  // stays.
+  useWipeOnPageHide(() => {
+    resetOutput();
+    setPassword("");
+    setShowPassword(false);
+  });
 
   const handlePasswordChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {

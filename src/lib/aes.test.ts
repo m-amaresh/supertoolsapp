@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
+  isAesPayload,
   MAX_AES_FILE_BYTES,
   MAX_AES_PAYLOAD_BYTES,
   maxAesPayloadLength,
   parseAesPayload,
   serializeAesPayload,
 } from "./aes";
-import { bytesToText, textToBytes } from "./bytes";
+import {
+  base64ToBase64Url,
+  bytesToBase64,
+  bytesToText,
+  textToBytes,
+} from "./bytes";
+import { MAX_INPUT_SIZE } from "./constants";
 
 describe("aes", () => {
   it("round-trips encrypted payload", async () => {
@@ -122,6 +129,85 @@ describe("aes", () => {
     expect(() => parseAesPayload("not-a-payload")).toThrow(
       /Invalid encrypted payload format/,
     );
+  });
+});
+
+describe("isAesPayload", () => {
+  const make = (options?: { name?: string }) =>
+    encryptBytesAesGcm(
+      new TextEncoder().encode("hello"),
+      "correct horse",
+      options,
+    );
+  const armor = (json: string) =>
+    `st-aesgcm:${base64ToBase64Url(bytesToBase64(textToBytes(json, "utf8")))}`;
+
+  it("accepts what Encrypt writes, with space around it", async () => {
+    for (const payload of [await make(), await make({ name: "plan é.txt" })]) {
+      const text = serializeAesPayload(payload);
+      expect(isAesPayload(text)).toBe(true);
+      expect(isAesPayload(`\n  ${text}\n`)).toBe(true);
+    }
+  });
+
+  it("refuses a payload with anything added or missing", async () => {
+    const text = serializeAesPayload(await make());
+    expect(isAesPayload(`${text} my notes`)).toBe(false);
+    expect(isAesPayload(`my notes ${text}`)).toBe(false);
+    expect(isAesPayload(text.slice(0, -40))).toBe(false);
+  });
+
+  it("refuses a payload holding text that decrypting ignores", async () => {
+    const payload = await make();
+    const json = JSON.stringify(payload);
+    for (const held of [
+      JSON.stringify({ ...payload, notes: "private" }),
+      json.replace('"ct"', '"ct":"private","ct"'),
+      JSON.stringify({ ...payload, name: "private ".repeat(100) }),
+    ]) {
+      // Each one opens, so only the ignored text rules it out.
+      expect(
+        await decryptPayloadAesGcm(
+          parseAesPayload(armor(held)),
+          "correct horse",
+        ),
+      ).toEqual(textToBytes("hello", "utf8"));
+      expect(isAesPayload(armor(held))).toBe(false);
+      expect(isAesPayload(held)).toBe(false);
+    }
+  });
+
+  it("refuses a payload that could never be decrypted", async () => {
+    const payload = await make();
+    for (const wrong of [
+      { it: 1 },
+      { salt: "private" },
+      { iv: "private" },
+      { ct: "private" },
+    ]) {
+      expect(isAesPayload(serializeAesPayload({ ...payload, ...wrong }))).toBe(
+        false,
+      );
+    }
+  });
+
+  it("refuses raw JSON, which Encrypt never writes", async () => {
+    expect(isAesPayload(JSON.stringify(await make()))).toBe(false);
+  });
+
+  it.each([
+    "",
+    "plaintext",
+    "st-aesgcm:",
+    "st-aesgcm: my confidential plaintext",
+    "st-aesgcm:plaintext",
+  ])("refuses %j", (text) => {
+    expect(isAesPayload(text)).toBe(false);
+  });
+
+  it("refuses a payload over the text limit", async () => {
+    const payload = { ...(await make()), ct: "A".repeat(MAX_INPUT_SIZE) };
+    expect(isAesPayload(serializeAesPayload(payload))).toBe(false);
   });
 });
 

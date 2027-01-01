@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { bytesToBase64 } from "./bytes";
-import { parsePem, signRsaSha256, verifyRsaSha256 } from "./rsa";
+import {
+  isOnlyRsaPublicKeyPem,
+  parsePem,
+  signRsaSha256,
+  verifyRsaSha256,
+} from "./rsa";
 
 function derToPem(label: string, der: Uint8Array): string {
   const b64 = bytesToBase64(der);
@@ -97,5 +102,115 @@ describe("parsePem", () => {
 
   it("still says when there is no PEM block", () => {
     expect(() => parsePem("not a key")).toThrow("Invalid PEM format");
+  });
+});
+
+describe("isOnlyRsaPublicKeyPem", () => {
+  const pair = async (algorithm: RsaHashedKeyGenParams | EcKeyGenParams) => {
+    const keys = (await crypto.subtle.generateKey(algorithm, true, [
+      "sign",
+      "verify",
+    ])) as CryptoKeyPair;
+    const spki = await crypto.subtle.exportKey("spki", keys.publicKey);
+    const pkcs8 = await crypto.subtle.exportKey("pkcs8", keys.privateKey);
+    return {
+      publicDer: new Uint8Array(spki),
+      privateDer: new Uint8Array(pkcs8),
+    };
+  };
+  const rsa = pair({
+    name: "RSASSA-PKCS1-v1_5",
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]),
+    hash: "SHA-256",
+  });
+
+  it("accepts a public key, with space around it and CRLF endings", async () => {
+    const pem = derToPem("PUBLIC KEY", (await rsa).publicDer);
+    expect(isOnlyRsaPublicKeyPem(pem)).toBe(true);
+    expect(isOnlyRsaPublicKeyPem(`\n${pem.replaceAll("\n", "\r\n")}\r\n`)).toBe(
+      true,
+    );
+  });
+
+  // `publicDer` starts SEQUENCE(4) SEQUENCE(2) OID(11) NULL(2).
+  it("accepts a public key that leaves out the algorithm's NULL", async () => {
+    const { publicDer } = await rsa;
+    const without = new Uint8Array([
+      ...publicDer.slice(0, 17),
+      ...publicDer.slice(19),
+    ]);
+    without[3] -= 2;
+    without[5] -= 2;
+    expect(isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", without))).toBe(true);
+  });
+
+  it("refuses a public key with data inside the algorithm's NULL", async () => {
+    const { publicDer } = await rsa;
+    const filled = new Uint8Array([
+      ...publicDer.slice(0, 17),
+      ...[5, 1, 0],
+      ...publicDer.slice(19),
+    ]);
+    filled[3] += 1;
+    filled[5] += 1;
+    expect(isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", filled))).toBe(false);
+  });
+
+  it("refuses an RSA-shaped key marked as another algorithm", async () => {
+    const other = (await rsa).publicDer.slice();
+    other[16] += 1;
+    expect(isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", other))).toBe(false);
+  });
+
+  it("refuses a public key with bad padding", async () => {
+    const pem = derToPem("PUBLIC KEY", (await rsa).publicDer);
+    expect(isOnlyRsaPublicKeyPem(pem.replace(/\n(?=-----END)/, "=\n"))).toBe(
+      false,
+    );
+  });
+
+  it("refuses a private key, whatever its label", async () => {
+    const { privateDer } = await rsa;
+    expect(isOnlyRsaPublicKeyPem(derToPem("PRIVATE KEY", privateDer))).toBe(
+      false,
+    );
+    expect(isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", privateDer))).toBe(
+      false,
+    );
+    // The PKCS#1 key inside PKCS#8, without its wrapper.
+    expect(
+      isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", privateDer.slice(26))),
+    ).toBe(false);
+  });
+
+  it("refuses a public key with anything beside it", async () => {
+    const { publicDer, privateDer } = await rsa;
+    const pem = derToPem("PUBLIC KEY", publicDer);
+    const secret = derToPem("PRIVATE KEY", privateDer);
+    for (const text of [
+      `${pem}\n${secret}`,
+      `${secret}\n${pem}`,
+      `${pem}\n${bytesToBase64(privateDer)}`,
+      derToPem("PUBLIC KEY", new Uint8Array([...publicDer, ...privateDer])),
+    ]) {
+      expect(isOnlyRsaPublicKeyPem(text)).toBe(false);
+    }
+  });
+
+  it("refuses a key of another kind", async () => {
+    const { publicDer } = await pair({ name: "ECDSA", namedCurve: "P-256" });
+    expect(isOnlyRsaPublicKeyPem(derToPem("PUBLIC KEY", publicDer))).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["nothing", ""],
+    ["an empty block", "-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----"],
+    ["bytes that are no key", derToPem("PUBLIC KEY", new Uint8Array([0, 1]))],
+    ["an unfinished block", "-----BEGIN PUBLIC KEY-----\nAAEC"],
+  ])("refuses %s", (_what, text) => {
+    expect(isOnlyRsaPublicKeyPem(text)).toBe(false);
   });
 });

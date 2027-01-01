@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useToolState } from "@/hooks/useToolState";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import { MAX_INPUT_SIZE } from "@/lib/constants";
 import { decodeJwt, msUntilExpiryChange } from "@/lib/jwt";
 import { toolName } from "@/lib/tools";
@@ -107,7 +108,18 @@ export default function JwtDecoder() {
     input,
   );
 
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, setInput);
+
+  // Back can show this page as it was left. A token is a credential, so it
+  // and everything decoded from it go first.
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    handleClear();
+  });
 
   const handleSample = useCallback(() => {
     const header = btoa(JSON.stringify(SAMPLE_HEADER))
@@ -251,7 +263,7 @@ export default function JwtDecoder() {
             </ToolEmptyState>
           )
         )}
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion message={result?.decoded ? announcement : ""} />
       </ToolCard>
 
       <ToolFootnote>

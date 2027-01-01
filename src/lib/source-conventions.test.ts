@@ -38,6 +38,34 @@ describe("security", () => {
     expect(offenders(sources, /\bconsole\.\w+\(/)).toEqual([]);
   });
 
+  it("clears secrets when the page is left", () => {
+    // Unmount never runs for a page kept in the back/forward cache (guide
+    // §4.3). A password field, or state named for a secret, marks a page
+    // that holds one; these hold theirs under a general name.
+    const unnamed = [
+      "src/app/tools/encode/asn1/page.tsx",
+      "src/app/tools/encode/jwt/page.tsx",
+      "src/app/tools/encode/totp/page.tsx",
+      "src/app/tools/ids/qrcode/page.tsx",
+      "src/app/tools/pqc/ml-dsa-keygen/page.tsx",
+      "src/app/tools/pqc/ml-kem-keygen/page.tsx",
+    ];
+    const named =
+      /type="password"|\[(?:key|\w*(?:hmacKey|keyPem|privateKey|apiKey|seed|secret|password|passphrase|credential|token)\w*), *set/i;
+    const pages = tsx.filter((file) => file.endsWith("page.tsx"));
+    const holders = pages.filter(
+      (file) =>
+        unnamed.includes(file.replaceAll("\\", "/")) ||
+        named.test(text.get(file) ?? ""),
+    );
+    expect(holders.length).toBeGreaterThanOrEqual(18);
+    expect(
+      holders.filter(
+        (file) => !/^ {2}useWipeOnPageHide\(/m.test(text.get(file) ?? ""),
+      ),
+    ).toEqual([]);
+  });
+
   it("makes no network request with user content", () => {
     // Vercel's measurement loads through its own components.
     expect(

@@ -39,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnouncer } from "@/hooks/useAnnouncement";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   estimatePassphraseEntropyBits,
   generatePassphrases,
@@ -272,6 +273,10 @@ export default function PasswordGenerator() {
     setError(null);
     announce("");
   }, [announce]);
+
+  // Back can show this page as it was left, so the generated batch goes
+  // first. `generatedWith` holds only settings, which stay.
+  useWipeOnPageHide(clear);
 
   const output = passwords.join("\n");
 

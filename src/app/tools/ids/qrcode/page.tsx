@@ -27,6 +27,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useLiveResult } from "@/hooks/useLiveResult";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   generateQrPngDataUrl,
   generateQrPreview,
@@ -91,7 +92,21 @@ export default function QrCodeGenerator() {
     500,
     preview,
   );
-  const { paste: handlePaste, pasteError } = useGuardedPaste(input, setInput);
+  const {
+    paste: handlePaste,
+    pasteError,
+    cancel: cancelPaste,
+  } = useGuardedPaste(input, setInput);
+
+  // Back can show this page as it was left. The text may be a Wi-Fi password,
+  // so it, its code and a PNG still being drawn go first.
+  useWipeOnPageHide(() => {
+    cancelPaste();
+    pngAttempt.invalidate();
+    setIsExportingPng(false);
+    setExportError(null);
+    setInput("");
+  });
 
   const downloadPng = useCallback(async () => {
     if (!input) return;
@@ -232,7 +247,7 @@ export default function QrCodeGenerator() {
             </ToolEmptyState>
           )
         )}
-        <ToolLiveRegion message={announcement} />
+        <ToolLiveRegion message={preview ? announcement : ""} />
       </ToolCard>
 
       <ToolFootnote>

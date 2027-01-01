@@ -5,6 +5,7 @@ import {
   bytesToBase64,
   toArrayBuffer,
 } from "./bytes";
+import { MAX_INPUT_SIZE } from "./constants";
 
 export type AesTextEncoding = "utf8" | "latin1" | "hex";
 
@@ -209,6 +210,37 @@ export async function encryptBytesAesGcm(
   };
 }
 
+/**
+ * The bytes a payload holds, refusing one that could not have come from
+ * encryption: iterations out of bounds, or a wrong length.
+ */
+function payloadBytes(payload: AesPayload) {
+  if (
+    !Number.isInteger(payload.it) ||
+    payload.it < MIN_PBKDF2_ITERATIONS ||
+    payload.it > MAX_PBKDF2_ITERATIONS
+  ) {
+    throw new Error(
+      `Invalid PBKDF2 iterations in payload (allowed ${MIN_PBKDF2_ITERATIONS}-${MAX_PBKDF2_ITERATIONS})`,
+    );
+  }
+  const salt = base64ToBytes(base64UrlToBase64(payload.salt));
+  const iv = base64ToBytes(base64UrlToBase64(payload.iv));
+  const ciphertext = base64ToBytes(base64UrlToBase64(payload.ct));
+  if (salt.length !== 16) {
+    throw new Error("Invalid payload salt");
+  }
+  if (iv.length !== 12) {
+    throw new Error("Invalid payload IV");
+  }
+  // AES-GCM output is ciphertext || 16-byte auth tag, so the minimum valid
+  // length is 16 bytes (0-byte plaintext produces just the tag).
+  if (ciphertext.length < 16) {
+    throw new Error("Invalid payload ciphertext");
+  }
+  return { salt, iv, ciphertext };
+}
+
 // Decrypt an AesPayload. Validates the payload structure and iteration bounds
 // before attempting decryption. A wrong passphrase surfaces as a clear error.
 export async function decryptPayloadAesGcm(
@@ -226,35 +258,13 @@ export async function decryptPayloadAesGcm(
   ) {
     throw new Error("Unsupported payload format");
   }
-  if (
-    !Number.isInteger(payload.it) ||
-    payload.it < MIN_PBKDF2_ITERATIONS ||
-    payload.it > MAX_PBKDF2_ITERATIONS
-  ) {
-    throw new Error(
-      `Invalid PBKDF2 iterations in payload (allowed ${MIN_PBKDF2_ITERATIONS}-${MAX_PBKDF2_ITERATIONS})`,
-    );
-  }
+  const { salt, iv, ciphertext } = payloadBytes(payload);
 
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) {
     throw new Error("Web Crypto API is not available in this environment");
   }
 
-  const salt = base64ToBytes(base64UrlToBase64(payload.salt));
-  const iv = base64ToBytes(base64UrlToBase64(payload.iv));
-  const ciphertext = base64ToBytes(base64UrlToBase64(payload.ct));
-  if (salt.length !== 16) {
-    throw new Error("Invalid payload salt");
-  }
-  if (iv.length !== 12) {
-    throw new Error("Invalid payload IV");
-  }
-  // AES-GCM output is ciphertext || 16-byte auth tag, so the minimum valid
-  // length is 16 bytes (0-byte plaintext produces just the tag).
-  if (ciphertext.length < 16) {
-    throw new Error("Invalid payload ciphertext");
-  }
   const key = await deriveKey(passphrase, salt, payload.it);
 
   let decrypted: ArrayBuffer;
@@ -298,6 +308,24 @@ export function parseAesPayload(input: string): AesPayload {
   }
 
   throw new Error("Invalid encrypted payload format");
+}
+
+/**
+ * Whether text is an st-aesgcm payload exactly as `serializeAesPayload` writes
+ * it, and so is not plaintext. Parsing ignores what it does not know, such as
+ * an added note, so the text has to match what its fields write back. Anything
+ * over the text limit counts as not one, since this runs as a page is left and
+ * a payload can be tens of megabytes.
+ */
+export function isAesPayload(text: string): boolean {
+  if (text.length > MAX_INPUT_SIZE) return false;
+  try {
+    const payload = parseAesPayload(text);
+    payloadBytes(payload);
+    return serializeAesPayload(payload) === text.trim();
+  } catch {
+    return false;
+  }
 }
 
 function validatePayloadShape(value: unknown): AesPayload {

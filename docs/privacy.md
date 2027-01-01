@@ -27,6 +27,36 @@ ask a DNS server (below). The promise covers:
   merged or split
 - post-quantum keys and secrets, handled as below
 
+### Secrets when you leave the page
+
+A browser can keep a page to show it again on Back. The tools below clear
+these first, and abandon work in progress that would bring them back. Settings
+stay. This needs the page's scripts to have loaded: text typed before that is
+not cleared. The post-quantum tools have
+[their own table](#post-quantum-keys-and-secrets).
+
+| Tool                        | Cleared on leaving                                            | Kept                                          |
+| --------------------------- | ------------------------------------------------------------- | --------------------------------------------- |
+| AES Encryption & Decryption | Passphrase, plaintext, uploaded file, result and its download | An st-aesgcm payload to decrypt, up to 1 MB   |
+| RSA Sign & Verify           | Private key, generated signature, verdict                     | Message, an RSA public key, a typed signature |
+| JWT Verifier & Signer       | Key, token, signed token, verdict                             | Header and payload to sign                    |
+| JWT Decoder                 | Token and what it decoded to                                  | –                                             |
+| Hash Generator              | HMAC key and HMACs                                            | Text or file, and its hashes                  |
+| TOTP & 2FA Code Generator   | Secret and codes                                              | –                                             |
+| ASN.1 / DER Decoder         | Text or file, and the decoded tree                            | –                                             |
+| URL Parser & Query Builder  | The URL and all its parts                                     | –                                             |
+| Strong Password Generator   | The generated batch                                           | –                                             |
+| QR Code Generator           | Text and its code                                             | –                                             |
+| PDF Password Protector      | All passwords, and the protected PDF                          | The chosen file                               |
+| PDF Password Remover        | The password, and the unlocked PDF                            | The chosen file, still locked                 |
+
+The AES and ASN.1 tools also zero the file and decoded bytes they hold. Text
+cannot be zeroed: it is dropped from the page, and stays in memory until the
+browser discards it, as do copies made for the browser's own cryptography.
+AES keeps a payload only if it is in exactly the format Encrypt writes, so raw
+JSON, or a payload with anything added, is cleared. It cannot tell whether the
+payload would decrypt.
+
 ### DNS Lookup
 
 A web page cannot use the computer's own DNS, so DNS Lookup asks a public
@@ -116,7 +146,8 @@ Specifically:
 - the worker is created per attempt and terminated as soon as it answers, which
   releases the WASM memory holding the files
 - the result is handed back as a blob URL that is revoked when you clear the
-  tool or leave the page
+  tool or leave the page. If the browser keeps the page for Back, only the
+  Password Remover and Protector drop it; the other PDF tools still show it
 - `qpdf.wasm` is served same-origin from `public/pdf/`, so `connect-src 'self'`
   remains unchanged and there is no CDN in the path
 

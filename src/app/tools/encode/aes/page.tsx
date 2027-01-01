@@ -4,7 +4,7 @@ import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faLock } from "@fortawesome/free-solid-svg-icons/faLock";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBox } from "@/components/AlertBox";
 import { CopyButton } from "@/components/CopyButton";
 import {
@@ -40,10 +40,12 @@ import { useAttempt } from "@/hooks/useAttempt";
 import { useGuardedPaste } from "@/hooks/useClipboard";
 import { useFocusResult, useRunShortcut } from "@/hooks/useRunShortcut";
 import { useToolState } from "@/hooks/useToolState";
+import { useWipeOnPageHide } from "@/hooks/useWipeOnPageHide";
 import {
   type AesTextEncoding,
   decryptPayloadAesGcm,
   encryptBytesAesGcm,
+  isAesPayload,
   MAX_AES_FILE_BYTES,
   MAX_AES_PAYLOAD_BYTES,
   parseAesPayload,
@@ -78,6 +80,17 @@ export default function AesGcmTool() {
   const [outputMode, setOutputMode] = useState<Mode>("encrypt");
   const [fileMime, setFileMime] = useState("");
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
+  // The same bytes, known before React renders them, so that Clear, leaving
+  // or another file always zeroes the newest. Any run using them is cancelled
+  // first.
+  const fileBytesRef = useRef<Uint8Array | null>(null);
+  // What has arrived of a file still being read.
+  const fileChunksRef = useRef<Uint8Array[]>([]);
+  const replaceFileBytes = useCallback((bytes: Uint8Array | null) => {
+    fileBytesRef.current?.fill(0);
+    fileBytesRef.current = bytes;
+    setFileBytes(bytes);
+  }, []);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [fileReadProgress, setFileReadProgress] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -97,13 +110,19 @@ export default function AesGcmTool() {
     setIsProcessing(false);
   }, [cryptoRun]);
 
+  // The URL is owned here, not in state: one made just before Clear or
+  // leaving has not been rendered yet, and must be revoked all the same.
+  const downloadUrlRef = useRef<string | null>(null);
+  const replaceDownload = useCallback((file: Blob | null) => {
+    if (downloadUrlRef.current) URL.revokeObjectURL(downloadUrlRef.current);
+    downloadUrlRef.current = file && URL.createObjectURL(file);
+    setDownloadUrl(downloadUrlRef.current);
+  }, []);
   useEffect(() => {
     return () => {
-      if (downloadUrl) {
-        URL.revokeObjectURL(downloadUrl);
-      }
+      if (downloadUrlRef.current) URL.revokeObjectURL(downloadUrlRef.current);
     };
-  }, [downloadUrl]);
+  }, []);
 
   const effectiveInputLabel = useMemo(() => {
     if (mode === "encrypt") {
@@ -131,11 +150,11 @@ export default function AesGcmTool() {
       setInput(text);
       setFileName("");
       setFileMime("");
-      setFileBytes(null);
+      replaceFileBytes(null);
       setError(null);
       setSuccess(null);
     },
-    [cancelCrypto, setError, setInput, source],
+    [cancelCrypto, replaceFileBytes, setError, setInput, source],
   );
   const {
     paste: handlePaste,
@@ -155,22 +174,20 @@ export default function AesGcmTool() {
     setOutput("");
     setFileName("");
     setFileMime("");
-    setFileBytes(null);
+    replaceFileBytes(null);
     setError(null);
     setSuccess(null);
     setIsReadingFile(false);
     setFileReadProgress(0);
-    if (downloadUrl) {
-      URL.revokeObjectURL(downloadUrl);
-    }
-    setDownloadUrl(null);
+    replaceDownload(null);
     setRanWith("");
     announce("");
   }, [
     announce,
     cancelCrypto,
     cancelPaste,
-    downloadUrl,
+    replaceDownload,
+    replaceFileBytes,
     setError,
     setInput,
     setOutput,
@@ -202,24 +219,25 @@ export default function AesGcmTool() {
       setPendingName(file.name);
       setFileName("");
       setFileMime("");
-      setFileBytes(null);
+      replaceFileBytes(null);
       setInput("");
 
+      const chunks: Uint8Array[] = [];
+      fileChunksRef.current = chunks;
       try {
         if (mode === "encrypt") {
           const reader = file.stream().getReader();
-          const chunks: Uint8Array[] = [];
           let loaded = 0;
 
           while (true) {
             const { value, done } = await reader.read();
+            if (value) chunks.push(value);
             if (!source.isCurrent(attempt)) {
               void reader.cancel();
               return;
             }
             if (done) break;
             if (value) {
-              chunks.push(value);
               loaded += value.byteLength;
               setFileReadProgress((loaded / file.size) * 100);
             }
@@ -231,14 +249,12 @@ export default function AesGcmTool() {
             merged.set(chunk, offset);
             offset += chunk.byteLength;
           }
-          // Release chunk references once the merged buffer owns the bytes.
-          chunks.length = 0;
 
           if (!source.isCurrent(attempt)) return;
           setError(null);
           setFileName(file.name);
           setFileMime(file.type || "application/octet-stream");
-          setFileBytes(merged);
+          replaceFileBytes(merged);
           setSuccess(`Loaded file: ${file.name}`);
         } else {
           const text = await file.text();
@@ -252,10 +268,21 @@ export default function AesGcmTool() {
         if (!source.isCurrent(attempt)) return;
         setError("Failed to read file");
       } finally {
+        // The merged buffer owns the bytes, or the read was abandoned.
+        for (const chunk of chunks) chunk.fill(0);
+        chunks.length = 0;
         if (source.isCurrent(attempt)) setIsReadingFile(false);
       }
     },
-    [cancelCrypto, cancelPaste, mode, setError, setInput, source],
+    [
+      cancelCrypto,
+      cancelPaste,
+      mode,
+      replaceFileBytes,
+      setError,
+      setInput,
+      source,
+    ],
   );
 
   const [resultRef, focusResultOnNextRender] =
@@ -286,10 +313,7 @@ export default function AesGcmTool() {
     setSuccess(null);
     setOutput("");
 
-    if (downloadUrl) {
-      URL.revokeObjectURL(downloadUrl);
-      setDownloadUrl(null);
-    }
+    replaceDownload(null);
 
     if (!passphrase) {
       setError("Passphrase is required");
@@ -310,6 +334,7 @@ export default function AesGcmTool() {
 
     setIsProcessing(true);
 
+    let decrypted: Uint8Array | null = null;
     try {
       if (mode === "encrypt") {
         const plaintextBytes =
@@ -335,9 +360,7 @@ export default function AesGcmTool() {
         setOutput(armored);
         // A payload can be tens of megabytes: offer it as a file to keep,
         // which Decrypt can upload again.
-        setDownloadUrl(
-          URL.createObjectURL(new Blob([armored], { type: "text/plain" })),
-        );
+        replaceDownload(new Blob([armored], { type: "text/plain" }));
         setDownloadName(
           `${sourceMode === "file" && fileName ? fileName : "payload"}.st-aesgcm.txt`,
         );
@@ -355,7 +378,7 @@ export default function AesGcmTool() {
         }
 
         const payload = parseAesPayload(input);
-        const decrypted = await decryptPayloadAesGcm(payload, passphrase);
+        decrypted = await decryptPayloadAesGcm(payload, passphrase);
 
         if (!cryptoRun.isCurrent(attempt)) return;
         // If the payload has a filename, the original was a file upload —
@@ -367,8 +390,9 @@ export default function AesGcmTool() {
           const blob = new Blob([decryptedCopy.buffer as ArrayBuffer], {
             type: payload.type || "application/octet-stream",
           });
-          const url = URL.createObjectURL(blob);
-          setDownloadUrl(url);
+          // The Blob has its own copy.
+          decryptedCopy.fill(0);
+          replaceDownload(blob);
           setDownloadName(payload.name);
           setOutput(`Decrypted ${decrypted.byteLength} bytes`);
           setSuccess("Decryption complete. File download is ready.");
@@ -385,6 +409,8 @@ export default function AesGcmTool() {
       if (cryptoRun.isCurrent(attempt))
         setError(e instanceof Error ? e.message : "Failed to process");
     } finally {
+      // Shown or copied into the file by now, or not wanted.
+      decrypted?.fill(0);
       if (cryptoRun.isCurrent(attempt)) setIsProcessing(false);
     }
   }, [
@@ -393,7 +419,6 @@ export default function AesGcmTool() {
     isReadingFile,
     inputKey,
     announce,
-    downloadUrl,
     fileBytes,
     fileMime,
     fileName,
@@ -402,6 +427,7 @@ export default function AesGcmTool() {
     iterations,
     mode,
     passphrase,
+    replaceDownload,
     setError,
     setOutput,
     sourceMode,
@@ -409,6 +435,20 @@ export default function AesGcmTool() {
   ]);
 
   useRunShortcut(handleExecute, !isProcessing && !isReadingFile);
+
+  // Back can show this page as it was left, so the passphrase, the plaintext
+  // and the result go first, along with any read, paste or run in flight. An
+  // encrypted payload waiting to be decrypted is not secret, so it stays; the
+  // field can also hold plaintext left over from Encrypt, which does not.
+  useWipeOnPageHide(() => {
+    const keptPayload = mode === "decrypt" && isAesPayload(input) ? input : "";
+    for (const chunk of fileChunksRef.current) chunk.fill(0);
+    handleClear();
+    setInput(keptPayload);
+    setPassphrase("");
+    setPendingName("");
+    setDownloadName("decrypted.bin");
+  });
 
   return (
     <ToolPage>
@@ -563,7 +603,7 @@ export default function AesGcmTool() {
                   setSourceMode("text");
                   setFileName("");
                   setFileMime("");
-                  setFileBytes(null);
+                  replaceFileBytes(null);
                 }
               }}
               placeholder={

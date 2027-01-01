@@ -1,3 +1,4 @@
+import { type Asn1Node, parseDer } from "./asn1";
 import {
   type ByteTextEncoding,
   base64ToBase64Url,
@@ -35,6 +36,48 @@ export function parsePem(pem: string): { label: string; der: Uint8Array } {
     throw new Error("Invalid PEM format");
   }
   return { label: first.label, der: decodePemBody(first.body, first.label) };
+}
+
+/**
+ * An element's type and those inside it, "SEQUENCE(INTEGER,INTEGER)", with an
+ * object identifier given by its value and a NULL that holds data marked.
+ */
+function derShape({ name, children, value, length }: Asn1Node): string {
+  if (children) return `${name}(${children.map(derShape).join()})`;
+  if (name === "NULL" && length > 0) return "NULL with data";
+  return name === "OBJECT IDENTIFIER" ? `${value}` : name;
+}
+
+/**
+ * RFC 5280 SubjectPublicKeyInfo around an RFC 8017 RSAPublicKey. Some keys
+ * leave out the algorithm's NULL, and some browsers accept them.
+ */
+const RSA_PUBLIC_KEY_SHAPES = [",NULL", ""].map(
+  (parameters) =>
+    `SEQUENCE(SEQUENCE(1.2.840.113549.1.1.1 (rsaEncryption)${parameters}),BIT STRING(SEQUENCE(INTEGER,INTEGER)))`,
+);
+
+/**
+ * Whether text is one RSA public key PEM block and nothing else, so that it
+ * holds no secret. The label is not trusted: the key inside must be a modulus
+ * and an exponent, where a private key has more. Anything else, broken keys
+ * included, counts as possibly private.
+ */
+export function isOnlyRsaPublicKeyPem(text: string): boolean {
+  const block =
+    /^-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]+)-----END PUBLIC KEY-----$/.exec(
+      text.trim(),
+    );
+  if (!block) return false;
+  try {
+    const { nodes, warnings } = parseDer(decodePemBody(block[1], "PUBLIC KEY"));
+    return (
+      warnings.length === 0 &&
+      RSA_PUBLIC_KEY_SHAPES.includes(nodes.map(derShape).join())
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function importRsaPrivateKeyFromPem(pem: string): Promise<CryptoKey> {

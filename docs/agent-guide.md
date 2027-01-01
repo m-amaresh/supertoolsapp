@@ -124,13 +124,13 @@ Two unit tests enforce this guide, so a missed step fails before review:
   its own path; title and description length; the scaffold with `toolName`
   and a live region; keywords, aliases, 3–5 how-to steps; a browser fixture.
 - [`source-conventions.test.ts`](../src/lib/source-conventions.test.ts), per
-  source file: no raw HTML, `Math.random`, logging or network requests; Font
-  Awesome icons imported per icon and no inline SVG; the four text sizes;
-  theme colours only; inline styles only for runtime values; no new
-  stylesheets or handwritten classes. The PDF workers in `public/pdf/` are
-  held to the network and raw-HTML rules and may load only `/pdf/qpdf.js`
-  and `/pdf/qpdf-fonts.js`. The DNS worker in `public/dns/` may fetch only
-  the resolvers `src/lib/dns-resolvers.ts` names.
+  source file: no raw HTML, `Math.random`, logging or network requests;
+  secrets cleared with `useWipeOnPageHide`; Font Awesome icons imported per
+  icon and no inline SVG; the four text sizes; theme colours only; inline
+  styles only for runtime values; no new stylesheets or handwritten classes.
+  The PDF workers in `public/pdf/` are held to the network and raw-HTML rules
+  and may load only `/pdf/qpdf.js` and `/pdf/qpdf-fonts.js`. The DNS worker in
+  `public/dns/` may fetch only the resolvers `src/lib/dns-resolvers.ts` names.
 
 Fix the code, not the check. Adding an allowlist entry is a core change.
 
@@ -421,9 +421,12 @@ How each hook works is in
   `role="presentation"`.
 - Heavy or untrusted computation (user regexes, WASM) runs in a Web Worker
   created per attempt and terminated when it answers (`useWorkerRun`).
-- A tool holding a secret clears it on `pagehide` with `useWipeOnPageHide`.
-  A secret kept off the page until asked for is shown with `RevealToggle`,
-  whose accessible name says what it reveals ("Reveal private key").
+- A tool holding a secret clears it on `pagehide` with `useWipeOnPageHide`,
+  with any secret made from it, and abandons work in flight that would bring
+  one back. Settings and input that is not secret stay; if the tool cannot be
+  sure, it clears. A secret kept off the page until asked for is shown with
+  `RevealToggle`, whose accessible name says what it reveals ("Reveal private
+  key").
 - Blob URLs for downloads are revoked on Clear and unmount.
 
 ### 4.4 Files and PDFs
